@@ -4857,6 +4857,44 @@ test('a manual step ending the day saves only the completed result', async ({ pa
   await expect.poll(() => savedManualProgress(page)).toEqual({ tick: null, days: [1] })
 })
 
+test('Step one tick waits for a live playback update and saves the extra step @pages', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args)
+        this.addEventListener('message', event => {
+          if (event.data.type !== 'advanced' || !window.holdLiveAdvance) return
+          event.stopImmediatePropagation()
+          window.releaseLiveAdvance = () => {
+            window.holdLiveAdvance = false
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }))
+          }
+        })
+      }
+    }
+  })
+  await openSimulator(page)
+  await startRun(page, '10', () => fixedDay(page))
+  const elapsed = page.getByRole('progressbar', { name: 'Current day elapsed' })
+  await page.evaluate(() => { window.holdLiveAdvance = true })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => !!window.releaseLiveAdvance)).toBe(true)
+
+  const liveTime = Number(await elapsed.getAttribute('aria-valuenow'))
+  expect(liveTime).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Paused')
+  await page.evaluate(() => window.releaseLiveAdvance())
+
+  await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow')), { timeout: 5000 }).toBeCloseTo(liveTime + 0.1)
+  await expect.poll(() => savedManualProgress(page)).toEqual({ tick: Math.round(liveTime * 10) + 1, days: [] })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Paused')
+  await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow'))).toBeCloseTo(liveTime + 0.1)
+})
+
 test('playback actions disable advancing at dusk and work again on the next day', async ({ page }) => {
   await openSimulator(page)
   await startRun(page, '10', async () => {

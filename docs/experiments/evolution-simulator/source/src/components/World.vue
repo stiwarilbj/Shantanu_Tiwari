@@ -344,7 +344,7 @@ defineExpose({ select, overhead })
       </div>
       <div v-if="tool==='player'" class="pop player-menu" data-world-tool>
         <button :disabled="!canAdvanceDay" @click="endDay">{{ lab.replay ? 'Go to end' : 'Finish Day' }}</button>
-        <button :disabled="!canAdvanceDay" @click="lab.stepOnce(); tool=null">Step one tick</button>
+        <button :disabled="!lab.canStep" @click="lab.stepOnce(); tool=null">Step one tick</button>
         <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
         <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
         <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
