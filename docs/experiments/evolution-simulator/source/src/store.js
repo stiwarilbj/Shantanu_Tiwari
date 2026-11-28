@@ -112,7 +112,8 @@ export const useLab = defineStore('lab', () => {
   const canQuickSim = computed(() => workerReady.value && !batch.value && !extinctDay.value &&
     !adjustingTraits.value && completed.value < MAX_RUN_DAYS)
   const atScheduleEnd = computed(() => completed.value >= (run.value?.setup.days ?? Infinity))
-  const canExtend = computed(() => canQuickSim.value && (run.value?.setup.days ?? Infinity) < MAX_RUN_DAYS)
+  const canExtend = computed(() => workerReady.value && !extinctDay.value && !adjustingTraits.value &&
+    (run.value?.setup.days ?? Infinity) < MAX_RUN_DAYS)
   const canChangeSpecies = computed(() => canEnterLive.value && !replay.value && !loading.value &&
     frame.value?.day > completed.value && !dayEnded.value)
   const recordedChangesAhead = computed(() => canChangeSpecies.value && historyAhead(run.value, frame.value))
@@ -440,14 +441,7 @@ export const useLab = defineStore('lab', () => {
     const viewRequest = request
     stopPlayback()
     if (batch.value) {
-      await new Promise(resolve => {
-        const unwatch = watch(batch, active => {
-          if (active) return
-          unwatch()
-          resolve()
-        }, { flush: 'sync' })
-        stopBatch()
-      })
+      await stopBatchAtBoundary()
     } else if (run.value && writer) {
       const oldWriter = writer
       if (adjustingTraits.value || !replay.value && liveFrame.value?.time > 0 && !hasEnded(liveFrame.value)) {
@@ -884,6 +878,17 @@ export const useLab = defineStore('lab', () => {
     writer.postMessage({ type: 'stop' })
   }
 
+  function stopBatchAtBoundary() {
+    return new Promise(resolve => {
+      const unwatch = watch(batch, active => {
+        if (active) return
+        unwatch()
+        resolve()
+      }, { flush: 'sync' })
+      stopBatch()
+    })
+  }
+
   function quickForDay(day) {
     targetDay.value = batch.value ? null : day
     modal.value = batch.value ? 'quick-progress' : 'quick'
@@ -901,12 +906,19 @@ export const useLab = defineStore('lab', () => {
     persist()
   }
 
-  function extend(days, { playLive = false } = {}) {
-    if (!canExtend.value || !Number.isInteger(days) || days <= run.value.setup.days || days > MAX_RUN_DAYS) return false
+  async function extend(days, { playLive = false } = {}) {
+    const valid = () => canExtend.value && Number.isInteger(days) && days > run.value.setup.days && days <= MAX_RUN_DAYS
+    if (!valid()) return false
+    const prepare = !playLive && run.value.setup.mode === 'prepare'
+    if (batch.value && (playLive || prepare)) {
+      const activeWriter = writer
+      await stopBatchAtBoundary()
+      if (writer !== activeWriter || modal.value !== 'extend' || !valid()) return false
+    }
     extendRunLimit(days)
     modal.value = null
     if (playLive) goLive({ resume: true })
-    else if (run.value.setup.mode === 'prepare') simulate(days, 'Preparing')
+    else if (prepare) simulate(days, 'Preparing')
     return true
   }
 

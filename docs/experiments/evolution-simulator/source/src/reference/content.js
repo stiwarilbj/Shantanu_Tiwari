@@ -430,7 +430,7 @@ export const groups = [
         ['Stop after this day', 'Let the generation underway finish, then stop the batch. Completed days stay saved.'],
         ['New Quick Sim, View batch results, and Watch last day', 'Start another batch, filter Trends to the days this batch finished, or open the last day it completed.'],
         ['More Generations → Additional generations', 'Choose how many days to add to this run, up to Day 1,000. The field starts at 10 or the remaining capacity, whichever is smaller.'],
-        ['More Generations → Add and play, Add only, or Add and prepare', 'Start the next unfinished day in World, extend the schedule only, or prepare the added days in the background for a run set up that way. Earlier generations stay in the run.'],
+        ['More Generations → Add and play, Add only, or Add and prepare', 'Start the next unfinished day in World, extend the schedule only, or prepare the added days in the background. If a batch is running, Add only lets it keep going. Add and play and Add and prepare finish the current generation before taking over. Earlier generations stay in the run.'],
       ]],
       ['Simulator header → Run options → Branch here', [
         ['Branch after day', 'Choose a completed generation to keep in the new run. Later changes start on the next day.'],

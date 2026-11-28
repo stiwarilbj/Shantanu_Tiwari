@@ -25,6 +25,7 @@ const initialPage = initialAddress?.[3] ?? 'viewer'
 const initialQuery = new URLSearchParams(initialAddress?.[4])
 const page = ref(initialPage), ready = ref(false), menu = ref(false), world = ref(), menuButton = ref(), mainSurface = ref()
 const fullscreenSurface = ref(null)
+const extending = ref(false)
 const comparison = ref(readComparison(initialQuery))
 const example = ref(initialPage==='viewer' ? knownExample(initialQuery.get('example')) : null)
 const lesson = ref(knownLesson(initialQuery.get('lesson')) ?? 'opening')
@@ -273,12 +274,20 @@ function task(key) {
   menu.value=false
   lab.modal=key
 }
-async function extendAndPlay(days) {
+async function extendRun(days, playLive) {
+  if (extending.value) return
   const runId = lab.run.id
-  if (!await go('viewer') || lab.run.id !== runId || lab.modal !== 'extend') return
-  if (!lab.extend(days, { playLive: true })) return
-  await nextTick()
-  mainSurface.value?.focus({ preventScroll: true })
+  extending.value = true
+  try {
+    if (playLive && !await go('viewer')) return
+    if (lab.run.id !== runId || lab.modal !== 'extend') return
+    if (await lab.extend(days, { playLive }) && playLive) {
+      await nextTick()
+      mainSurface.value?.focus({ preventScroll: true })
+    }
+  } finally {
+    extending.value = false
+  }
 }
 function openBatchResults(range) {
   lab.modal = null
@@ -404,9 +413,9 @@ onUnmounted(() => {
       <Settings v-if="lab.settings"/>
       <Tour v-if="lab.modal==='tour'" @close="lab.modal=null" @world="lab.modal=null; go('viewer')"
         @walkthrough="lab.modal=null; lesson='opening'; go('about')"/>
-      <RunDialog v-else-if="lab.modal && !['traits', 'species'].includes(lab.modal) && !lab.settings" @compare="compare" @watch="watchDay"
+      <RunDialog v-else-if="lab.modal && !['traits', 'species'].includes(lab.modal) && !lab.settings" :extending="extending" @compare="compare" @watch="watchDay"
         @resume="openRun($event, 'viewer')" @results="openRun($event, 'stats')" @batch-results="openBatchResults"
-        @extend-and-play="extendAndPlay"/>
+        @extend="extendRun"/>
     </template>
     <p v-else class="startup" role="status">Opening the lab…</p>
   </div>

@@ -10,7 +10,8 @@ import AdvancedStats from './AdvancedStats.vue'
 import GenerationTable from './GenerationTable.vue'
 
 const lab=useLab()
-const emit=defineEmits(['compare','watch','resume','results','batch-results','extend-and-play'])
+const props=defineProps({ extending: Boolean })
+const emit=defineEmits(['compare','watch','resume','results','batch-results','extend'])
 const dialog=ref(), mode=ref('additional'), amount=ref(10), target=ref(1), extension=ref(10)
 const message=ref(''), search=ref(''), file=ref(), removeId=ref(null), renameId=ref(null), newName=ref('')
 const saveName=ref(''), saveFeedback=ref(''), saveBusy=ref(false)
@@ -102,6 +103,7 @@ watch(()=>lab.modal,key=>{
   }
 },{immediate:true})
 function close() {
+  if (lab.modal==='extend' && props.extending) return
   if(lab.modal==='quick'&&resumeLive.value&&!lab.replay&&!lab.playing) lab.play()
   if(lab.modal==='branch') lab.cancelBranch()
   if(lab.modal==='advanced-stats') dialog.value.close()
@@ -242,7 +244,10 @@ onMounted(()=>dialog.value.showModal())
 </script>
 <template>
   <dialog ref="dialog" class="task-dialog" :class="{'wide-dialog':lab.modal==='library','generation-dialog':lab.modal==='table','advanced-stats-dialog':lab.modal==='advanced-stats'}" @cancel.prevent="close" aria-labelledby="dialog-title">
-    <header><h2 id="dialog-title">{{ lab.modal==='quick-done' && lab.extinctDay ? 'Population extinct' : titles[lab.modal] }}</h2><button class="icon" aria-label="Close dialog" @click="close"><CircleX :size="23"/></button></header>
+    <header>
+      <h2 id="dialog-title">{{ lab.modal==='quick-done' && lab.extinctDay ? 'Population extinct' : titles[lab.modal] }}</h2>
+      <button class="icon" aria-label="Close dialog" :disabled="lab.modal==='extend' && extending" @click="close"><CircleX :size="23"/></button>
+    </header>
     <form v-if="lab.modal==='save'" class="save-run-form" @submit.prevent="saveSimulation">
       <p>Save this world in this browser’s Run Library. It keeps the current setup, completed generations, and latest saved checkpoint. Progress also saves automatically as the simulation runs.</p>
       <label class="save-run-name">Simulation name
@@ -302,21 +307,26 @@ onMounted(()=>dialog.value.showModal())
     <template v-else-if="lab.modal==='extend'">
       <p>Keep this run and schedule more generations after Day {{ lab.run.setup.days }}.</p>
       <label class="dialog-field">Additional generations
-        <input v-model.number="extension" type="number" min="1" :max="remaining">
+        <input v-model.number="extension" type="number" min="1" :max="remaining" :disabled="extending">
       </label>
-      <p v-if="validExtension" class="quiet">
+      <p v-if="validExtension && lab.canExtend" class="quiet">
         The run will go through Day {{ extendedLimit }}. Play continues from Day {{ nextDay }}.
       </p>
-      <p v-else-if="remaining > 0" class="issue">Enter a whole number from 1 to {{ remaining }}.</p>
+      <p v-else-if="!validExtension && remaining > 0" class="issue">Enter a whole number from 1 to {{ remaining }}.</p>
       <p v-if="lab.extinctDay" class="quiet">The population went extinct on Day {{ lab.extinctDay }}.</p>
       <p v-else-if="remaining === 0" class="quiet">The run has reached its limit of {{ MAX_RUN_DAYS }} generations.</p>
-      <p v-else-if="lab.batch" class="quiet">Stop or finish the current batch before extending.</p>
+      <p v-else-if="!lab.workerReady" class="quiet">The simulation is unavailable. Close this window to retry it.</p>
+      <p v-else-if="extending" class="quiet" role="status">{{ lab.batch ? 'Finishing the current generation…' : 'Adding generations…' }}</p>
+      <p v-else-if="lab.batch" class="quiet">
+        {{ lab.run.setup.mode==='prepare' ? 'The current generation finishes before preparation or playback continues.' :
+          'Add only keeps Quick Sim running. Add and play stops it after the current generation.' }}
+      </p>
       <footer>
-        <button class="secondary" @click="close">Cancel</button>
-        <button class="secondary" :disabled="!lab.canExtend || !validExtension" @click="lab.extend(extendedLimit)">
+        <button class="secondary" :disabled="extending" @click="close">Cancel</button>
+        <button class="secondary" :disabled="extending || !lab.canExtend || !validExtension" @click="emit('extend', extendedLimit, false)">
           {{ lab.run.setup.mode==='prepare' ? 'Add and prepare' : 'Add only' }}
         </button>
-        <button class="primary" :disabled="!lab.canExtend || !validExtension" @click="emit('extend-and-play', extendedLimit)">Add and play</button>
+        <button class="primary" :disabled="extending || !lab.canExtend || !validExtension" @click="emit('extend', extendedLimit, true)">Add and play</button>
       </footer>
     </template>
     <template v-else-if="lab.modal==='download'">

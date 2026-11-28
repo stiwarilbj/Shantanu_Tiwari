@@ -3513,7 +3513,7 @@ test('switching runs saves the day Quick Sim was working on', async ({ page }) =
   await page.getByRole('button', { name: 'Hide progress', exact: true }).click()
 
   await openRunLibrary(page)
-  await other.getByRole('button', { name: 'Resume', exact: true }).click()
+  await other.getByRole('button', { name: 'Load World', exact: true }).click()
   await expect(runOptions).toHaveText('Day 1 / 10 · Stopping batch')
   await expect(runOptions).toHaveAccessibleDescription('Browser test run')
   expect(await page.evaluate(() => window.batchTest.stopping)).toBe(true)
@@ -3522,7 +3522,7 @@ test('switching runs saves the day Quick Sim was working on', async ({ page }) =
 
   await openRunLibrary(page)
   await expect(original).toContainText('Saved through Day 1')
-  await original.getByRole('button', { name: 'Resume', exact: true }).click()
+  await original.getByRole('button', { name: 'Load World', exact: true }).click()
   await expect(runOptions).toHaveText('Day 2 / 10 · Ready')
   await expect(dayTile(page, 1)).toBeVisible()
   await expect(page).toHaveURL(/\/s\/2\/viewer$/)
@@ -4415,6 +4415,44 @@ test('adding generations plays on from the last scheduled day and keeps the run 
   await page.reload()
   await expect(options).toHaveText('Day 12 / 12 · Replay')
   await expect(add).toBeVisible()
+})
+
+test('timeline can add generations while Quick Sim is working @pages', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await installBatchHold(page)
+  await openSimulator(page)
+  await startRun(page, '10', async () => {
+    await fixedDay(page, '2')
+    await page.getByRole('spinbutton', { name: 'Random seed' }).fill('118')
+    await page.getByRole('spinbutton', { name: 'Food' }).fill('1000')
+  })
+  const runId = await page.evaluate(() => localStorage.getItem('evolution.active'))
+  await page.evaluate(() => { window.batchTest.hold = true })
+  await quickThrough(page, 5)
+  await page.getByRole('button', { name: 'Hide progress' }).click()
+
+  const more = page.locator('.ribbon-actions').getByRole('button', { name: 'More Generations' })
+  const dialog = page.getByRole('dialog', { name: 'More Generations' })
+  const count = dialog.getByRole('spinbutton', { name: 'Additional generations' })
+  const options = page.getByRole('button', { name: 'Run options' })
+  await more.click()
+  await count.fill('2')
+  await dialog.getByRole('button', { name: 'Add only' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(options).toHaveText('Day 1 / 12 · Simulating')
+  expect(await page.evaluate(() => window.batchTest.stopping)).toBe(false)
+
+  await more.click()
+  await count.fill('1')
+  await dialog.getByRole('button', { name: 'Add and play' }).click()
+  await expect(dialog.getByRole('status')).toHaveText('Finishing the current generation…')
+  expect(await page.evaluate(() => window.batchTest.stopping)).toBe(true)
+  await page.evaluate(() => window.batchTest.release())
+
+  await expect(dialog).toBeHidden()
+  await expect(options).toHaveText('Day 2 / 13 · Live')
+  await expect.poll(() => savedManualProgress(page)).toEqual({ tick: null, days: [1] })
+  expect(await page.evaluate(() => localStorage.getItem('evolution.active'))).toBe(runId)
 })
 
 test('manual live steps survive reload and worker retry', async ({ page }) => {

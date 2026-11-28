@@ -266,7 +266,7 @@ function escapeRibbon(event) {
             <ExtinctionIcon/>
             <span>Extinct</span><small>Day {{ lab.extinctDay }}</small>
           </button>
-          <button v-else class="day-tile more-tile" aria-label="More Generations" @click="lab.modal='extend'"><Layers :size="25"/><span>More</span></button>
+          <button v-else-if="lab.canExtend" class="day-tile more-tile" aria-label="More Generations" @click="lab.modal='extend'"><Layers :size="25"/><span>More</span></button>
           <svg v-if="mode==='line'" class="ribbon-line" :viewBox="'0 0 '+(tiles.length+extraForecastDays.length)*100+' 65'"
             :style="{width:'calc(var(--tile) * '+(tiles.length+extraForecastDays.length)+')'}" preserveAspectRatio="none" aria-hidden="true">
             <path :d="miniSeries.path" :stroke="miniKey.color" fill="none" stroke-width="2"/>
@@ -289,7 +289,7 @@ function escapeRibbon(event) {
       <button v-else class="icon legend-open" aria-label="Show generation legend" @click="legend=true"><ChevronRight :size="16"/></button>
       <div class="ribbon-actions">
         <button class="icon compact" aria-label="Reroll seed" @click="emit('reroll')"><Dices :size="16"/></button>
-        <button v-if="!lab.extinctDay" class="icon compact" aria-label="More Generations" @click="lab.modal='extend'"><Layers :size="16"/></button>
+        <button v-if="lab.canExtend" class="icon compact" aria-label="More Generations" @click="lab.modal='extend'"><Layers :size="16"/></button>
         <button ref="optionsButton" class="icon compact" aria-label="Generation options"
           :aria-expanded="!!panel" aria-controls="generation-panel" @click="toggleOptions"><Ellipsis :size="16"/></button>
         <button class="icon compact" aria-label="Collapse generations" @click="fold=true"><ChevronDown :size="16"/></button>
