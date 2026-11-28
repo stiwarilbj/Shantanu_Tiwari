@@ -2896,6 +2896,91 @@ test('discarding a settings draft clears its species removal undo', async ({ pag
   await expect(orange).toHaveCount(1)
 })
 
+test('Undo restores a removed species after adding a replacement @pages', async ({ page }) => {
+  await openSimulator(page)
+  await page.getByRole('button', { name: 'Simulation Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  const orange = settings.getByRole('button', { name: /^Orange/ })
+  const color = settings.getByLabel('Color', { exact: true })
+
+  await orange.click()
+  const original = await color.inputValue()
+  await settings.getByText('Species actions', { exact: true }).click()
+  await settings.getByRole('button', { name: 'Remove', exact: true }).click()
+  await settings.getByRole('button', { name: 'New species', exact: true }).click()
+  await settings.getByRole('button', { name: 'Add to setup' }).click()
+  const newSpecies = settings.getByRole('button', { name: /^Species \d+$/ })
+  const replacement = await color.inputValue()
+
+  await settings.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(orange).toHaveAttribute('aria-pressed', 'true')
+  await expect(color).toHaveValue(original)
+  expect(replacement).not.toBe(original)
+  await newSpecies.click()
+  await expect(color).toHaveValue(replacement)
+  await settings.getByRole('button', { name: /^Watch live/ }).click()
+  await settings.getByRole('button', { name: 'Evolve!' }).click()
+  await expect(settings).toHaveCount(0)
+})
+
+test('Undo preserves an explicitly reused species name and color @pages', async ({ page }) => {
+  await openSimulator(page)
+  await page.getByRole('button', { name: 'Simulation Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  const color = settings.getByLabel('Color', { exact: true })
+
+  await settings.getByRole('button', { name: /^Orange/ }).click()
+  const original = await color.inputValue()
+  await settings.getByText('Species actions', { exact: true }).click()
+  await settings.getByRole('button', { name: 'Remove', exact: true }).click()
+  await settings.getByRole('button', { name: 'New species', exact: true }).click()
+  await settings.getByRole('textbox', { name: 'Name', exact: true }).fill('orange')
+  await color.fill(original)
+  await settings.getByRole('button', { name: 'Add to setup' }).click()
+  await settings.getByRole('button', { name: 'Undo', exact: true }).click()
+
+  await expect(settings.getByRole('button', { name: /^Orange 2/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(color).not.toHaveValue(original)
+  await settings.getByRole('button', { name: 'orange', exact: true }).click()
+  await expect(color).toHaveValue(original)
+  await settings.getByRole('button', { name: /^Watch live/ }).click()
+  await settings.getByRole('button', { name: 'Evolve!' }).click()
+  await expect(settings).toHaveCount(0)
+})
+
+test('Copy seed only confirms a successful copy of the current seed @pages', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openSimulator(page)
+  await page.getByRole('button', { name: 'Simulation Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  const seed = settings.getByRole('spinbutton', { name: 'Random seed' })
+  const copy = settings.getByRole('button', { name: 'Copy seed', exact: true })
+  const copied = settings.getByRole('button', { name: 'Copied', exact: true })
+
+  await seed.fill('118')
+  await copy.click()
+  await expect(copied).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('118')
+  await settings.getByRole('button', { name: 'Roll seed' }).click()
+  await expect(seed).not.toHaveValue('118')
+  await expect(copy).toBeVisible({ timeout: 250 })
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => new Promise(resolve => {
+      window.finishCopySeed = resolve
+    }) })
+  })
+  await copy.click()
+  await seed.fill('119')
+  await page.evaluate(() => window.finishCopySeed())
+  await expect(copy).toBeVisible({ timeout: 250 })
+
+  await page.evaluate(() => { delete navigator.clipboard.writeText })
+  await copy.press('Enter')
+  await expect(copied).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('119')
+})
+
 test('discarding edits to a duplicated run restores the duplicated setup', async ({ page }) => {
   await openSimulator(page)
   await startRun(page, '10', async () => {

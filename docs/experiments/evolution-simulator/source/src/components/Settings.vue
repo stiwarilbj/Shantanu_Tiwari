@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, CircleX, Copy, Dices, Plus, Check } from 'lucide-vue-next'
 import { useLab } from '../store.js'
 import { breedingCanProduceOffspring, endsWhenSettled, FOOD_WEB_RULE_VERSION, LEGACY_RULE_VERSION, MAX_SEED, mutationEnabled, PLANT_FOOD_RULE_VERSION,
@@ -8,7 +8,7 @@ import { breedingCanProduceOffspring, endsWhenSettled, FOOD_WEB_RULE_VERSION, LE
   usesOptionalRules, usesStandardDeviation, usesTerritoryRules, usesWalkthroughForaging, validate } from '../engine/config.js'
 import { copyDiet, dietFor, EMPTY_FOOD_WEB, setDiet } from '../engine/food-web.js'
 import { DEFAULT_PLANT_FOODS } from '../engine/plant-food.js'
-import { newSpecies, runSpecies, speciesWithEdits } from '../engine/species-actions.js'
+import { availableSpeciesIdentity, newSpecies, runSpecies, speciesWithEdits } from '../engine/species-actions.js'
 import { cost, walkthroughStepCost } from '../engine/geometry.js'
 import { boardSpeciesColor, speciesDisplayColor } from '../species-colors.js'
 import AgingSettings from './AgingSettings.vue'
@@ -58,6 +58,7 @@ const creationIssue = computed(() => {
 })
 const showValidation = ref(false), actionIssue = ref({})
 const copied = ref(false), discarding = ref(false), applying = ref(false)
+let copyAttempt = 0, copiedTimer
 const agingSpecies = ref(null), previewAge = ref(8), foragingScenario = ref('memory')
 const foragingSpecies = ref(null), territorySpecies = ref(null)
 const body = ref(null), fields = ref(null), currentPage = ref('basic'), group = ref(null)
@@ -155,7 +156,8 @@ const foraging = computed({
   },
 })
 function add(source) {
-  newDraft.value = newSpecies(draft.species, draft.version, source)
+  const reserved = savedSpecies.value ? [...draft.species, savedSpecies.value.value] : draft.species
+  newDraft.value = newSpecies(reserved, draft.version, source)
   newDiet.value = source ? copyDiet(dietFor(web.value, source.id), source.id, newDraft.value.id) : null
   newPlantDiet.value = source && Object.hasOwn(plantFoods.value.diets, source.id) ? [...plantFoods.value.diets[source.id]] : null
   nextTick(() => {
@@ -214,7 +216,8 @@ function remove() {
 }
 function undo() {
   const { value, index, diet, preyOf, plantDiet } = savedSpecies.value
-  draft.species.splice(index, 0, value)
+  const identity = availableSpeciesIdentity(draft.species, value.name, value.color)
+  draft.species.splice(index, 0, { ...value, ...identity })
   if (diet) web.value = setDiet(web.value, value.id, diet)
   if (plantDiet) plantFoods.value = { ...plantFoods.value, diets: { ...plantFoods.value.diets, [value.id]: plantDiet } }
   for (const [id] of preyOf) {
@@ -246,12 +249,35 @@ function showCategories() {
   showPage('advanced', null)
   nextTick(() => document.getElementById('advanced-topic-' + previousTopic)?.focus())
 }
+function resetSeedCopy() {
+  copyAttempt++
+  clearTimeout(copiedTimer)
+  copied.value = false
+  if (actionIssue.value.clipboard) {
+    const { clipboard, ...otherIssues } = actionIssue.value
+    actionIssue.value = otherIssues
+  }
+}
+watch(() => draft.seed, resetSeedCopy, { flush: 'sync' })
+onBeforeUnmount(resetSeedCopy)
+
 async function copySeed() {
-  try { await navigator.clipboard.writeText(String(draft.seed)); copied.value=true; setTimeout(()=>{ copied.value=false },1200) }
-  catch { actionIssue.value={ ...actionIssue.value, clipboard:'Clipboard unavailable. Select the seed to copy it.' } }
+  resetSeedCopy()
+  const attempt = copyAttempt
+  try {
+    await navigator.clipboard.writeText(String(draft.seed))
+    if (attempt !== copyAttempt) return
+    copied.value = true
+    copiedTimer = setTimeout(() => { copied.value = false }, 1200)
+  } catch {
+    if (attempt === copyAttempt) {
+      actionIssue.value = { ...actionIssue.value, clipboard: 'Clipboard unavailable. Select the seed to copy it.' }
+    }
+  }
 }
 function discard() {
   newDraft.value=null
+  resetSeedCopy()
   lab.resetDraft()
   tab.value=draft.species[0].id
   savedSpecies.value=null

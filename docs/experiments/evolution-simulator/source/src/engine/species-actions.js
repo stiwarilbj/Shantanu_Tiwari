@@ -10,17 +10,25 @@ export const SPECIES_PRESETS = {
 }
 export const SPECIES_TRAIT_LABELS = { speed: 'Speed', size: 'Size', sense: 'Sense Range' }
 
-export function newSpecies(species, version, source, preset = 'Balanced') {
-  const id = crypto.randomUUID()
+export function availableSpeciesIdentity(species, name, color, stem = name.trim()) {
   const used = new Set(species.map(item => item.color.toLowerCase()))
-  let color = PALETTE.find(value => !used.has(value.toLowerCase()))
+  if (!color || used.has(color.toLowerCase())) color = PALETTE.find(value => !used.has(value.toLowerCase()))
   for (let i = 1; !color; i++) {
     const candidate = '#' + ((i * 2654435761) >>> 8).toString(16).padStart(6, '0')
     if (!used.has(candidate)) color = candidate
   }
+  const names = new Set(species.map(item => item.name.trim().toLowerCase()))
+  for (let i = 2; names.has(name.trim().toLowerCase()); i++) {
+    const suffix = ' ' + i
+    name = stem.slice(0, 30 - suffix.length) + suffix
+  }
+  return { name, color }
+}
+
+export function newSpecies(species, version, source, preset = 'Balanced') {
+  const id = crypto.randomUUID()
   const stem = source ? source.name.slice(0, 21) + ' copy' : 'Species'
-  let name = source ? stem : stem + ' ' + (species.length + 1)
-  for (let i = 2; species.some(item => item.name.trim().toLowerCase() === name.toLowerCase()); i++) name = stem + ' ' + i
+  const { name, color } = availableSpeciesIdentity(species, source ? stem : stem + ' ' + (species.length + 1), undefined, stem)
   return source ? { ...JSON.parse(JSON.stringify(source)), id, name, color } :
     { ...speciesTemplate(id, name, color, 10, true, version), ...SPECIES_PRESETS[preset] }
 }
