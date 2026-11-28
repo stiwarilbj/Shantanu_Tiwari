@@ -22,7 +22,8 @@ const props = defineProps({ active: Boolean, covered: Boolean })
 const lab = useLab()
 const emit = defineEmits(['reroll', 'fullscreen-change'])
 const board = ref(), surface = ref(), fullscreenActive = ref(false), playbackActions = ref()
-const speedButton = ref()
+const layersButton = ref(), viewButton = ref(), speedButton = ref()
+const toolButtons = { layers: layersButton, 'layer-options': layersButton, view: viewButton, player: playbackActions, rate: speedButton }
 const tool = ref(null), camera = ref('board'), quality = ref('auto'), details = ref(false)
 const copyState = shallowRef(null)
 const eventFilter = ref('all')
@@ -134,10 +135,10 @@ function toggle(name) { tool.value = tool.value === name ? null : name }
 useOutsideClick(() => props.active && !!tool.value,
   target => surface.value?.contains(target) && target.closest('[data-world-tool]'),
   () => { tool.value = null })
-function closeSpeedControls() {
-  if (tool.value !== 'rate') return
+function closeTool() {
+  const trigger = toolButtons[tool.value]?.value
   tool.value = null
-  speedButton.value?.focus()
+  trigger?.focus({ preventScroll: true })
 }
 function toggleLayer(key) {
   layers.value[key]=!layers.value[key]
@@ -169,9 +170,16 @@ function updateFullscreen() {
 onMounted(() => document.addEventListener('fullscreenchange', updateFullscreen))
 onBeforeUnmount(() => document.removeEventListener('fullscreenchange', updateFullscreen))
 function shortcuts(event) {
-  if (lab.settings || lab.modal || /INPUT|BUTTON|SELECT|TEXTAREA|A/.test(event.target.tagName)) return
+  if (lab.settings || lab.modal || event.defaultPrevented) return
+  if (event.key === 'Escape' && tool.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    closeTool()
+    return
+  }
+  if (/INPUT|BUTTON|SELECT|TEXTAREA|A/.test(event.target.tagName)) return
   if (event.code === 'Space') { event.preventDefault(); lab.play() }
-  if (event.key === 'Escape') { tool.value=null; details.value=false }
+  if (event.key === 'Escape') details.value=false
 }
 function endDay() {
   if (lab.replay) { lab.stopPlayback(); lab.seek(lab.displayDuration) }
@@ -243,13 +251,13 @@ defineExpose({ select, overhead })
       <div class="view-tools">
         <button ref="speciesButton" type="button" class="secondary world-species-button" aria-description="Add or edit blob species" aria-haspopup="dialog"
           :disabled="!lab.canChangeSpecies && !lab.replay" @click="lab.openSpecies()">Species</button>
-        <button class="icon" data-world-tool aria-label="Layers" :aria-expanded="tool==='layers' || tool==='layer-options'"
+        <button ref="layersButton" class="icon" data-world-tool aria-label="Layers" :aria-expanded="tool==='layers' || tool==='layer-options'"
           @click="tool = tool==='layers' || tool==='layer-options' ? null : 'layers'"><Layers :size="23"/></button>
         <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following" :disabled="lab.loading || !lab.frame" @click="follow"><Video :size="23"/></button>
-        <button class="icon view-menu-button" data-world-tool aria-label="View options" :aria-expanded="tool==='view'" @click="toggle('view')"><Ellipsis :size="21"/></button>
+        <button ref="viewButton" class="icon view-menu-button" data-world-tool aria-label="View options" :aria-expanded="tool==='view'" @click="toggle('view')"><Ellipsis :size="21"/></button>
       </div>
       <div v-if="tool==='layers'" class="layer-panel pop" role="group" aria-label="Layer controls" data-world-tool>
-        <button type="button" class="icon" @click="tool=null">
+        <button type="button" class="icon" @click="closeTool">
           <ChevronUp aria-hidden="true"/><span class="layer-label">Close layers</span>
         </button>
         <button v-for="[key,Icon,label,tip] in layerNames" :key="key" class="icon layer" :aria-label="label" :aria-pressed="layers[key]" @click="toggleLayer(key)">
@@ -319,14 +327,14 @@ defineExpose({ select, overhead })
         <button ref="playbackActions" class="icon" data-world-tool aria-label="Playback actions" :aria-expanded="tool==='player'" @click="toggle('player')"><Ellipsis :size="20"/></button>
         <button ref="speedButton" type="button" class="rate-trigger" data-world-tool aria-label="Viewing speed" :aria-description="'Current speed '+rateText"
           :aria-expanded="tool==='rate'" :aria-controls="tool==='rate' ? 'speed-controls' : undefined"
-          @click="toggle('rate')" @keydown.esc="closeSpeedControls">
+          @click="toggle('rate')">
           {{ rateText }} <ChevronDown :size="12" aria-hidden="true"/>
         </button>
       </div>
-      <div v-if="tool==='rate'" id="speed-controls" class="pop rate-panel" data-world-tool @keydown.esc.stop="closeSpeedControls">
+      <div v-if="tool==='rate'" id="speed-controls" class="pop rate-panel" data-world-tool>
         <div class="rate-heading">
           <label for="play-rate">Viewing speed</label>
-          <button type="button" class="icon compact" aria-label="Close speed controls" @click="closeSpeedControls"><X :size="16" aria-hidden="true"/></button>
+          <button type="button" class="icon compact" aria-label="Close speed controls" @click="closeTool"><X :size="16" aria-hidden="true"/></button>
         </div>
         <div class="rate-presets" role="group" aria-label="Speed presets">
           <button v-for="[value, label] in ratePresets" :key="value" type="button" :aria-pressed="lab.rate===value" @click="lab.rate=value">{{ label }}</button>

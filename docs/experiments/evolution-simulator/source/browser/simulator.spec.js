@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { LEGACY_RULE_VERSION, REFUGE_RULE_VERSION, starter, WALKTHROUGH_RULE_VERSION } from '../src/engine/config.js'
 import { setupFromLink } from '../src/export.js'
@@ -823,6 +823,40 @@ test('tapping the board dismisses World popups on a phone', async ({ browser, ba
     await expect(page.getByRole('checkbox', { name: 'Show refuges' })).toBeVisible()
   } finally {
     await context.close()
+  }
+})
+
+test('Escape dismisses World control panels and returns focus to their buttons @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page)
+
+  const layers = page.getByRole('button', { name: 'Layers', exact: true })
+  const panel = page.getByRole('group', { name: 'Layer controls' })
+  await layers.press('Enter')
+  const energy = panel.getByRole('button', { name: 'Energy', exact: true })
+  await energy.press('Enter')
+  await expect(energy).toHaveAttribute('aria-pressed', 'true')
+  await energy.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(layers).toBeFocused()
+  await layers.press('Enter')
+  await expect(energy).toHaveAttribute('aria-pressed', 'true')
+
+  await panel.getByRole('button', { name: 'More layer options' }).press('Enter')
+  const refuges = page.getByRole('checkbox', { name: 'Show refuges' })
+  await refuges.press('Escape')
+  await expect(refuges).toBeHidden()
+  await expect(layers).toHaveAttribute('aria-expanded', 'false')
+  await expect(layers).toBeFocused()
+
+  for (const [triggerName, itemName] of [['View options', 'Fit board'], ['Playback actions', 'Save World']]) {
+    const trigger = page.getByRole('button', { name: triggerName, exact: true })
+    await trigger.press('Enter')
+    const item = page.getByRole('button', { name: itemName, exact: true })
+    await item.press('Escape')
+    await expect(item).toBeHidden()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(trigger).toBeFocused()
   }
 })
 
@@ -3406,6 +3440,30 @@ test('Run Library ranks exact seed matches before partial seeds and run names @p
   await expect(library.getByText('No matching saved runs.')).toBeVisible()
   await search.fill('')
   await expect(names.first()).toHaveText('118 notes')
+})
+
+test('Import setup accepts the same file after it is corrected @pages', async ({ page }, testInfo) => {
+  await openSimulator(page)
+  await openRunLibrary(page)
+  const library = page.getByRole('dialog', { name: 'Run Library' })
+  const importButton = library.getByRole('button', { name: 'Import setup' })
+  const path = testInfo.outputPath('setup.json')
+  const importFile = async () => {
+    const chooser = page.waitForEvent('filechooser')
+    await importButton.click()
+    await (await chooser).setFiles(path)
+  }
+
+  await writeFile(path, '{ invalid JSON')
+  await importFile()
+  await expect(library.getByRole('alert')).toHaveText('Choose a valid setup JSON file.')
+  await writeFile(path, JSON.stringify({ ...starter(), name: 'Corrected setup', mode: 'live', days: 10 }))
+  await importFile()
+  await expect(page.getByLabel('Run name')).toHaveValue('Corrected setup')
+  await page.getByRole('button', { name: 'Evolve!' }).click()
+  const run = page.getByRole('button', { name: 'Run options' })
+  await expect(run).toHaveAccessibleDescription('Corrected setup')
+  await expect(run).toHaveText('Day 1 / 10 · Ready')
 })
 
 for (const [width, height] of [[320, 420], [1280, 900]]) {

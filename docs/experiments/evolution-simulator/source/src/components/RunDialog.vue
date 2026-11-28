@@ -219,8 +219,11 @@ async function share(run) {
   catch { message.value='The clipboard is unavailable. Use Export setup.' }
 }
 async function importSetup(event) {
-  const picked=event.target.files[0]
+  const input=event.currentTarget
+  const picked=input.files[0]
+  input.value=''
   if(!picked)return
+  message.value=''
   try {
     const data=JSON.parse(await picked.text())
     const setup=data.setup ?? data
