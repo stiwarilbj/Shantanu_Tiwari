@@ -228,13 +228,7 @@ self.onmessage = async ({ data }) => {
         break
       }
       case 'dawn':
-        if (!busy) {
-          if (data.restart && partial?.tick > 0) {
-            partial = null
-            emit('partial', { partial })
-          }
-          show()
-        }
+        if (!busy) show()
         break
       case 'species-action': changeSpecies(data); break
       case 'adjust-traits': adjustTraits(data); break

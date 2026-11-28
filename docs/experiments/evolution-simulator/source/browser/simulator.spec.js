@@ -428,6 +428,73 @@ test('speed presets accelerate live days and replay @pages', async ({ page }) =>
   await expect(time).toHaveAttribute('max', '10')
 })
 
+for (const touch of [false, true]) {
+  test(`World playback controls continue from the recorded frontier on ${touch ? 'touch' : 'desktop'} @pages`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({
+      baseURL, hasTouch: touch, isMobile: touch,
+      viewport: touch ? { width: 390, height: 844 } : { width: 740, height: 650 },
+    })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const button = name => page.getByRole('button', { name, exact: true })
+    const press = locator => touch ? locator.tap() : locator.click()
+    const previous = button('Previous day')
+    const next = button('Next day')
+    const through = button('Play through generations')
+    const speed = button('Viewing speed')
+    const run = button('Run options')
+    const replay = page.getByRole('slider', { name: 'Replay time' })
+    const elapsed = page.getByRole('progressbar', { name: 'Current day elapsed' })
+    try {
+      await openSimulator(page)
+      await startRun(page, '10', () => fixedDay(page))
+      await expect(previous).toBeDisabled()
+      await expect(next).toBeDisabled()
+      await press(button('Quick Sim'))
+      const count = page.getByRole('spinbutton', { name: 'Generations to complete' })
+      await expect(count).toHaveValue('10')
+      await count.fill('1')
+      await press(button('Simulate'))
+      await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
+      await press(button('Watch last day'))
+      await expect(run).toHaveText('Day 1 / 10 · Replay')
+
+      await press(next)
+      await expect(run).toHaveText('Day 2 / 10 · Ready')
+      await press(button('Playback actions'))
+      await press(button('Step one tick'))
+      await expect(elapsed).toHaveAttribute('aria-valuenow', '0.1')
+      await press(previous)
+      await expect(replay).toHaveValue('0')
+      await press(next)
+      await expect(elapsed).toHaveAttribute('aria-valuenow', '0.1')
+      await press(previous)
+      await expect(replay).toHaveValue('0')
+
+      await press(speed)
+      await press(button('2×'))
+      await expect(speed).toHaveText('2×')
+      await press(button('Close speed controls'))
+      await expect(through).toHaveAttribute('aria-pressed', 'false')
+      await replay.fill('9.9')
+      await press(button('Play'))
+      await expect(button('Replay day')).toBeEnabled()
+      await expect(run).toHaveText('Day 1 / 10 · Replay')
+      await press(through)
+      await expect(through).toHaveAttribute('aria-pressed', 'true')
+      await replay.fill('9.9')
+      await press(button('Play'))
+      await expect(run).toHaveText('Day 2 / 10 · Live')
+      await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow'))).toBeGreaterThan(0.1)
+      await press(button('Pause'))
+      await expect(run).toHaveText('Day 2 / 10 · Paused')
+      expect(errors).toEqual([])
+    } finally {
+      await page.close()
+    }
+  })
+}
+
 test('generation bookmarks mark completed days, survive reload, and stay with their run @pages', async ({ page }) => {
   await openSimulator(page)
   await startRun(page)
@@ -662,7 +729,7 @@ test('outside clicks dismiss World popups while hover and camera drags leave the
   const field = page.getByRole('region', { name: 'Simulation field' })
   const canvas = field.locator('canvas.world-canvas')
   const bounds = await canvas.boundingBox()
-  const point = { x: Math.floor(bounds.width / 2), y: Math.floor(bounds.height / 2) }
+  const point = { x: Math.floor(bounds.width / 4), y: Math.floor(bounds.height / 2) }
   const clickBoard = () => canvas.click({ position: point })
   const layers = page.getByRole('button', { name: 'Layers', exact: true })
   const extra = page.getByRole('button', { name: 'More layer options' })
@@ -4531,6 +4598,7 @@ test('playback actions disable advancing at dusk and work again on the next day'
   await page.getByRole('button', { name: 'Next day', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 2 / 10 · Ready')
   await expect(elapsed).toHaveAttribute('aria-valuenow', '0')
+  await actions.click()
   await expect(step).toBeEnabled()
   await finish.click()
 
@@ -4579,6 +4647,34 @@ test('turning off Play Through cancels an automatic replay that is still loading
   await expect(runOptions).toHaveText('Day 2 / 10 · Replay')
   await expect(replayTime).toHaveValue('0')
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
+})
+
+test('Pause cancels Play Through while Quick Sim prepares the next day @pages', async ({ page }) => {
+  await installBatchHold(page)
+  await openSimulator(page)
+  await startRun(page, '10', () => fixedDay(page))
+  await quickThrough(page, 1)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
+  await page.getByRole('button', { name: 'Watch last day' }).click()
+  const replay = page.getByRole('slider', { name: 'Replay time' })
+  await expect(replay).toHaveValue('0')
+
+  await page.evaluate(() => { window.batchTest.hold = true })
+  await quickThrough(page, 2)
+  await page.getByRole('button', { name: 'Hide progress' }).click()
+  await page.getByRole('button', { name: 'Play through generations' }).click()
+  await replay.fill('9.9')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  const waiting = page.getByText('Waiting for Day 2…', { exact: true })
+  await expect(waiting).toBeVisible()
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await expect(waiting).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Replay day', exact: true })).toBeEnabled()
+
+  await page.evaluate(() => window.batchTest.release())
+  await expect(dayTile(page, 2)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
+  await expect(replay).toHaveValue('10')
 })
 
 test('canceling Quick Sim leaves a finished replay at dusk', async ({ page }) => {

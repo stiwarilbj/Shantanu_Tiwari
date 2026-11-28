@@ -101,7 +101,7 @@ const cohort = computed(() => {
   return result
 })
 const fraction = computed(() => lab.dayEnded ? 1 : lab.displayDuration ? (lab.frame?.time ?? 0) / lab.displayDuration : 0)
-const transportLabel = computed(() => lab.playing ? 'Pause' : lab.replay && lab.dayEnded ? 'Replay day' : 'Play')
+const transportLabel = computed(() => lab.playbackActive ? 'Pause' : lab.replay && lab.dayEnded ? 'Replay day' : 'Play')
 const ratePresets = [[6, '1×'], [8, '2×'], [10, '4×'], [12, '8×']]
 const rateText = computed(() => Number(lab.playbackSpeed.toFixed(3))+'×')
 const liveRate = computed(() => !lab.replay && lab.playing && !lab.loading && !lab.batch ? lab.playbackSpeed : null)
@@ -297,6 +297,7 @@ defineExpose({ select, overhead })
         <div v-else><span>{{ format(speedRange.min) }}</span><span>{{ format(speedRange.max) }}</span></div>
       </div>
       <div v-if="lab.loading" class="stage-note" role="status">Building replay for Day {{ lab.replayDay }}…</div>
+      <div v-else-if="lab.waitingDay" class="stage-note" role="status">Waiting for Day {{ lab.waitingDay }}…</div>
       <button v-if="lab.atScheduleEnd && lab.canExtend && lab.viewing===lab.completed && !lab.loading"
         type="button" class="primary continue-run" aria-haspopup="dialog" @click="lab.modal='extend'">
         <Plus :size="16" aria-hidden="true"/> Add generations
@@ -304,9 +305,8 @@ defineExpose({ select, overhead })
       <div class="player">
         <div class="transport" role="group" aria-label="Day playback">
           <button class="icon" aria-label="Previous day" :disabled="lab.viewing<=1 || lab.loading" @click="lab.moveDay(-1)"><ChevronLeft :size="19"/></button>
-          <button class="icon play" :aria-label="transportLabel"
-            :disabled="!lab.frame || lab.loading || !lab.replay && (!lab.workerReady || !!lab.batch)" @click="lab.play">
-            <Pause v-if="lab.playing" :size="18" fill="currentColor"/>
+          <button class="icon play" :aria-label="transportLabel" :disabled="!lab.canPlay" @click="lab.play">
+            <Pause v-if="lab.playbackActive" :size="18" fill="currentColor"/>
             <RotateCcw v-else-if="transportLabel==='Replay day'" :size="18"/>
             <Play v-else :size="18" fill="currentColor"/>
           </button>

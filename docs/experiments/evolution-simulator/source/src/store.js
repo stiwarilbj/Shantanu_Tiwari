@@ -88,6 +88,11 @@ export const useLab = defineStore('lab', () => {
   const playbackSpeed = computed(() => 2 ** ((rate.value - 6) / 2))
   const replayDay = ref(null), replayFailure = shallowRef(null)
   const loading = computed(() => replayDay.value != null)
+  const waitingDay = ref(null)
+  const playbackActive = computed(() => playing.value || waitingDay.value != null ||
+    (loading.value && playThroughRequest === request))
+  const canPlay = computed(() => !!frame.value && (!loading.value || playbackActive.value) &&
+    (replay.value || workerReady.value && !batch.value && !adjustingTraits.value))
   const batch = shallowRef(null), saved = ref(0), error = ref('')
   const workerReady = ref(false), connecting = ref(false), workerError = ref('')
   const pending = ref(false), adjustingTraits = ref(false), traitAdjustmentError = ref('')
@@ -142,7 +147,7 @@ export const useLab = defineStore('lab', () => {
   let playThroughRequest = null
   let requestedDawn = false, autoPrepare = false, restorePlay = false, adjustmentTimer
   let cursor = 0, previous = 0, remainder = 0, renderAt = 0
-  let raf, initialised = false, waiting = null
+  let raf, initialised = false
   let persistQueue = Promise.resolve()
   const unsavedRuns = new Map()
   const deletingRuns = new Set()
@@ -290,7 +295,7 @@ export const useLab = defineStore('lab', () => {
     pending.value = false
     requestedDawn = false
     autoPrepare = false
-    waiting = null
+    waitingDay.value = null
     batch.value = null
     playing.value = false
     if (modal.value === 'quick-progress') modal.value = null
@@ -369,6 +374,7 @@ export const useLab = defineStore('lab', () => {
     }
     if (data.type === 'frame') {
       liveFrame.value = data.frame
+      if (data.frame.day > completed.value) requestedDawn = false
       if (data.partial) {
         const token = epoch
         run.value = { ...run.value, partial: data.partial }
@@ -397,11 +403,7 @@ export const useLab = defineStore('lab', () => {
           } else playing.value = false
         }
       }
-      if (waiting?.day === day) {
-        const { resume } = waiting
-        waiting = null
-        void openDay(day, 0, resume)
-      }
+      if (waitingDay.value === day) void openDay(day, 0, true)
     }
     if (data.type === 'done') {
       const finished = batch.value
@@ -431,6 +433,10 @@ export const useLab = defineStore('lab', () => {
       }
       if (modal.value === 'quick-progress' && finished) {
         modal.value = stopped && !extinctDay.value ? 'quick-stopped' : 'quick-done'
+      }
+      if (waitingDay.value != null && !batch.value) {
+        waitingDay.value = null
+        if (canEnterLive.value) goLive({ resume: true })
       }
     }
   }
@@ -478,7 +484,7 @@ export const useLab = defineStore('lab', () => {
     replay.value = false
     pending.value = false
     requestedDawn = false
-    waiting = null
+    waitingDay.value = null
     batch.value = null
     autoPrepare = false
     if (!sameRun) saved.value = savedRun(value.id)?.savedThrough ?? (newRun || unsavedRuns.has(value.id) ? 0 : last(value))
@@ -653,7 +659,7 @@ export const useLab = defineStore('lab', () => {
 
   function cancelReplay() {
     ++request
-    waiting = null
+    waitingDay.value = null
     playThroughRequest = null
     replayDay.value = null
     replayFailure.value = null
@@ -676,9 +682,9 @@ export const useLab = defineStore('lab', () => {
   async function openDay(day, time = 0, resume = false) {
     if (!run.value || !Number.isInteger(day) || day < 1 || day > completed.value) return false
     const value = run.value
+    stopPlayback()
     const token = ++request
     playThroughRequest = resume && replay.value ? token : null
-    stopPlayback()
     replayFailure.value = null
     replayDay.value = day
     try {
@@ -703,7 +709,8 @@ export const useLab = defineStore('lab', () => {
   }
 
   function stopPlayback({ checkpoint = true } = {}) {
-    waiting = null
+    if (playThroughRequest === request) cancelReplay()
+    waitingDay.value = null
     if (checkpoint && playing.value && !replay.value && writer && !batch.value) writer.postMessage({ type: 'checkpoint' })
     playing.value = false
     remainder = 0
@@ -713,28 +720,22 @@ export const useLab = defineStore('lab', () => {
   function toggleThrough() {
     through.value = !through.value
     if (through.value) return
-    waiting = null
+    waitingDay.value = null
     if (playThroughRequest === request) cancelReplay()
   }
 
-  function goLive({ restart = false, resume = false } = {}) {
+  function goLive({ resume = false } = {}) {
     if (!canEnterLive.value) return
     cancelReplay()
     stopPlayback()
     replay.value = false
-    through.value = true
-    if ([run.value.traitAdjustments, run.value.speciesActions].some(edits => edits?.some(edit => edit.day === completed.value + 1))) restart = false
-    if (restart && liveFrame.value?.day > completed.value && liveFrame.value.time > 0) {
-      const day = completed.value + 1
-      const { setup, revisions, latest } = run.value
-      liveFrame.value = snapshot(dawnForRun(setup, revisions, day, latest))
-      rememberLive(liveFrame.value)
-    }
     if (liveFrame.value?.day > completed.value) {
       frame.value = liveFrame.value
       viewing.value = liveFrame.value.day
-    } else if (resume) requestedDawn = true
-    writer.postMessage({ type: 'dawn', restart })
+    } else {
+      requestedDawn = true
+      writer.postMessage({ type: 'dawn' })
+    }
     if (resume) playing.value = true
   }
 
@@ -766,13 +767,13 @@ export const useLab = defineStore('lab', () => {
   }
 
   function play() {
-    if (playing.value || waiting) { stopPlayback(); return }
-    if (loading.value || !frame.value || (!replay.value && (!workerReady.value || batch.value || adjustingTraits.value))) return
+    if (!canPlay.value) return
+    if (playbackActive.value) { stopPlayback(); return }
     if (replay.value && cursor >= displayDuration.value) seek(0)
     else if (!replay.value && dayEnded.value) {
       if (extinctDay.value || completed.value >= run.value.setup.days) { void openDay(completed.value, 0, true); return }
-      requestedDawn = true
-      writer.postMessage({ type: 'dawn' })
+      goLive({ resume: true })
+      return
     }
     playing.value = true
   }
@@ -824,13 +825,12 @@ export const useLab = defineStore('lab', () => {
   function moveDay(delta) {
     const day = viewing.value + delta
     if (day >= 1 && day <= completed.value) void openDay(day)
-    else if (delta === 1 && viewing.value === completed.value) goLive({ restart: true })
+    else if (delta === 1 && viewing.value === completed.value) goLive()
   }
 
   function animate(now) {
     const elapsed = Math.min((now - previous) / 1000, 0.12)
     previous = now
-    if (requestedDawn && liveFrame.value?.time === 0) requestedDawn = false
     if (playing.value && !loading.value && !requestedDawn) {
       const delta = elapsed * playbackSpeed.value
       if (replay.value && track) {
@@ -843,7 +843,8 @@ export const useLab = defineStore('lab', () => {
           playing.value = false
           rememberView()
           if (through.value && track.day < completed.value) void openDay(track.day + 1, 0, true)
-          else if (through.value && batch.value && !extinctDay.value && track.day < run.value.setup.days) waiting = { day: track.day + 1, resume: true }
+          else if (through.value && canEnterLive.value) goLive({ resume: true })
+          else if (through.value && batch.value && !extinctDay.value && track.day < run.value.setup.days) waitingDay.value = track.day + 1
         }
       } else if (!batch.value) {
         remainder = Math.min(0.4, remainder + delta)
@@ -917,7 +918,10 @@ export const useLab = defineStore('lab', () => {
     }
     extendRunLimit(days)
     modal.value = null
-    if (playLive) goLive({ resume: true })
+    if (playLive) {
+      through.value = true
+      goLive({ resume: true })
+    }
     else if (prepare) simulate(days, 'Preparing')
     return true
   }
@@ -1100,7 +1104,8 @@ export const useLab = defineStore('lab', () => {
     }
   }
 
-  return { run, library, libraryLoading, libraryError, loadRun, frame, viewing, liveFrame, liveDay, replay, playing, rate, playbackSpeed, through, scope, loading, batch, saved,
+  return { run, library, libraryLoading, libraryError, loadRun, frame, viewing, liveFrame, liveDay, replay, playing,
+    playbackActive, canPlay, waitingDay, rate, playbackSpeed, through, scope, loading, batch, saved,
     canChangeSpecies, canAdjustSpecies, recordedChangesAhead, openSpecies, changeSpecies, speciesResult,
     canOpenTraitAdjustment, canAdjustTraits, openTraitAdjustment, adjustTraits, adjustingTraits, traitAdjustmentError,
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,
