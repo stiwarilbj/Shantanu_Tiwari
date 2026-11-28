@@ -126,15 +126,23 @@ const largestHuntGap=computed(()=>{
   }
   return largest
 })
-const videoPair=computed(()=>{
-  const match=(run,size)=>run.setup.seed===SIZE_MUTATION_SEED && run.setup.name.startsWith('Size mutation · '+(size===1?'Wide':'Narrow')) &&
+function isVideoRun(run,size) {
+  return !!run && run.setup.seed===SIZE_MUTATION_SEED && run.setup.name.startsWith('Size mutation · '+(size===1?'Wide':'Narrow')) &&
     run.setup.food===50 && run.setup.foraging==='walkthrough' && run.setup.species.some(s=>s.enabled && s.standardDeviation?.size===size) &&
     run.savedThrough>=77 && [6,77].every(day=>rulesFor(run.setup, run.ruleVersions, day).version===WALKTHROUGH_RULE_VERSION)
-  const wide=available.value.find(run=>match(run,1))
-  const narrow=available.value.find(run=>match(run,.5))
+}
+const videoPair=computed(()=>{
+  const wide=available.value.find(run=>isVideoRun(run,1))
+  const narrow=available.value.find(run=>isVideoRun(run,.5))
   return wide && narrow && wide.id!==narrow.id ? { wide,narrow } : null
 })
-const sequenceReady=computed(()=>days.value[0]===6 && days.value[1]===77 && tracks.value.every(Boolean))
+const sequenceReady=computed(()=>{
+  if (!replayAvailable.value || days.value[0]!==6 || days.value[1]!==77 ||
+      !tracks.value.every((track,index)=>track?.day===days.value[index])) return false
+  const wide=available.value.find(run=>run.id===leftId.value)
+  const narrow=available.value.find(run=>run.id===rightId.value)
+  return isVideoRun(wide,1) && isVideoRun(narrow,.5)
+})
 const sequenceButtonText=computed(()=>sequence.value ? 'Stop video sequence' : 'Play video sequence')
 const huntMetric={ key:'hunts', label:'Successful hunts', color:'#D38C80', count:true }
 const trendMetrics=[...METRICS,huntMetric]
@@ -416,11 +424,11 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
       <button class="secondary" :disabled="!!videoPairProgress" @click="prepareVideoScene">
         {{ videoPair ? 'Stage video moments · Day 6 / 77' : 'Create seed 118 video pair · 100 days' }}
       </button>
-      <button ref="sequenceButton" class="primary" :disabled="!sequenceReady" :aria-pressed="sequence" @click="cutVideoScene">{{ sequenceButtonText }}</button>
+      <button ref="sequenceButton" class="primary" :disabled="!sequenceReady" :aria-pressed="sequence" aria-describedby="video-scene-help" @click="cutVideoScene">{{ sequenceButtonText }}</button>
       <button v-if="videoPairProgress && !videoPairProgress.saving" class="secondary" @click="cancelVideoPair">Cancel setup</button>
       <span v-if="videoPairProgress" role="status">{{ videoPairProgress.saving ? 'Saving the two runs…' : `Building ${videoPairProgress.side===0 ? 'wide' : 'narrow'} run · Day ${videoPairProgress.day} / 100` }}</span>
       <span v-else-if="videoPairError" role="status">{{ videoPairError }}</span>
-      <small>Use the seed 118 size pair for the Day 6 hunter and Day 77 forager scenes. Playback alternates the bright board and cuts camera angles.</small>
+      <small id="video-scene-help">Stage the seed 118 size pair to play the Day 6 hunter and Day 77 forager scenes. Playback alternates the bright board and cuts camera angles.</small>
     </section>
     <p v-if="loadingRuns" class="notice" role="status">Loading saved runs…</p>
     <div v-else-if="archiveErrors.length" class="notice">

@@ -5331,6 +5331,38 @@ test('Compare can create and stage the video pair with no completed runs @pages'
   await expect(play).toBeFocused()
 })
 
+test('Compare plays the video sequence only with the staged tutorial replays @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', () => page.getByRole('spinbutton', { name: 'Food', exact: true }).fill('400'))
+  await quickThrough(page, 6)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 6')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Run options' }).click()
+  await page.getByRole('button', { name: 'Compare runs', exact: true }).click()
+  const tools = page.getByRole('region', { name: 'Video scene controls' })
+  const play = tools.getByRole('button', { name: 'Play video sequence' })
+  await tools.getByRole('button', { name: /^Create seed 118 video pair/ }).click()
+  await expect(play).toBeEnabled({ timeout: 30_000 })
+
+  const leftRun = page.getByRole('combobox', { name: 'Left run', exact: true })
+  const ordinaryRun = leftRun.locator('option').filter({ hasText: 'Browser test run' })
+  await leftRun.selectOption(await ordinaryRun.getAttribute('value'))
+  await expect(page.getByRole('heading', { name: 'Day 6 vs Day 77 results' })).toBeVisible()
+  const comparePlayback = page.getByRole('button', { name: 'Play comparison' })
+  await expect(comparePlayback).toBeEnabled()
+  await expect(play).toBeDisabled()
+  await comparePlayback.click()
+  await expect.poll(async () => Number(await page.getByRole('slider', { name: 'Left playback progress' }).inputValue())).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Pause comparison' }).click()
+
+  await tools.getByRole('button', { name: /^Stage video moments/ }).click()
+  await play.click()
+  await expect(page.locator('.cinematic-sequence')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(play).toBeFocused()
+})
+
 test('Compare keeps a cleared run selector empty when the page reloads', async ({ page }) => {
   await openSimulator(page)
   for (const name of ['Right archive', 'Left archive']) {
