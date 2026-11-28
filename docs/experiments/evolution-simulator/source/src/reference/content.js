@@ -16,6 +16,7 @@ export const groups = [
         ['Settings', 'Opens Simulation Settings so you can set up an experiment.'],
         ['Run options', 'Open the menu using the Day and Live or Replay label. It shows the run name, random seed, and how far results have been saved.'],
         ['Save simulation', 'In Run options, open Save simulation, choose an easy-to-find name, and save the latest progress to this browser’s Run Library. Runs also save progress automatically while they run.'],
+        ['Export simulation data', 'In Run options, download the current run as Full run JSON. It includes its generation data, replay checkpoints, in-run edits, and current progress.'],
         ['Run Library', 'Find, open, or manage saved experiments.'],
         ['Compare runs', 'Opens two boards so you can compare saved runs.'],
         ['Branch here', 'Start a new run from a completed day while keeping the original run.'],
@@ -407,6 +408,7 @@ export const groups = [
         ['Actions → View results', 'Open the saved run’s Trends.'],
         ['Actions → Rename, Name, and Save', 'Change the label in the library while keeping the run’s history.'],
         ['Actions → Duplicate', 'Open a copy of the setup as a new draft.'],
+        ['Actions → Export simulation data', 'Download the complete saved run as JSON, including generation summaries, replay checkpoints, current progress, and recorded changes.'],
         ['Actions → Export setup and Copy setup link', 'Save a JSON copy of the setup or copy a compact link that opens its rules in Settings. Use JSON when the setup is too large for a link.'],
         ['Actions → Delete and Delete run', 'Remove a saved run after confirming. Cancel closes the confirmation. The active run cannot be deleted through this menu.'],
       ]],
@@ -429,6 +431,7 @@ export const groups = [
       ]],
       ['Trends or Generation table → Download', [
         ['CSV results', 'Export end-of-day statistics for the chosen Scope, From day, and Through day. All scopes includes the all-species totals and the individual species readings.'],
+        ['Full run JSON', 'Export the complete simulation archive, including all generation statistics, replay checkpoints, unfinished progress, setup revisions, species and trait edits, and bookmarks.'],
         ['Setup JSON', 'Download the seed, species, rules, and food schedule so the experiment can be opened again.'],
         ['Download, Cancel, and Close dialog', 'Save the selected file or leave the dialog.'],
       ]],

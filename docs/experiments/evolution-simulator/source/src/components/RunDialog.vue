@@ -14,6 +14,7 @@ const emit=defineEmits(['compare','watch','resume','results','batch-results','ex
 const dialog=ref(), mode=ref('additional'), amount=ref(10), target=ref(1), extension=ref(10)
 const message=ref(''), search=ref(''), file=ref(), removeId=ref(null), renameId=ref(null), newName=ref('')
 const saveName=ref(''), saveFeedback=ref(''), saveBusy=ref(false)
+const exportBusy=ref(false)
 const actionsId=ref(null)
 const end=ref(lab.completed), start=ref(1), exportScope=ref(lab.scope), exportKind=ref('csv'), branchDay=ref(Math.max(1,Math.min(lab.viewing,lab.latestBranchDay)))
 const branchFoodOverride = ref(null)
@@ -96,6 +97,7 @@ watch(()=>lab.modal,key=>{
     start.value = lab.downloadRange?.start ?? 1
     end.value = lab.downloadRange?.end ?? lab.completed
     exportScope.value = lab.scope
+    exportKind.value = lab.downloadKind ?? 'csv'
     lab.downloadRange = null
   }
 },{immediate:true})
@@ -137,17 +139,52 @@ function saveQuickCount() {
 function rememberQuickCount() {
   if(Number.isInteger(amount.value)&&amount.value>=1&&amount.value<=quickCapacity.value) saveQuickCount()
 }
-function exportRun() {
-  if (exportKind.value === 'setup') setupDownload(lab.run)
-  else if (canExportCsv.value) download('evolution-results.csv', 'text/csv;charset=utf-8', csv(lab.run, exportScope.value, start.value, end.value))
-  else return
-  close()
+async function exportRun() {
+  if(exportBusy.value)return
+  exportBusy.value=true
+  try {
+    if (exportKind.value === 'setup') setupDownload(lab.run)
+    else if (exportKind.value === 'run') {
+      const id=lab.run.id
+      await lab.saveCurrent(lab.run.setup.name)
+      if(lab.run?.id!==id)throw new Error('The active simulation changed before export.')
+      downloadSimulationData(lab.run)
+    }
+    else if (canExportCsv.value) download('evolution-results.csv', 'text/csv;charset=utf-8', csv(lab.run, exportScope.value, start.value, end.value))
+    else return
+    close()
+  } catch {
+    message.value='Could not prepare the export. Try again or export the setup from the Run Library.'
+  } finally { exportBusy.value=false }
 }
 function setupDownload(run) {
   download('evolution-setup.json','application/json',JSON.stringify({ setup:run.setup, revisions:run.revisions,
     ...(run.speciesActions?.length && { speciesActions: run.speciesActions }),
     ...(run.traitAdjustments?.length && { traitAdjustments: run.traitAdjustments }),
   },null,2))
+}
+function downloadSimulationData(source) {
+  const run=JSON.parse(JSON.stringify(source))
+  const data={format:'evolution-simulator-run',version:1,exportedAt:new Date().toISOString(),run}
+  const name=String(run.setup?.name??'evolution-simulation').normalize('NFKD').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'')||'evolution-simulation'
+  download(`${name}-simulation.json`,'application/json',JSON.stringify(data,null,2))
+}
+async function exportSavedData(id) {
+  if(exportBusy.value)return
+  exportBusy.value=true
+  message.value='Preparing the full simulation data…'
+  try {
+    let run
+    if(id===lab.run.id) {
+      await lab.saveCurrent(lab.run.setup.name)
+      if(lab.run?.id!==id)throw new Error('The active simulation changed before export.')
+      run=lab.run
+    } else run=await lab.loadRun(id)
+    if(!run)throw new Error('The saved run is unavailable.')
+    downloadSimulationData(run)
+    message.value=`Exported ${run.setup.name}`
+  } catch { message.value='Could not export that simulation. Try again or export its setup.' }
+  finally { exportBusy.value=false }
 }
 async function exportSavedSetup(id) {
   message.value=''
@@ -277,6 +314,7 @@ onMounted(()=>dialog.value.showModal())
     </template>
     <template v-else-if="lab.modal==='download'">
       <div class="split-options"><button class="secondary" :aria-pressed="exportKind==='csv'" @click="exportKind='csv'">CSV results</button>
+        <button class="secondary" :aria-pressed="exportKind==='run'" @click="exportKind='run'">Full run JSON</button>
         <button class="secondary" :aria-pressed="exportKind==='setup'" @click="exportKind='setup'">Setup JSON</button></div>
       <template v-if="exportKind==='csv'">
         <label class="dialog-field">Scope <select v-model="exportScope"><option value="all">All species</option><option value="*">All scopes</option>
@@ -287,8 +325,10 @@ onMounted(()=>dialog.value.showModal())
         <p v-if="!lab.completed" class="quiet">Complete a day to download results.</p>
         <p v-else-if="!canExportCsv" class="issue">Choose whole days from 1 through {{ lab.completed }} in order.</p>
       </template>
-      <p v-else class="quiet">Includes the seed, species, rules, and food schedule.</p>
-      <footer><button class="secondary" @click="close">Cancel</button><button class="primary" :disabled="exportKind==='csv'&&!canExportCsv" @click="exportRun"><Download :size="17"/> Download</button></footer>
+      <p v-else-if="exportKind==='setup'" class="quiet">Includes the seed, species, rules, and food schedule so you can start the setup again.</p>
+      <p v-else class="quiet">Full archive with generation statistics, replay checkpoints, current progress, rule changes, species edits, and bookmarks.</p>
+      <p v-if="message" class="issue" role="alert">{{ message }}</p>
+      <footer><button class="secondary" :disabled="exportBusy" @click="close">Cancel</button><button class="primary" :disabled="exportBusy||(exportKind==='csv'&&!canExportCsv)" @click="exportRun"><Download :size="17"/> {{ exportBusy?'Preparing…':'Download' }}</button></footer>
     </template>
     <template v-else-if="lab.modal==='table'">
       <GenerationTable @watch="lab.modal=null;emit('watch',$event)"/>
@@ -319,6 +359,7 @@ onMounted(()=>dialog.value.showModal())
             <button @click="emit('results',run.id)">View results</button>
             <button @click="renameId=run.id;newName=run.setup.name">Rename</button>
             <button @click="lab.openSettings({...run.setup,name:(run.setup.name+' copy').slice(0,60)})">Duplicate</button>
+            <button @click="actionsId=null;exportSavedData(run.id)">Export simulation data</button>
             <button @click="exportSavedSetup(run.id)">Export setup</button>
             <button @click="share(run)">Copy setup link</button>
             <button v-if="run.id!==lab.run.id" @click="removeId=run.id">Delete</button>

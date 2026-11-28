@@ -98,6 +98,7 @@ export const useLab = defineStore('lab', () => {
   let openingDraft
   const draftChanged = computed(() => draft.value != null && JSON.stringify(draft.value) !== openingDraft)
   const downloadRange = shallowRef(null)
+  const downloadKind = ref('csv')
   const completed = computed(() => run.value ? last(run.value) : 0)
   const extinctDay = computed(() => extinctionDay(run.value))
   const latestBranchDay = computed(() => Math.min(completed.value, (run.value?.setup.days ?? 1) - 1,
@@ -845,8 +846,9 @@ export const useLab = defineStore('lab', () => {
     modal.value = batch.value ? 'quick-progress' : 'quick'
   }
 
-  function openDownload(range = null) {
+  function openDownload(range = null, kind = 'csv') {
     downloadRange.value = range
+    downloadKind.value = ['csv', 'setup', 'run'].includes(kind) ? kind : 'csv'
     modal.value = 'download'
   }
 
@@ -1040,5 +1042,5 @@ export const useLab = defineStore('lab', () => {
     canEnterLive, canQuickSim, canExtend, atScheduleEnd, canMoveNext, selected, following, settings, draft, modal,
     completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play,
     stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, switchRun, rename, saveCurrent,
-    remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange }
+    remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange, downloadKind }
 })
