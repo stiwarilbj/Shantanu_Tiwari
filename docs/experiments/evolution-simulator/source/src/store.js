@@ -199,7 +199,7 @@ export const useLab = defineStore('lab', () => {
     if (runAvailable(id, listed)) return inMemory() ?? archived
   }
 
-  function persist(value = run.value) {
+  function persist(value = run.value, { reportError = true } = {}) {
     if (!value) return
     unsavedRuns.set(value.id, value)
     persistQueue = persistQueue.then(() => saveRun(value)).then(entry => {
@@ -208,7 +208,7 @@ export const useLab = defineStore('lab', () => {
       if (unsavedRuns.get(value.id) === value) unsavedRuns.delete(value.id)
       return entry
     }).catch(() => {
-      error.value = 'Local saving is unavailable. You can still export this run.'
+      if (reportError) error.value = 'Local saving is unavailable. You can still export this run.'
       return null
     })
     return persistQueue
@@ -1036,15 +1036,28 @@ export const useLab = defineStore('lab', () => {
   }
 
   async function rename(id, name) {
+    const label = String(name ?? '').trim().slice(0, 60)
+    if (!label || deletingRuns.has(id)) return false
     try {
-      const value = run.value?.id === id ? run.value : await loadRun(id)
-      if (!value) throw new Error('The saved run is unavailable.')
+      let source = run.value?.id === id ? run.value : null
+      if (!source) {
+        await persistQueue
+        source = await loadRun(id)
+      }
+      if (!source || deletingRuns.has(id)) return false
       const active = run.value?.id === id
-      const source = active ? run.value : unsavedRuns.get(id) ?? value
-      const updated = { ...source, setup: { ...source.setup, name } }
+      const previous = unsavedRuns.get(id)
+      const latest = active ? run.value : previous ?? source
+      const updated = { ...latest, setup: { ...latest.setup, name: label } }
       if (active) run.value = updated
-      persist(updated)
-    } catch { error.value = 'Could not rename that saved run.' }
+      if (await persist(updated, { reportError: false })) return true
+      // An archived run keeps its previous name when the write fails. Retain any unsaved progress.
+      if (!active && run.value?.id !== id && unsavedRuns.get(id) === updated) {
+        if (previous) unsavedRuns.set(id, previous)
+        else unsavedRuns.delete(id)
+      }
+      return false
+    } catch { return false }
   }
 
   function toggleBookmark(day) {

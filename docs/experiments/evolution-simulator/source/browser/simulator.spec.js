@@ -3585,7 +3585,7 @@ for (const [width, height] of [[320, 420], [1280, 900]]) {
     await expect(activeToggle).toBeFocused()
     await expect(activeToggle).toHaveAttribute('aria-expanded', 'true')
     await verifyFit(activePanel)
-    await expect(activePanel.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
+    await expect(active.getByRole('button', { name: 'Delete World', exact: true })).toHaveCount(0)
     await activeToggle.press('Space')
     await expect(activeToggle).toHaveAttribute('aria-expanded', 'false')
     await expect(activePanel).toBeHidden()
@@ -3602,7 +3602,7 @@ for (const [width, height] of [[320, 420], [1280, 900]]) {
     await expect(activePanel).toBeHidden()
     await expect(archiveToggle).toHaveAttribute('aria-expanded', 'true')
     await verifyFit(archivePanel)
-    await expect(archivePanel.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    await expect(archive.getByRole('button', { name: 'Delete World', exact: true })).toBeVisible()
     const pendingDownload = page.waitForEvent('download')
     await archivePanel.getByRole('button', { name: 'Export setup' }).click()
     const file = await pendingDownload
@@ -3612,6 +3612,49 @@ for (const [width, height] of [[320, 420], [1280, 900]]) {
     expect(exported.revisions).toEqual([])
   })
 }
+
+test('Run Library keeps a failed rename editable and can save it on retry @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', () => page.getByLabel('Run name').fill('Archived field'))
+  await startRun(page)
+  await openRunLibrary(page)
+  const library = page.getByRole('dialog', { name: 'Run Library' })
+  const row = library.locator('article').filter({ hasText: 'Archived field' })
+  await row.getByRole('button', { name: 'Actions', exact: true }).click()
+  await row.getByRole('button', { name: 'Rename', exact: true }).click()
+  const name = row.getByRole('textbox', { name: 'Name', exact: true })
+  const save = row.getByRole('button', { name: 'Save', exact: true })
+  await name.fill('Renamed archive')
+  await page.evaluate(() => {
+    const transaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      if (mode === 'readwrite') {
+        IDBDatabase.prototype.transaction = transaction
+        throw new DOMException('Test archive write failure', 'UnknownError')
+      }
+      return transaction.call(this, stores, mode, options)
+    }
+  })
+  await save.click()
+  await expect(row.getByRole('alert')).toHaveText('Could not save the new name. Try again.', { timeout: 2000 })
+  await expect(name).toHaveValue('Renamed archive')
+  await expect(save).toBeEnabled()
+  await expect(row.locator('strong')).toHaveText('Archived field')
+
+  const exportedFile = page.waitForEvent('download')
+  await row.getByRole('button', { name: 'Export setup', exact: true }).click()
+  expect(JSON.parse(await readFile(await (await exportedFile).path(), 'utf8')).setup.name).toBe('Archived field')
+  await name.press('Enter')
+  await expect(row).toHaveCount(0)
+  const renamed = library.locator('article').filter({ hasText: 'Renamed archive' })
+  await expect(renamed.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
+  await expect(renamed.locator('strong')).toHaveText('Renamed archive')
+  await page.reload()
+  await openRunLibrary(page)
+  await expect(renamed.locator('strong')).toHaveText('Renamed archive')
+  await renamed.getByRole('button', { name: 'Load World' }).click()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveAccessibleDescription('Renamed archive')
+})
 
 test('renaming the active run keeps days whose saves are still pending', async ({ page }) => {
   await installSaveDelay(page)
@@ -3637,6 +3680,7 @@ test('renaming the active run keeps days whose saves are still pending', async (
   await active.getByRole('button', { name: 'Rename', exact: true }).click()
   await active.getByLabel('Name', { exact: true }).fill('Renamed field')
   await active.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(active.getByRole('button', { name: 'Saving…', exact: true })).toBeDisabled()
   await closeDialog.click()
   await expect(runOptions).toHaveAccessibleDescription('Renamed field')
   await expect(dayTile(page, 3)).toBeVisible()

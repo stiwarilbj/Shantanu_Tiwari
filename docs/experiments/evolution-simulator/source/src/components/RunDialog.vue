@@ -15,6 +15,7 @@ const emit=defineEmits(['compare','watch','resume','results','batch-results','ex
 const dialog=ref(), mode=ref('additional'), amount=ref(10), target=ref(1), extension=ref(10)
 const message=ref(''), search=ref(''), file=ref(), removeId=ref(null), renameId=ref(null), newName=ref('')
 const deleteBusy=ref(false), deleteFailed=ref(false)
+const renameBusy=ref(false), renameFailed=ref(false)
 const saveName=ref(''), saveFeedback=ref(''), saveBusy=ref(false)
 const exportBusy=ref(false)
 const actionsId=ref(null)
@@ -126,6 +127,22 @@ function confirmDeletion(id) {
   renameId.value=null
   actionsId.value=null
   deleteFailed.value=false
+}
+function editRunName(run) {
+  renameFailed.value=false
+  renameId.value=run.id
+  newName.value=run.setup.name
+}
+async function saveRunName(id) {
+  if (renameBusy.value || !newName.value.trim()) return
+  renameBusy.value=true
+  renameFailed.value=false
+  try {
+    const saved=await lab.rename(id, newName.value)
+    if (renameId.value!==id) return
+    if (saved) renameId.value=null
+    else renameFailed.value=true
+  } finally { renameBusy.value=false }
 }
 async function deleteSavedWorld(id) {
   if (deleteBusy.value) return
@@ -394,13 +411,17 @@ onMounted(()=>dialog.value.showModal())
             :aria-controls="'run-actions-'+run.id" @click="actionsId=actionsId===run.id ? null : run.id">Actions</button>
           <div v-show="actionsId===run.id" :id="'run-actions-'+run.id" class="library-menu" role="group" :aria-label="'Actions for '+run.setup.name">
             <button @click="emit('results',run.id)">View results</button>
-            <button @click="renameId=run.id;newName=run.setup.name">Rename</button>
+            <button :disabled="renameBusy" @click="editRunName(run)">Rename</button>
             <button @click="lab.openSettings({...run.setup,name:(run.setup.name+' copy').slice(0,60)})">Duplicate</button>
             <button @click="actionsId=null;exportSavedData(run.id)">Export simulation data</button>
             <button @click="exportSavedSetup(run.id)">Export setup</button>
             <button @click="share(run)">Copy setup link</button>
           </div>
-          <form v-if="renameId===run.id" class="library-confirm" @submit.prevent="lab.rename(run.id,newName.trim());renameId=null"><label>Name <input v-model="newName" required maxlength="60"></label><button class="primary" :disabled="!newName.trim()">Save</button></form>
+          <form v-if="renameId===run.id" class="library-confirm" @submit.prevent="saveRunName(run.id)">
+            <label>Name <input v-model="newName" required maxlength="60" :readonly="renameBusy"></label>
+            <button class="primary" type="submit" :disabled="renameBusy || !newName.trim()">{{ renameBusy ? 'Saving…' : 'Save' }}</button>
+            <span v-if="renameFailed" class="issue" role="alert">Could not save the new name. Try again.</span>
+          </form>
           <div v-if="removeId===run.id" class="library-confirm" role="group" aria-label="Confirm saved world deletion">
             <span>Delete {{ run.setup.name }} and its saved progress from this browser?</span>
             <button type="button" class="secondary" :disabled="deleteBusy" @click="removeId=null">Cancel</button>
