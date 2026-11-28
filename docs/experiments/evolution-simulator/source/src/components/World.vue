@@ -332,7 +332,7 @@ defineExpose({ select, overhead })
           <button v-for="[value, label] in ratePresets" :key="value" type="button" :aria-pressed="lab.rate===value" @click="lab.rate=value">{{ label }}</button>
         </div>
         <input id="play-rate" v-model.number="lab.rate" type="range" min="0" max="12" aria-label="Viewing speed multiplier" :aria-valuetext="rateText">
-        <div class="rate-ticks" aria-hidden="true"><span>⅛×</span><span>1×</span><span>8×</span></div>
+        <div class="rate-ticks" aria-hidden="true"><span>0.125×</span><span>1×</span><span>8×</span></div>
       </div>
       <div v-if="tool==='player'" class="pop player-menu" data-world-tool>
         <button :disabled="!canAdvanceDay" @click="endDay">{{ lab.replay ? 'Go to end' : 'Finish Day' }}</button>

@@ -82,7 +82,7 @@ export const groups = [
         ['Play, Pause, and Replay day', 'Start or pause live play or a replay. At the end of a replay, the same button restarts that day.'],
         ['Play through generations', 'Keep going into the next day when the current one ends, even when the last replay leads into a live day. Pause also works while the next replay is loading.'],
         ['Add generations', 'At the last scheduled day, use the button above the playback controls to give the same run more days. Select Add and play to start the next unfinished day.'],
-        ['Viewing speed', 'Open the clock or multiplier button beside Quick Sim. Pick 1×, 2×, 4×, or 8×, or use the slider for a speed from ⅛× to 8×. This changes playback speed for live days and replays.'],
+        ['Viewing speed', 'Open the clock or multiplier button beside Quick Sim. Pick 1×, 2×, 4×, or 8×, or use the slider for a speed from 0.125× to 8×. This changes playback speed for live days and replays.'],
         ['Replay time', 'The clock shows seconds elapsed and the day’s total length when known. Drag the bar or use the arrow keys to seek in a recorded day. During live play it shows progress through the day.'],
         ['Previous frame and Next frame', 'While a replay is paused, move backward or forward by one recorded frame.'],
         ['Playback actions → Finish Day or Go to end', 'Finish simulating the current live generation or jump to the final frame of a replay.'],
