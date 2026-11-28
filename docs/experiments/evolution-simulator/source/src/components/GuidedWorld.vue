@@ -70,7 +70,7 @@ function play() {
 function restart() {
   pause()
   jump(sightExample.value ? step.value : 0)
-  if (!reduced.matches) play()
+  play()
 }
 function choose(index) {
   pause()

@@ -167,18 +167,30 @@ test('guided boards stay visible in a short split window', async ({ page }) => {
   }
 })
 
-test('a scarcity replay ends on its Day 4 extinction tile', async ({ page }) => {
+test('both guided replay controls start the Day 4 example with reduced motion @pages', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' })
   await openWalkthrough(page)
   await page.getByRole('button', { name:'Extinction', exact:true }).click()
   await page.getByRole('button', { name:'Try it in World' }).click()
   const guide = page.getByRole('main', { name:'The last generation' })
   const progress = guide.getByRole('slider', { name:'Example progress' })
+  const replay = guide.getByRole('button', { name:'Replay example', exact:true })
+  const pause = guide.getByRole('button', { name:'Pause example', exact:true })
   await expect(progress).toBeEnabled()
+  await expect(guide.getByRole('button', { name:'Play example', exact:true })).toBeVisible()
+  await expect(progress).toHaveValue('0')
+
+  await replay.press('Enter')
+  await expect(pause).toBeVisible()
+  await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(0)
+  await pause.click()
+
   await progress.press('End')
+  const end = Number(await progress.inputValue())
   const tile = guide.getByRole('button', { name:/Extinction on Day 4/ })
   await expect(tile).toBeVisible()
   await tile.click()
-  await expect(tile).toBeHidden()
-  await expect(progress).toHaveValue('0')
+  await expect(pause).toBeVisible()
+  await expect.poll(async () => Number(await progress.inputValue())).toBeLessThan(end)
+  await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThan(0)
 })
