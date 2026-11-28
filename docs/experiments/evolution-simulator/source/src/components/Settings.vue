@@ -548,7 +548,7 @@ onMounted(()=>dialog.value.showModal())
                 </select>
               </label>
               <p id="forecast-method-help" class="quiet">
-                <template v-if="forecastPreferences.method === 'neural'">The experimental network learns deterministic trends from recent stats, food supply, plant availability, and hunting. It needs eight consecutive generations before it can forecast.</template>
+                <template v-if="forecastPreferences.method === 'neural'">The experimental network learns deterministic trends from recent stats, plant meals, prey hunts, starvation, food supply, and the run’s Standard or Video experiment foraging mode. It needs eight consecutive generations before it can forecast.</template>
                 <template v-else>Continue the seeded simulation using its current rules and food schedule.</template>
               </p>
               <label class="advanced-select forecast-cycles">Maximum cycles ahead

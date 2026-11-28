@@ -1310,7 +1310,17 @@ test('neural prediction setting sends history to its worker and draws future val
     const send = Worker.prototype.postMessage
     window.forecastRequests = []
     Worker.prototype.postMessage = function (message, ...rest) {
-      if (message.type === 'neural-forecast') window.forecastRequests.push(message.type)
+      if (message.type === 'neural-forecast') {
+        const field = message.history.at(-1)?.rows?.all ?? {}
+        window.forecastRequests.push({
+          historyLength: message.history.length,
+          foraging: message.setup?.foraging ?? 'standard',
+          food: field.food,
+          plants: field.plants,
+          plantsLeft: field.plantsLeft,
+          starvation: field.causes?.Starvation,
+        })
+      }
       return send.call(this, message, ...rest)
     }
   })
@@ -1330,6 +1340,10 @@ test('neural prediction setting sends history to its worker and draws future val
 
   await expect(page.getByRole('main').getByText('Experimental neural-network estimate.')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.forecastRequests.length)).toBeGreaterThan(0)
+  const request = await page.evaluate(() => window.forecastRequests.at(-1))
+  expect(request.historyLength).toBeGreaterThanOrEqual(8)
+  expect(request.foraging).toBeTruthy()
+  for (const key of ['food', 'plants', 'plantsLeft', 'starvation']) expect(Number.isFinite(request[key])).toBe(true)
   await expect(page.getByText('Preparing predictions…')).toBeHidden()
   const population = page.getByRole('article', { name:'Population chart', exact:true })
   const chart = population.getByRole('img')

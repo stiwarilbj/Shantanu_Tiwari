@@ -1,7 +1,8 @@
 import { MIN_NEURAL_HISTORY } from './forecast.js'
+import { rulesFor, usesWalkthroughForaging } from './engine/config.js'
 
 const hiddenCount = 6
-const inputCount = 12
+const inputCount = 20
 const trainingWindow = 42
 const countFields = new Set([
   'opening', 'population', 'births', 'deaths', 'introduced', 'transferredIn', 'transferredOut',
@@ -56,7 +57,18 @@ function context(record, path) {
     safeLog(all.plantsLeft),
     safeLog(all.hunts),
     safeLog(row.hunts),
+    safeLog(all.plants),
+    safeLog(row.plants),
+    safeLog(all.causes?.Starvation),
+    safeLog(row.causes?.Starvation),
+    safeLog(all.causes?.['Energy depletion']),
+    safeLog(row.causes?.['Energy depletion']),
   ]
+}
+
+function foragingMode(day, setup, revisions) {
+  if (!setup) return 0
+  return usesWalkthroughForaging(rulesFor(setup, revisions ?? [], day)) ? 1 : 0
 }
 
 function meanAndScale(values) {
@@ -81,20 +93,20 @@ function randomFor(seed) {
   }
 }
 
-function featureVector(series, contextValues, index) {
+function featureVector(series, contextValues, index, previousMode = 0, targetMode = 0) {
   const before = series[index - 3]
   const middle = series[index - 2]
   const recent = series[index - 1]
-  return [before, middle, recent, middle - before, recent - middle, ...contextValues]
+  return [before, middle, recent, middle - before, recent - middle, ...contextValues, previousMode, targetMode]
 }
 
-function trainNetwork(path, history) {
+function trainNetwork(path, history, modes) {
   const series = history.map(record => readPath(record, path))
   const contexts = history.map(record => context(record, path))
   const samples = []
   for (let index = 3; index < series.length; index++) {
     if (series.slice(index - 3, index + 1).every(Number.isFinite)) {
-      samples.push({ input: featureVector(series, contexts[index - 1], index), target: series[index] })
+      samples.push({ input: featureVector(series, contexts[index - 1], index, modes[index - 1], modes[index]), target: series[index] })
     }
   }
   if (samples.length < 4 || samples.some(sample => sample.input.length !== inputCount ||
@@ -164,7 +176,7 @@ function trainNetwork(path, history) {
   }
 }
 
-function predict(model, history) {
+function predict(model, history, previousMode, targetMode) {
   const series = history.map(record => readPath(record, model.path))
   const previous = series.at(-1)
   const before = series.at(-2)
@@ -172,7 +184,7 @@ function predict(model, history) {
 
   let value
   if (Number.isFinite(before)) {
-    const vector = featureVector(series, context(history.at(-1), model.path), series.length)
+    const vector = featureVector(series, context(history.at(-1), model.path), series.length, previousMode, targetMode)
     const input = vector.map((item, index) => Math.max(-3, Math.min(3,
       (item - model.inputMeans[index]) / model.inputScales[index])))
     const hidden = model.weightsIn.map((weights, unit) => Math.tanh(
@@ -214,7 +226,8 @@ function reconcile(summary) {
       const distribution = row[key]
       if (!distribution) continue
       distribution.n = key === 'deathAge' ? row.deaths ?? distribution.n : row.population ?? distribution.n
-      const values = ['min', 'p25', 'mean', 'p75', 'max'].map(name => distribution[name]).filter(Number.isFinite).sort((a, b) => a - b)
+      const values = ['min', 'p25', 'mean', 'p75', 'max']
+        .map(name => distribution[name]).filter(Number.isFinite).map(value => Math.max(0, value)).sort((a, b) => a - b)
       if (values.length === 5) ['min', 'p25', 'mean', 'p75', 'max'].forEach((name, index) => { distribution[name] = values[index] })
       if (Number.isFinite(distribution.sd)) distribution.sd = Math.max(0, distribution.sd)
       if (distribution.n === 0) {
@@ -224,20 +237,21 @@ function reconcile(summary) {
   }
 }
 
-export function simulateNeuralForecast({ history, end, target }) {
+export function simulateNeuralForecast({ history, end, target, setup, revisions = [] }) {
   const observed = lastConsecutiveRows(history, end)
   if (observed.length < MIN_NEURAL_HISTORY || observed.at(-1)?.day !== end) {
     return { summaries: [], through: end }
   }
 
+  const modes = observed.map(record => foragingMode(record.day, setup, revisions))
   const paths = numericLeaves(observed.at(-1)).filter(path => path.at(-1) !== 'day')
-  const models = paths.map(path => trainNetwork(path, observed)).filter(Boolean)
+  const models = paths.map(path => trainNetwork(path, observed, modes)).filter(Boolean)
   const summaries = []
   let sequence = [...observed]
   for (let day = end + 1; day <= target; day++) {
     const summary = structuredClone(sequence.at(-1))
     for (const model of models) {
-      const value = predict(model, sequence)
+      const value = predict(model, sequence, foragingMode(day - 1, setup, revisions), foragingMode(day, setup, revisions))
       if (Number.isFinite(value)) writePath(summary, model.path, isCount(model.path) ? Math.max(0, Math.round(value)) : value)
     }
     setDay(summary, day)

@@ -94,7 +94,8 @@ function requestForecast(entry, request) {
       }
       heartbeat()
       if (entry.method === 'neural') {
-        worker.postMessage({ type: 'neural-forecast', history: toRaw(run.summaries).filter(row => row.day <= end), end, target })
+        worker.postMessage({ type: 'neural-forecast', history: toRaw(run.summaries).filter(row => row.day <= end),
+          setup: toRaw(run.setup), revisions: toRaw(run.revisions ?? []), end, target })
       } else {
         worker.postMessage({
           type: 'forecast', setup: toRaw(run.setup), revisions: toRaw(run.revisions),
