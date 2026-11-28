@@ -215,15 +215,15 @@ async function applyAddress(hash = location.hash, startup = false) {
   }
 }
 function handlePopState() { void applyAddress() }
-async function watchDay(day, id, { sense = false, atEnd = false } = {}) {
+async function watchDay(day, id, { sense = false, atEnd = false, replayTime = atEnd ? Infinity : 0 } = {}) {
   const token = beginNavigation()
   const current = () => token === routeRequest
   const loadingWorld = World.value ? null : loadWorld()
   navigating = true
   lab.modal = null
   try {
-    if (day <= lab.completed && !await lab.openDay(day, atEnd ? Infinity : 0)) {
-      if (current() && lab.replayFailure) retryNavigation = { failure: lab.replayFailure, retry: () => watchDay(day, id, { sense, atEnd }) }
+    if (day <= lab.completed && !await lab.openDay(day, replayTime)) {
+      if (current() && lab.replayFailure) retryNavigation = { failure: lab.replayFailure, retry: () => watchDay(day, id, { sense, replayTime }) }
       return
     }
     if ((loadingWorld && !await loadingWorld) || !current()) return

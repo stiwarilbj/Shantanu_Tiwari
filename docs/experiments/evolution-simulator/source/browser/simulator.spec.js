@@ -4051,6 +4051,41 @@ test('foraging field defaults and explicit species overrides survive setup shari
   }
 })
 
+test('Watch creature follows a mid-generation arrival from its release time @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', async () => {
+    await page.getByRole('spinbutton', { name: 'Food', exact: true }).fill('1000')
+    await fixedDay(page)
+  })
+  await stepTo(page, 0.1)
+  await stepTo(page, 0.2)
+  await page.getByRole('button', { name: 'Species', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Species', exact: true })
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Mint')
+  await editor.getByRole('spinbutton', { name: 'Blobs to introduce' }).fill('12')
+  await editor.getByRole('button', { name: 'Add to field', exact: true }).click()
+  await expect(editor.getByRole('status')).toContainText('Introduced 12 blobs in Mint')
+  await editor.getByRole('button', { name: 'Done' }).click()
+  await quickThrough(page, 1)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('link', { name: 'Trends', exact: true }).click()
+  await page.getByRole('button', { name: 'Trait Space', exact: true }).click()
+
+  const creatures = page.locator('.trait-space').getByRole('combobox', { name: 'Creature', exact: true })
+  const arrival = creatures.getByRole('option', { name: /^Mint #(5[1-9]|6[0-2])$/ }).first()
+  await expect(arrival).toBeAttached()
+  const id = await arrival.getAttribute('value')
+  await creatures.selectOption(id)
+  await page.getByRole('button', { name: 'Watch creature' }).click()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
+  const replay = page.getByRole('slider', { name: 'Replay time' })
+  await expect(replay).toHaveValue('0.2', { timeout: 3000 })
+  const current = page.getByRole('button', { name: `Current creature details · Mint · #${id}` })
+  await current.click()
+  await expect(page.getByRole('button', { name: /Introduced to the field/ })).toBeVisible()
+})
+
 test('Watch creature follows a newborn at dusk or at the next recorded dawn', async ({ page }) => {
   await openSimulator(page)
   await startRun(page, '10', () => page.getByRole('spinbutton', { name: 'Food', exact: true }).fill('400'))

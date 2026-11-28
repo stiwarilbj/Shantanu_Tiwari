@@ -128,6 +128,11 @@ function chooseCreature(id){
 }
 function watchCreature(){
   const { id, state }=chosen.value
+  const arrival = track.value.changes.get(id)?.find(event => event.type === 'introduced')
+  if (arrival) {
+    emit('watch', day.value, id, { replayTime: arrival.time })
+    return
+  }
   const newborn=state===7
   const nextDay=newborn && day.value<lab.completed
   emit('watch',nextDay ? day.value+1 : day.value,id,{ atEnd:newborn && !nextDay })
