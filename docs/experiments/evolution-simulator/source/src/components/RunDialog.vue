@@ -358,7 +358,7 @@ onMounted(()=>dialog.value.showModal())
         <article v-for="run in matches" :key="run.id">
           <div><strong>{{ run.setup.name }}</strong> <span v-if="run.id===lab.run.id" class="teal">● Active</span>
             <small>Seed {{ run.setup.seed }} · Saved through Day {{ run.savedThrough }}</small></div>
-          <button class="secondary" @click="emit('resume',run.id)">Resume</button>
+          <button class="secondary" @click="emit('resume',run.id)">Load World</button>
           <button v-if="run.id!==lab.run.id" class="secondary" @click="emit('compare',run.id)">Compare</button>
           <button type="button" class="secondary library-action-toggle" :aria-expanded="actionsId===run.id"
             :aria-controls="'run-actions-'+run.id" @click="actionsId=actionsId===run.id ? null : run.id">Actions</button>

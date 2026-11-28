@@ -89,6 +89,7 @@ export const groups = [
         ['Playback actions → Adjust living traits', 'Pause at the live position and open a preview of trait changes for the creatures you choose.'],
         ['Playback actions → Go to frontier and Back to Live', 'Go to frontier opens the last completed day. Back to Live moves to the current live position.'],
         ['Playback actions → Save World', 'Save the active world with a name in the Run Library in this browser. It saves the current setup, completed generations, and latest saved checkpoint.'],
+        ['Playback actions → Load World', 'Open the Run Library and load a previously saved world. Its saved setup, generations, and progress are restored before play continues.'],
         ['Playback actions → Reset World', 'Start a fresh run with the current run’s setup and seed. Progress and changes made during the run do not carry over. The existing simulation stays in the Run Library.'],
         ['Quick Sim or Progress', 'Complete several generations in the background or check a batch that is already running.'],
       ]],
@@ -406,7 +407,7 @@ export const groups = [
       ['Simulator header → Run options → Run Library', [
         ['Search name or seed', 'Find a saved run by its name or seed. An exact seed match comes first.'],
         ['Import setup and New experiment', 'Open a setup JSON file or start with a fresh draft. Review it in Settings before starting.'],
-        ['Resume and Compare', 'Open a saved run where it can continue or load it beside the current run.'],
+        ['Load World and Compare', 'Load a saved run so it can continue, or load it beside the current run.'],
         ['Actions → View results', 'Open the saved run’s Trends.'],
         ['Actions → Rename, Name, and Save', 'Change the label in the library while keeping the run’s history.'],
         ['Actions → Duplicate', 'Open a copy of the setup as a new draft.'],
