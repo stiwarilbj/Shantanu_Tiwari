@@ -43,7 +43,7 @@ function filter() {
     matches += groupMatches
   }
   clear.disabled = !input.value
-  count.textContent = matches === 0 ? 'No matches. Try a button name or a shorter search.'
+  count.textContent = matches === 0 ? 'No matches — try a button name or a shorter search'
     : words.length ? `${matches} matching ${matches === 1 ? 'entry' : 'entries'}` : ''
 }
 

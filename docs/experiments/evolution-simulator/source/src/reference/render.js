@@ -12,7 +12,7 @@ export function renderReference(html) {
           <dl>${entries.map(([name, description]) => `
             <div class="reference-entry">
               <dt>${escapeHtml(name)}</dt>
-              <dd>${escapeHtml(description)}</dd>
+              <dd>${escapeHtml(description.replace(/\.(?: +|$)/g, '\n').trimEnd())}</dd>
             </div>`).join('')}
           </dl>
         </section>`).join('')}

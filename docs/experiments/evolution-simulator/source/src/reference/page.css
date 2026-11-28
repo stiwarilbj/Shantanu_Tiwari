@@ -65,7 +65,7 @@
   border-top: 1px solid var(--subtle);
 }
 .reference-entry dt { flex: 0 0 29%; color: var(--cream); font-weight: 600; }
-.reference-entry dd { flex: 1; min-width: 0; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.reference-entry dd { flex: 1; min-width: 0; margin: 0; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
 
 @media (max-width: 36rem) {
   .reference-entry { display: block; }

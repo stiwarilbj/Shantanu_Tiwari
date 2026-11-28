@@ -1,6 +1,6 @@
 [Play Evolution Simulator](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/)
 
-[Controls and settings reference](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/reference.html)
+[Controls & Settings Reference](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/reference.html)
 
 # Evolution Simulator
 
@@ -9,7 +9,7 @@ Watch blobs look for food, hunt, and have babies as small changes in speed, size
 ## Try it
 
 - **World** shows the simulation as it happens. Use the **1×** button to watch live days and replays up to eight times faster, or use **Quick Sim** to jump ahead. Pick a blob to follow it, or select the extinction tile to watch the ending.
-- Your active run saves in this browser and reopens paused after a reload or tab close. Under **Settings → Advanced → Run & charts → Controls & settings reference**, choose whether the guide opens in a new tab or the same tab.
+- Open **Controls & Settings Reference** beside **Settings** or from the first step of the tour. Choose which tab it opens in under **Settings → Advanced → Run & charts**. Your active run saves in this browser and reopens paused when you return.
 - At the last scheduled day, choose **Add generations → Add and play** to keep the same run going. It starts with 10 extra days, and you can change that number before continuing.
 - **Adjust living traits** pauses the day so you can change speed, size, or sense range for a group you choose. Under **Playback actions → Adjust living traits**, pick one or more species, search for individual blobs, or narrow the group to blobs in the field or in refuge. Check the preview before applying, then use **Creature Details** in replay to see when the change happened.
 - In **Settings → Basic → Blob Creatures**, choose **New species** or **Duplicate**. Pick a starting preset or open **Customize traits**, then choose **Add to setup**.

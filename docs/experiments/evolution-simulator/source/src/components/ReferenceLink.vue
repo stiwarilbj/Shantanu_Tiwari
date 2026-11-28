@@ -4,7 +4,6 @@ import { ExternalLink } from 'lucide-vue-next'
 import { referenceTarget } from '../reference-preferences.js'
 import { useLab } from '../store.js'
 
-defineProps({ short: Boolean })
 const lab = useLab()
 const saving = ref(false)
 
@@ -34,10 +33,9 @@ async function openReference(event) {
 <template>
   <a class="secondary reference-link" href="./reference.html"
     :target="referenceTarget === 'new' ? '_blank' : undefined" rel="noopener"
-    aria-label="Controls &amp; settings reference"
     :aria-description="referenceTarget === 'new' ? 'Opens in a new tab' : undefined"
     :aria-busy="saving || undefined" @click="openReference" @auxclick="openReference">
-    {{ short ? 'Reference' : 'Controls & settings reference' }}
+    <span>Controls &amp; Settings Reference</span>
     <ExternalLink v-if="referenceTarget === 'new'" :size="14" aria-hidden="true"/>
   </a>
 </template>

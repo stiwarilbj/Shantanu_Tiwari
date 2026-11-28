@@ -65,7 +65,7 @@ const categories = [
   { label: 'Field & food', topics: { food: 'Plant supply', plantFoods: 'Food types', seasons: 'Food seasons', habitat: 'Field layout', territory: 'Starting territories' } },
   { label: 'Creature behavior', topics: { movement: 'Movement and energy', foraging: 'Foraging decisions', hunting: 'Hunting', foodWeb: 'Species food web' } },
   { label: 'Life cycle', topics: { reproduction: 'Reproduction', inheritance: 'Inheritance & mutation', aging: 'Aging and lifespan' } },
-  { label: 'Run & charts', topics: { duration: 'Day length', predictions: 'Graph predictions', reference: 'Controls & settings reference' } },
+  { label: 'Run & charts', topics: { duration: 'Day length', predictions: 'Graph predictions', reference: 'Controls & Settings Reference' } },
   { label: 'Styles', topics: { boardStyles: 'Board appearance', boardColors: 'Board colors', speciesColors: 'Species colors' } },
 ]
 const category = computed(() => categories.find(item => Object.hasOwn(item.topics, group.value)))
@@ -565,7 +565,7 @@ onMounted(()=>dialog.value.showModal())
               <p id="forecast-help" class="quiet">Set the forecast cap from 1–25 generations. Simulation continuation starts after three consecutive generations; neural mode needs eight. The forecast adds one future generation for every three more days in view. Population and event counts stay straight, while continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
             </div>
             <div v-else-if="group === 'reference'" class="advanced-block">
-              <h3>Controls &amp; settings reference</h3>
+              <h3>Controls &amp; Settings Reference</h3>
               <label class="advanced-select">Open reference in
                 <select :value="referenceTarget" aria-describedby="reference-target-help"
                   @change="setReferenceTarget($event.target.value)">

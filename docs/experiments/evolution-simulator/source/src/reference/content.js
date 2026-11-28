@@ -14,7 +14,7 @@ export const groups = [
         ['Trends', 'Opens the charts and Trait Space for the current run.'],
         ['Compare', 'Appears when you are comparing two runs.'],
         ['Settings', 'Opens Simulation Settings so you can set up an experiment.'],
-        ['Reference', 'Beside Settings, open this guide. It opens in a new tab by default. Choose Same tab under Settings → Advanced → Run & charts → Controls & settings reference to read it here.'],
+        ['Controls & Settings Reference', 'Open this guide beside Settings. It opens in a new tab by default. Choose Same tab under Settings → Advanced → Run & charts → Controls & Settings Reference to read it here.'],
         ['Run options', 'Open the menu using the Day and Live or Replay label. It shows the run name, random seed, and how far results have been saved.'],
         ['Save World', 'In Run options or World → Playback actions, choose Save World to name the active world in this browser’s Run Library. The simulator also saves your active run automatically and reopens it paused when you reload or return.'],
         ['Export simulation data', 'In Run options, download the current run as Full run JSON. It includes its generation data, replay checkpoints, in-run edits, and current progress.'],
@@ -313,7 +313,7 @@ export const groups = [
         ['Prediction method', 'Simulation continuation extends the seeded world with its current rules, food schedule, and active species. Neural network is an optional, deterministic estimate trained from recent stats, plant meals, prey hunts, starvation, remaining food, and whether each generation used Standard or Video experiment foraging. It needs eight consecutive generations and is labeled experimental; it forecasts trends rather than replaying the world’s random events.'],
         ['Maximum cycles ahead', 'Choose 1–25 as the forecast cap. With short history, fewer days are shown. Population and event counts use straight segments, while continuous trait averages and rates use a gentle curve. Predicted spreadsheet rows are clearly labeled and cannot be replayed. Press Enter or leave the field to save a valid number.'],
       ]],
-      ['Settings → Advanced → Run & charts → Controls & settings reference', [
+      ['Settings → Advanced → Run & charts → Controls & Settings Reference', [
         ['Open reference in', 'Choose New tab to keep the simulator open or Same tab to read the guide here. Your run saves either way. In the same tab, use the link at the top of the guide to return to your run.'],
       ]],
     ],
@@ -483,7 +483,7 @@ export const groups = [
     sections: [
       ['About → Introduction and walkthrough', [
         ['Open World, Show tour, and Continue walkthrough', 'Open the field, start the short tour, or jump to the last chapter you visited.'],
-        ['Controls & settings reference', 'Open this searchable guide in the tab you chose in Advanced settings. Use the section links to jump, Clear to restore the full list, or Print reference to print or save it as a PDF.'],
+        ['Controls & Settings Reference', 'Open this searchable guide in the tab you chose in Advanced settings. Use the section links to jump, Clear to restore the full list, or Print reference to print or save it as a PDF.'],
         ['Walkthrough chapters, Back, and Next', 'Pick a chapter or move through the lessons in order. The last chapter is remembered on this browser.'],
         ['Finches, Primer, and The host', 'Switch between the opening illustrations in Natural selection.'],
         ['Try it in World and Open Trends', 'Open the chapter’s guided example or go to your charts.'],
@@ -502,6 +502,7 @@ export const groups = [
       ]],
       ['About or Run options → Show tour', [
         ['Get started, Back, Next, and Open World', 'Begin the six-step tour, move through its chapters, and open World from the last step.'],
+        ['Controls & Settings Reference', 'Open this guide from the first step of the tour.'],
         ['Play demo and Pause demo', 'Control the animated sample inside a tour chapter.'],
         ['Video walkthrough, Skip, and Close tour', 'Open the longer walkthrough from the first step, or exit the tour at any point.'],
       ]],

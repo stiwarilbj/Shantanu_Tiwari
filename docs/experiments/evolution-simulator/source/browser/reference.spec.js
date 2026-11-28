@@ -7,7 +7,7 @@ test.beforeEach(async ({ context }) => {
 async function openReferencePreference(page) {
   await page.getByRole('button', { name: 'Simulation Settings' }).click()
   await page.getByRole('button', { name: 'Advanced', exact: true }).click()
-  await page.getByRole('button', { name: 'Controls & settings reference', exact: true }).click()
+  await page.getByRole('button', { name: 'Controls & Settings Reference', exact: true }).click()
   return page.getByRole('combobox', { name: 'Open reference in' })
 }
 
@@ -33,16 +33,20 @@ test('opens the reference in a new tab and finds an advanced setting', async ({ 
   await simulator.goto('./')
   await expect(simulator).toHaveURL(/\/viewer$/)
   const runUrl = simulator.url()
-  const referenceLink = simulator.locator('.app-header').getByRole('link', { name: 'Controls & settings reference' })
-  await expect(referenceLink).toHaveText('Reference')
+  const referenceLink = simulator.locator('.app-header').getByRole('link', { name: 'Controls & Settings Reference' })
+  await expect(referenceLink).toHaveText('Controls & Settings Reference')
   const [page] = await Promise.all([
     simulator.waitForEvent('popup'),
     referenceLink.press('Enter'),
   ])
   await expect(simulator).toHaveURL(runUrl)
   await expect(page).toHaveURL(/\/reference\.html$/)
-  const title = page.getByRole('heading', { name: 'Controls & settings reference', level: 1 })
+  const title = page.getByRole('heading', { name: 'Controls & Settings Reference', level: 1 })
   await expect(title).toBeVisible()
+  await expect(page).toHaveTitle('Controls & Settings Reference · Evolution Simulator')
+  const prose = await page.locator('.reference-intro p, .reference-entry dd').allTextContents()
+  expect(prose.filter(text => /\.(?=\s|$)/.test(text))).toEqual([])
+  await expect(page.getByText(/Default 0\.6 seconds/)).toBeVisible()
   await expect(title).toHaveCSS('font-family', '"Lab Mono", monospace')
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(36, 36, 36)')
   if (process.env.PAGES_URL) {
@@ -86,10 +90,21 @@ test('opens the reference in a new tab and finds an advanced setting', async ({ 
   await expect(page.getByRole('button', { name: 'Simulation Settings' })).toBeEnabled()
   await page.close()
 
+  await simulator.getByRole('button', { name: 'Run options' }).click()
+  await simulator.getByRole('button', { name: 'Show tour', exact: true }).click()
+  const tour = simulator.getByRole('dialog', { name: 'Explore the tabletop' })
+  const [fromTour] = await Promise.all([
+    simulator.waitForEvent('popup'),
+    tour.getByRole('link', { name: 'Controls & Settings Reference' }).click(),
+  ])
+  await expect(fromTour).toHaveURL(/\/reference\.html$/)
+  await fromTour.close()
+  await tour.getByRole('button', { name: 'Close tour' }).click()
+
   await simulator.getByRole('link', { name: 'About', exact: true }).click()
   const [fromAbout] = await Promise.all([
     simulator.waitForEvent('popup'),
-    simulator.getByRole('main').getByRole('link', { name: 'Controls & settings reference' }).click(),
+    simulator.getByRole('main').getByRole('link', { name: 'Controls & Settings Reference' }).click(),
   ])
   await expect(fromAbout).toHaveURL(/\/reference\.html$/)
   await expect(simulator).toHaveURL(/\/about$/)
@@ -102,7 +117,7 @@ test('same-tab reference returns to the paused run and remembers the preference'
   await preference.selectOption('same')
   await page.getByRole('button', { name: 'Close settings' }).click()
   const runUrl = page.url()
-  const reference = page.locator('.app-header').getByRole('link', { name: 'Controls & settings reference' })
+  const reference = page.locator('.app-header').getByRole('link', { name: 'Controls & Settings Reference' })
   await expect(reference).not.toHaveAttribute('target', '_blank')
   await page.getByRole('button', { name: 'Playback actions' }).click()
   await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
@@ -118,7 +133,7 @@ test('same-tab reference returns to the paused run and remembers the preference'
   await page.getByRole('button', { name: 'Close settings' }).click()
   await page.getByRole('link', { name: 'About', exact: true }).click()
   const aboutUrl = page.url()
-  await page.getByRole('main').getByRole('link', { name: 'Controls & settings reference' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Controls & Settings Reference' }).click()
   await expect(page).toHaveURL(/\/reference\.html\?return=/)
   await page.getByRole('link', { name: '← Evolution Simulator' }).click()
   await expect(page).toHaveURL(aboutUrl)
@@ -175,13 +190,13 @@ test.describe('on a phone', () => {
 
   test('opens, reads, and prints the complete reference', async ({ page: simulator }) => {
     await simulator.goto('./')
-    const referenceLink = simulator.locator('.app-header').getByRole('link', { name: 'Controls & settings reference' })
+    const referenceLink = simulator.locator('.app-header').getByRole('link', { name: 'Controls & Settings Reference' })
     await expect(referenceLink).toBeInViewport({ ratio: 1 })
     const [page] = await Promise.all([
       simulator.waitForEvent('popup'),
       referenceLink.tap(),
     ])
-    await expect(page.getByRole('heading', { name: 'Controls & settings reference', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Controls & Settings Reference', level: 1 })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
     const input = page.getByRole('searchbox', { name: 'Find a control or setting' })
     await input.fill('prey size')

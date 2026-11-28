@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { CircleX, Play, Pause } from 'lucide-vue-next'
 import Board from './Board.vue'
+import ReferenceLink from './ReferenceLink.vue'
 import { starter } from '../engine/config.js'
 import { founders } from '../engine/simulation.js'
 import { trackFrame } from '../track.js'
@@ -83,6 +84,7 @@ onBeforeUnmount(()=>{closed=true;stop()})
     </div>
     <p>{{ chapters[step][1] }}</p>
     <footer>
+      <ReferenceLink v-if="step===0" />
       <button class="link" @click="close()">Skip</button>
       <button v-if="step===0" class="link" @click="close('walkthrough')">Video walkthrough</button>
       <button class="secondary" :disabled="step===0" @click="step--">Back</button>
