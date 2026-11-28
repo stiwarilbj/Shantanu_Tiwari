@@ -13,6 +13,7 @@ const lab=useLab()
 const emit=defineEmits(['compare','watch','resume','results','batch-results','extend-and-play'])
 const dialog=ref(), mode=ref('additional'), amount=ref(10), target=ref(1), extension=ref(10)
 const message=ref(''), search=ref(''), file=ref(), removeId=ref(null), renameId=ref(null), newName=ref('')
+const saveName=ref(''), saveFeedback=ref(''), saveBusy=ref(false)
 const actionsId=ref(null)
 const end=ref(lab.completed), start=ref(1), exportScope=ref(lab.scope), exportKind=ref('csv'), branchDay=ref(Math.max(1,Math.min(lab.viewing,lab.latestBranchDay)))
 const branchFoodOverride = ref(null)
@@ -72,9 +73,14 @@ const exportRowCount = computed(() => {
 })
 const titles={quick:'Quick Sim','quick-progress':'Simulating generations','quick-done':'Simulation complete',
   'quick-stopped':'Simulation stopped',extend:'More Generations',
-  library:'Run Library',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here'}
+  library:'Run Library',save:'Save simulation',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here'}
 watch(()=>lab.modal,key=>{
   message.value=''
+  if(key==='save') {
+    saveName.value=lab.run?.setup.name ?? 'My simulation'
+    saveFeedback.value=''
+    saveBusy.value=false
+  }
   if(key!=='library') actionsId.value=null
   if(key==='quick') {
     resumeLive.value=!lab.replay && lab.playing
@@ -98,6 +104,17 @@ function close() {
   if(lab.modal==='branch') lab.cancelBranch()
   if(lab.modal==='advanced-stats') dialog.value.close()
   lab.modal=null
+}
+async function saveSimulation() {
+  if(saveBusy.value||!saveName.value.trim())return
+  saveBusy.value=true
+  saveFeedback.value='Saving the latest progress…'
+  try {
+    const saved=await lab.saveCurrent(saveName.value)
+    saveFeedback.value=saved?'Saved to the Run Library in this browser':'Could not save this simulation. You can still export it from the Run Library.'
+  } catch {
+    saveFeedback.value='Could not save this simulation. You can still export it from the Run Library.'
+  } finally { saveBusy.value=false }
 }
 function simulate() {
   if(!canSim.value) return
@@ -189,6 +206,18 @@ onMounted(()=>dialog.value.showModal())
 <template>
   <dialog ref="dialog" class="task-dialog" :class="{'wide-dialog':lab.modal==='library','generation-dialog':lab.modal==='table','advanced-stats-dialog':lab.modal==='advanced-stats'}" @cancel.prevent="close" aria-labelledby="dialog-title">
     <header><h2 id="dialog-title">{{ lab.modal==='quick-done' && lab.extinctDay ? 'Population extinct' : titles[lab.modal] }}</h2><button class="icon" aria-label="Close dialog" @click="close"><CircleX :size="23"/></button></header>
+    <form v-if="lab.modal==='save'" class="save-run-form" @submit.prevent="saveSimulation">
+      <p>The latest progress is saved in this browser as the simulation runs. Give this run an easy-to-find name and save its current progress now.</p>
+      <label class="save-run-name">Simulation name
+        <input v-model="saveName" type="text" maxlength="60" required autofocus autocomplete="off" placeholder="Name this simulation">
+      </label>
+      <p v-if="saveFeedback" class="quiet" role="status" aria-live="polite">{{ saveFeedback }}</p>
+      <footer>
+        <button v-if="saveFeedback.startsWith('Saved')" class="secondary" type="button" @click="lab.modal='library'">Open Run Library</button>
+        <button class="secondary" type="button" @click="close">{{ saveFeedback.startsWith('Saved')?'Done':'Cancel' }}</button>
+        <button class="primary" type="submit" :disabled="saveBusy||!saveName.trim()">{{ saveBusy?'Saving…':'Save simulation' }}</button>
+      </footer>
+    </form>
     <template v-if="lab.modal==='quick'">
       <p>Complete a chosen number of generations without animation.</p>
       <div class="split-options"><button class="secondary" :aria-pressed="mode==='additional'" @click="mode='additional'">Additional generations</button>

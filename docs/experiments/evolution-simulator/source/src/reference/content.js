@@ -15,6 +15,7 @@ export const groups = [
         ['Compare', 'Appears when you are comparing two runs.'],
         ['Settings', 'Opens Simulation Settings so you can set up an experiment.'],
         ['Run options', 'Open the menu using the Day and Live or Replay label. It shows the run name, random seed, and how far results have been saved.'],
+        ['Save simulation', 'In Run options, open Save simulation, choose an easy-to-find name, and save the latest progress to this browser’s Run Library. Runs also save progress automatically while they run.'],
         ['Run Library', 'Find, open, or manage saved experiments.'],
         ['Compare runs', 'Opens two boards so you can compare saved runs.'],
         ['Branch here', 'Start a new run from a completed day while keeping the original run.'],

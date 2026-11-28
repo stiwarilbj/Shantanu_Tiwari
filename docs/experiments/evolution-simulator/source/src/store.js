@@ -198,8 +198,44 @@ export const useLab = defineStore('lab', () => {
       updateLibrary(entry.id, entry)
       if (run.value?.id === value.id) saved.value = entry.savedThrough
       if (unsavedRuns.get(value.id) === value) unsavedRuns.delete(value.id)
-    }).catch(() => { error.value = 'Local saving is unavailable. You can still export this run.' })
+      return entry
+    }).catch(() => {
+      error.value = 'Local saving is unavailable. You can still export this run.'
+      return null
+    })
     return persistQueue
+  }
+
+  function requestWorkerCheckpoint(activeWriter) {
+    return new Promise(resolve => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        activeWriter.removeEventListener('message', onMessage)
+        resolve()
+      }
+      const onMessage = event => {
+        if (event.data?.type === 'partial') finish()
+      }
+      const timer = setTimeout(finish, 900)
+      activeWriter.addEventListener('message', onMessage)
+      try { activeWriter.postMessage({ type: 'checkpoint' }) }
+      catch { finish() }
+    })
+  }
+
+  async function saveCurrent(name) {
+    const label = String(name ?? '').trim().slice(0, 60)
+    if (!run.value || !label) return false
+    const id = run.value.id
+    const activeWriter = writer
+    if (activeWriter && !replay.value && !batch.value) await requestWorkerCheckpoint(activeWriter)
+    if (run.value?.id !== id) return false
+    const updated = { ...run.value, setup: { ...run.value.setup, name: label } }
+    run.value = updated
+    return !!(await persist(updated))
   }
 
   function disconnect() {
@@ -1003,6 +1039,6 @@ export const useLab = defineStore('lab', () => {
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,
     canEnterLive, canQuickSim, canExtend, atScheduleEnd, canMoveNext, selected, following, settings, draft, modal,
     completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play,
-    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, switchRun, rename,
+    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, switchRun, rename, saveCurrent,
     remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange }
 })

@@ -354,6 +354,9 @@ dialog::backdrop{background:#000a;backdrop-filter:blur(5px)}
 .task-dialog>header{justify-content:space-between;margin-bottom:7px}.task-dialog h2{font-size:24px}
 .task-dialog footer{justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .task-dialog p{margin-block:10px}.task-dialog h3{margin-top:13px}
+.save-run-form{display:flex;flex-direction:column;gap:4px}
+.save-run-name{display:flex;flex-direction:column;gap:6px;margin-block:8px;color:var(--muted);font-size:14px}
+.save-run-name input{width:100%;color:var(--cream)}
 .task-dialog progress,.details progress{width:100%;height:9px;accent-color:var(--rail)}
 .task-dialog progress::-webkit-progress-bar,.details progress::-webkit-progress-bar{background:#38372f;border-radius:5px}
 .task-dialog progress::-webkit-progress-value,.details progress::-webkit-progress-value{background:var(--rail);border-radius:5px}
