@@ -546,7 +546,7 @@ onMounted(()=>dialog.value.showModal())
                   @input="forecastCycles = $event.target.value" @blur="commitForecastCycles" @keydown.enter.prevent="commitForecastCycles">
               </label>
               <small v-if="!forecastCyclesValid" id="forecast-error" class="issue">Enter a whole number from 1 to {{ maxForecastCycles }}.</small>
-              <p id="forecast-help" class="quiet">This is a maximum. Forecasts start with one generation after three consecutive completed generations, then add one ahead for every three more in the visible range. Population and event counts stay straight; continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
+              <p id="forecast-help" class="quiet">This is a maximum. Forecasts start with one generation after three consecutive completed generations, then add one ahead for every three more in the visible range. Predictions cover each available stat in the charts and generation spreadsheet. Population and event counts stay straight; continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
             </div>
             <div v-else-if="group === 'boardStyles'" class="advanced-block">
               <p id="board-styles-help" class="quiet">Changes how blobs and food look on all boards. Creature traits and feeding rules stay the same. Changes apply immediately and are saved in this browser.</p>

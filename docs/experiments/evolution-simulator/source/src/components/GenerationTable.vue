@@ -44,7 +44,7 @@ function valueOf(row, column) {
 const column = computed(() => columns.value.find(item => item.key === stat.value) ?? columns.value[1])
 const chartRow = ({ day, rows, ifExtended }) => ({ day, value: valueOf(rows[lab.scope], column.value), ifExtended })
 const trendRows = computed(() => generations.value.map(chartRow))
-const forecast = useForecast(() => lab.run, () => generations.value, () => view.value === 'trend')
+const forecast = useForecast(() => lab.run, () => generations.value)
 const futureRows = computed(() => forecast.rows.value.map(chartRow))
 const trendColor = computed(() => column.value.color ?? '#71D2C0')
 const series = computed(() => [{
@@ -86,6 +86,7 @@ async function showTrend(key) {
     </select></label>
     <span class="quiet">{{ format(generations.length, 0) }} completed</span>
   </div>
+  <ForecastStatus :forecasts="[forecast]"/>
   <template v-if="view === 'table'">
     <p class="generation-sheet-note quiet">End-of-day results · Select a stat to chart it or a generation to replay it</p>
     <div class="generation-sheet" role="region" aria-label="Generation spreadsheet" tabindex="0">
@@ -109,6 +110,14 @@ async function showTrend(key) {
               {{ format(valueOf(record.rows[lab.scope],column), column.average ? 2 : 0) }}
             </td>
           </tr>
+          <tr v-for="record in forecast.rows.value" :key="'forecast-'+record.day" class="generation-forecast-row"
+            :aria-label="'Predicted generation '+record.day+(record.ifExtended ? ', if the run is extended' : '')">
+            <th scope="row"><span>{{ record.day }}</span><small>Predicted<span v-if="record.ifExtended"> · If extended</span></small></th>
+            <td v-if="hasMovements && lab.scope !== 'all'">Forecast</td>
+            <td v-for="column in columns" :key="column.key" :title="valueOf(record.rows[lab.scope],column)?.toString()">
+              {{ format(valueOf(record.rows[lab.scope],column), column.average ? 2 : 0) }}
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -121,7 +130,6 @@ async function showTrend(key) {
       </select></label>
       <span v-if="latest" class="generation-stat-latest">Latest · Generation {{ latest.day }} <strong>{{ trendValue(latest) }}</strong></span>
     </div>
-    <ForecastStatus :forecasts="[forecast]"/>
     <TrendPlot :key="stat" :title="column.label" :unit="column.unit" :rows="trendRows" :future-rows="futureRows" :series="series"
       :scope="trendScope" :color="trendColor" :pin="pinned?.day" :embedded="true"
       @pin="pinnedDay = $event" @watch="emit('watch', $event)"/>

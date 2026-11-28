@@ -305,8 +305,8 @@ export const groups = [
         ['Seconds per day', 'Set a fixed day from 1–60 simulated seconds in tenths of a second. The 1, 5, 10, 20, 30, and 60 s buttons fill in common choices.'],
       ]],
       ['Settings → Advanced → Run & charts → Graph predictions', [
-        ['Show predictions', 'Show or hide dashed future values on supported charts and the generation timeline. Forecasts need three consecutive completed generations to start, then grow by one future generation for every three more visible days. They use the seed and scheduled rules. Past the run limit, they are labeled If extended.'],
-        ['Maximum cycles ahead', 'Choose 1–25 as the forecast cap. With short history, fewer days are shown. Population and event counts use straight segments, while continuous trait averages and rates use a gentle curve. Press Enter or leave the field to save a valid number.'],
+        ['Show predictions', 'Show or hide dashed future values across the trend charts, Compare Runs, the generation timeline, and predicted rows in the generation spreadsheet. Every available statistic is included, such as population, average age, traits, survival, births, deaths, food, and feeding rates. Forecasts need three consecutive completed generations to start, then grow by one future generation for every three more visible days. They use the seed and scheduled rules. Past the run limit, they are labeled If extended.'],
+        ['Maximum cycles ahead', 'Choose 1–25 as the forecast cap. With short history, fewer days are shown. Population and event counts use straight segments, while continuous trait averages and rates use a gentle curve. Predicted spreadsheet rows are clearly labeled and cannot be replayed. Press Enter or leave the field to save a valid number.'],
       ]],
     ],
   },

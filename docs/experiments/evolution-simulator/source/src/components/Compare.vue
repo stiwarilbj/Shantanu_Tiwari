@@ -162,6 +162,7 @@ const trendSeries=computed(()=>Object.fromEntries(trendMetrics.map(metric=>[metr
   [['a',left.value,'Left','#83B3CE'],['b',right.value,'Right','#F6AD73']].map(([side,run,name,color])=>({
     label:run.setup.name+' · '+name, color, value:row=>valueFor(row[side],metric),
     integer:metric.count || metric.key==='population', zero:metric.count || metric.key==='population',
+    forecastTension:metric.count || metric.key==='population' ? 0 : .18,
     extended:row=>row[side+'Extended'],
   })),
 ])))
