@@ -44,6 +44,27 @@ const forecastLabel = day => [
   'Predicted', ...(day > lab.run.setup.days ? ['If extended'] : []),
   'Day '+day, miniKey.value.short+' '+forecastText(forecastForDay(day)),
 ].join(' · ')
+function predictionPath(points, curved) {
+  if (!points.length) return ''
+  let path = `M${points[0].x} ${points[0].y}`
+  for (let index = 0; index < points.length - 1; index++) {
+    const first = points[index], second = points[index + 1]
+    if (second.day !== first.day + 1) {
+      path += ` M${second.x} ${second.y}`
+      continue
+    }
+    if (!curved) {
+      path += ` L${second.x} ${second.y}`
+      continue
+    }
+    const before = points[Math.max(0, index - 1)]
+    const after = points[Math.min(points.length - 1, index + 2)]
+    const handle = .15
+    path += ` C${first.x + (second.x - before.x) * handle} ${first.y + (second.y - before.y) * handle} ` +
+      `${second.x - (after.x - first.x) * handle} ${second.y - (after.y - first.y) * handle} ${second.x} ${second.y}`
+  }
+  return path
+}
 const bookmarks = computed(() => new Set(lab.run.bookmarks ?? []))
 const bookmarkAction = day => bookmarks.value.has(day) ? 'Remove bookmark for Day '+day : 'Bookmark Day '+day
 const bounds = computed(() => {
@@ -94,16 +115,17 @@ const miniSeries = computed(() => {
     points.push({ day: tile.day, x, y })
   }
   const future = []
-  let predictedPath = ''
+  const predictionPoints = []
   let previous = points.at(-1)
   for (const [index, value] of forecasts.value.entries()) {
     if (!Number.isFinite(value)) continue
     const next = point(lab.completed + index + 1, value)
-    if (!future.length && previous?.day === next.day - 1) predictedPath = `M${previous.x} ${previous.y}`
-    predictedPath += ` ${previous?.day === next.day - 1 ? 'L' : 'M'}${next.x} ${next.y}`
+    if (!future.length && previous?.day === next.day - 1) predictionPoints.push(previous)
+    predictionPoints.push(next)
     future.push(next)
     previous = next
   }
+  const predictedPath = predictionPath(predictionPoints, key !== 'population')
   return { path, points, future, predictedPath }
 })
 const firstExtinct = computed(() => rows.value.find(row => row?.population === 0)?.day)

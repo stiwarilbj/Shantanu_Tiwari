@@ -6,6 +6,13 @@ export function forecastEndpoint(rows) {
   return rows.length >= 3 && rows.at(-2).day === end - 1 && rows.at(-3).day === end - 2 ? end : null
 }
 
+export function forecastHorizon(rows, maximum) {
+  if (forecastEndpoint(rows) == null) return 0
+  let observed = 1
+  for (let index = rows.length - 2; index >= 0 && rows[index + 1].day === rows[index].day + 1; index--) observed++
+  return Math.min(maximum, Math.max(1, Math.floor(observed / 3)))
+}
+
 export function forecastCheckpoint(run, end) {
   return end === run.summaries.at(-1)?.day
     ? { day: end, ...run.latest }

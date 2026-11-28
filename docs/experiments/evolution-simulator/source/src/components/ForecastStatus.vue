@@ -4,10 +4,13 @@ import { computed } from 'vue'
 const props = defineProps({ forecasts: { type: Array, required: true } })
 const pending = computed(() => props.forecasts.some(forecast => forecast.pending.value))
 const failed = computed(() => props.forecasts.filter(forecast => forecast.error.value))
+const limits = computed(() => props.forecasts.filter(forecast => forecast.limited.value).map(forecast => forecast.cycles.value))
+const limitedTo = computed(() => limits.value.length ? Math.min(...limits.value) : 0)
 </script>
 
 <template>
-  <div v-if="pending || failed.length" class="forecast-status quiet" role="status">
+  <div v-if="pending || failed.length || limitedTo" class="forecast-status quiet" role="status">
+    <span v-if="limitedTo">Short history limits the forecast to {{ limitedTo }} {{ limitedTo === 1 ? 'generation' : 'generations' }} ahead.</span>
     <span v-if="pending">Preparing predictions…</span>
     <template v-if="failed.length">
       <span>Predictions couldn’t load</span>

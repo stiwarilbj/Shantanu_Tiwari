@@ -80,6 +80,7 @@ const series = computed(() => [{
   value: row => row[metric.value.key],
   primary: true,
   zero: metric.value.key === 'growthRate',
+  forecastTension: .18,
 }])
 
 const readings = computed(() => {

@@ -53,6 +53,7 @@ const series = computed(() => [{
   value: row => row.value,
   integer: !column.value.average,
   zero: !column.value.average,
+  forecastTension: column.value.average ? .18 : 0,
 }])
 const trendScope = computed(() => column.value.unit === 'field total'
   ? 'Whole field'

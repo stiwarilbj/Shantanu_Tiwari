@@ -233,6 +233,7 @@ function update() {
           dataset.data[i - 1] == null && dataset.data[i + 1] == null ? 2.5 : 0
       },
       pointHoverRadius:s.bar ? 0 : 3,
+      tension:s.forecastTension ?? 0,
       fill:typeof s.area==='number' ? forecastFills.get(s.area) ?? false : actual.fill,
     })
   }

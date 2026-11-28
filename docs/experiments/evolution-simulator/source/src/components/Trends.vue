@@ -144,7 +144,7 @@ function distribution(key) {
       ? line('Mean + sample SD',ink+'26',r=>r[key]?.n?Math.min(r[key].max,r[key].mean+r[key].sd):null,band)
       : line('P75',metric.inner+'A6',r=>r[key]?.p75,{width:1.5}),
     line('Mean',ink,r=>r[key]?.mean,{primary:true,width:basic.includes(key)?1.7:2.2,zero:key==='age'||key==='deathAge',
-      spread:useSD?(r=>r?.[key]?.sd):undefined}),
+      spread:useSD?(r=>r?.[key]?.sd):undefined,forecastTension:.18}),
     useSD
       ? line('Mean − sample SD',ink+'26',r=>r[key]?.n?Math.max(r[key].min,r[key].mean-r[key].sd):null,band)
       : line('P25',metric.inner+'A6',r=>r[key]?.p25,{width:1.5,dash:[4,2]}),
@@ -164,7 +164,7 @@ function pairedDistribution(key) {
       line(label+' max',metric.outer+'40',bound('max'),{width:1,tooltip:false,extended}),
       line(label+' mean + SD',color+'1A',row=>row?.[side]?.[key]?.n?Math.min(row[side][key].max,row[side][key].mean+row[side][key].sd):null,
         {width:1,area:offset+2,fill:color+'18',tooltip:false,extended}),
-      line(label,color,row=>value(row,'mean'),{primary:true,width:1.8,spread:row=>value(row,'sd'),extended}),
+      line(label,color,row=>value(row,'mean'),{primary:true,width:1.8,spread:row=>value(row,'sd'),extended,forecastTension:.18}),
       line(label+' mean − SD',color+'1A',row=>row?.[side]?.[key]?.n?Math.max(row[side][key].min,row[side][key].mean-row[side][key].sd):null,
         {width:1,area:offset+2,fill:color+'18',tooltip:false,extended}),
       line(label+' min',metric.outer+'40',bound('min'),{width:1,tooltip:false,extended})
@@ -195,7 +195,8 @@ const options=computed(()=>{
   if (!ageDemoVisible.value) charts.population.peakDay=peakDay.value
   charts.overview={id:'overview',title:'Overview',unit:'Traits · left axis   /   Population · right axis',right:true,legend:true,
     series:METRICS.filter(metric=>!hidden.value.includes(metric.key)).map(metric=>line(metric.short,metric.color,r=>metricValue(r,metric.key),{
-      axis:metric.key==='population'?'y1':'y',integer:metric.key==='population',dash:metric.key==='deathAge'?[3,3]:undefined
+      axis:metric.key==='population'?'y1':'y',integer:metric.key==='population',dash:metric.key==='deathAge'?[3,3]:undefined,
+      forecastTension:metric.key==='population'?0:.18
     }))}
   const movements = [
     ['Introduced', '#83B3CE', 'introduced', 1],

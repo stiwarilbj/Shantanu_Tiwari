@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
-import { forecastCheckpoint, forecastEndpoint } from './forecast.js'
+import { forecastCheckpoint, forecastEndpoint, forecastHorizon } from './forecast.js'
 import { forecastPreferences } from './forecast-preferences.js'
 
 const entries = new Map()
@@ -109,11 +109,14 @@ export function useForecast(getRun, getVisibleRows, isActive = () => true) {
     if (!forecastPreferences.enabled || !isActive()) return null
     const run = getRun()
     if (!run) return null
-    const end = forecastEndpoint(getVisibleRows())
-    if (end == null || !run.summaries[end - 1]?.rows.all.population) return null
+    const visibleRows = getVisibleRows()
+    const end = forecastEndpoint(visibleRows)
+    const cycles = forecastHorizon(visibleRows, forecastPreferences.cycles)
+    if (end == null || !cycles || !run.summaries[end - 1]?.rows.all.population) return null
     const model = JSON.stringify([run.id, rulesKey(run.setup), run.revisions.map(({ day, setup }) => [day, rulesKey(setup)]),
       run.traitAdjustments ?? [], run.speciesActions ?? []])
-    return { key: `${model}:${end}`, model, run, end, target: end + forecastPreferences.cycles }
+    return { key: `${model}:${end}`, model, run, end, cycles,
+      limited: cycles < forecastPreferences.cycles, target: end + cycles }
   })
   const entry = shallowRef(null)
   function release() {
@@ -134,9 +137,11 @@ export function useForecast(getRun, getVisibleRows, isActive = () => true) {
     rows: computed(() => {
       const current = request.value
       if (!entry.value || entry.value.key !== current?.key) return []
-      return entry.value.rows.value.slice(0, forecastPreferences.cycles)
+      return entry.value.rows.value.slice(0, current.cycles)
         .map(row => ({ ...row, ifExtended: row.day > current.run.setup.days }))
     }),
+    limited: computed(() => request.value?.limited ?? false),
+    cycles: computed(() => request.value?.cycles ?? 0),
     pending: computed(() => entry.value?.pending.value ?? false),
     error: computed(() => entry.value?.error.value ?? false),
     retry() {

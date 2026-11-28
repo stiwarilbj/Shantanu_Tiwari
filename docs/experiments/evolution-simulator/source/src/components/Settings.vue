@@ -539,14 +539,14 @@ onMounted(()=>dialog.value.showModal())
                   @change="setForecastPreferences({ enabled: $event.target.checked })">
                 Show predictions
               </label>
-              <label class="advanced-select forecast-cycles">Cycles ahead
+              <label class="advanced-select forecast-cycles">Maximum cycles ahead
                 <input type="number" :value="forecastCycles" min="1" :max="maxForecastCycles" step="1"
                   :disabled="!forecastPreferences.enabled" :aria-invalid="!forecastCyclesValid || undefined"
                   :aria-describedby="forecastCyclesValid ? 'forecast-help' : 'forecast-error'"
                   @input="forecastCycles = $event.target.value" @blur="commitForecastCycles" @keydown.enter.prevent="commitForecastCycles">
               </label>
               <small v-if="!forecastCyclesValid" id="forecast-error" class="issue">Enter a whole number from 1 to {{ maxForecastCycles }}.</small>
-              <p id="forecast-help" class="quiet">Dashed lines preview what this seed and its scheduled rules produce after the last visible generation. Show at least three completed generations in a row to see predictions. Days past the run limit are marked “If extended”.</p>
+              <p id="forecast-help" class="quiet">This is a maximum. Forecasts start with one generation after three consecutive completed generations, then add one ahead for every three more in the visible range. Population and event counts stay straight; continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
             </div>
             <div v-else-if="group === 'boardStyles'" class="advanced-block">
               <p id="board-styles-help" class="quiet">Changes how blobs and food look on all boards. Creature traits and feeding rules stay the same. Changes apply immediately and are saved in this browser.</p>
