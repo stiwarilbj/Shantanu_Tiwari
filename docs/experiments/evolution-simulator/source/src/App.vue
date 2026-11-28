@@ -32,6 +32,7 @@ const lastLesson = ref(readWalkthroughProgress())
 const comparisonVersion = ref(0), visited = ref({ [initialPage]:true })
 const World = shallowRef()
 const worldActive = computed(() => page.value === 'viewer' && !example.value)
+const coversWorkspace = computed(() => lab.settings || lab.modal === 'advanced-stats')
 const worldVisited = ref(false)
 const worldLoadFailed = ref(false)
 let worldImport
@@ -390,15 +391,16 @@ onUnmounted(() => {
   </Teleport>
   <div id="main-surface" ref="mainSurface" :class="{ 'reading-surface':page!=='viewer' || example }" tabindex="-1" :inert="!ready">
     <template v-if="lab.run">
-      <component :is="World" v-if="worldVisited && World" v-show="worldActive" :active="worldActive"
+      <component :is="World" v-if="worldVisited && World" v-show="worldActive" :active="worldActive" :covered="coversWorkspace"
         ref="world" @reroll="reroll" @fullscreen-change="fullscreenSurface=$event"/>
       <p v-if="worldActive && !World" class="startup" role="status">{{ worldLoadFailed ? 'World is unavailable' : 'Opening the lab…' }}</p>
-      <GuidedWorld v-if="page==='viewer' && example" :example="example" @exit="go(example==='sight-comparison'?'stats':'about')"/>
-      <Trends v-if="visited.stats" v-show="page==='stats'" :active="page==='stats'" :batch-range="batchRange"
+      <GuidedWorld v-if="page==='viewer' && example" :example="example" :covered="coversWorkspace" @exit="go(example==='sight-comparison'?'stats':'about')"/>
+      <Trends v-if="visited.stats" v-show="page==='stats'" :active="page==='stats'" :covered="coversWorkspace" :batch-range="batchRange"
         @watch="watchDay" @example="go('viewer',$event)" @restart="settings(lab.run.setup)" @reroll="reroll"/>
       <About v-if="page==='about'" :lesson="lesson" :last-lesson="lastLesson" @lesson="changeLesson" @example="go('viewer',$event)"
         @world="go('viewer')" @trends="go('stats')" @compare="openComparison"/>
-      <Compare v-if="page==='compare'" :key="comparisonVersion" :initial="comparison" @change="comparisonChanged" @library="task('library')"/>
+      <Compare v-if="page==='compare'" :key="comparisonVersion" :initial="comparison" :covered="coversWorkspace"
+        @change="comparisonChanged" @library="task('library')"/>
       <Settings v-if="lab.settings"/>
       <Tour v-if="lab.modal==='tour'" @close="lab.modal=null" @world="lab.modal=null; go('viewer')"
         @walkthrough="lab.modal=null; lesson='opening'; go('about')"/>

@@ -1048,6 +1048,21 @@ test('World suspends its hidden board and restores the current view @pages', asy
   expect(await elapsed()).toBe(pausedAt)
   expect(await image()).toBe(zoomed)
 
+  const openSettings = page.getByRole('button', { name: 'Simulation Settings', exact: true })
+  await openSettings.click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  await expect(settings).toBeVisible()
+  await waitForFrames()
+  const covered = await activity()
+  await settings.getByRole('button', { name: 'Advanced', exact: true }).press('Enter')
+  await settings.getByRole('button', { name: 'Plant supply', exact: true }).press('Enter')
+  await waitForFrames()
+  expect(await activity()).toEqual(covered)
+  await settings.getByRole('button', { name: 'Close settings', exact: true }).press('Enter')
+  await expect.poll(async () => (await activity()).paints).toBeGreaterThan(covered.paints)
+  expect(await elapsed()).toBe(pausedAt)
+  expect(await image()).toBe(zoomed)
+
   await quickThrough(page, 1)
   await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
   await page.getByRole('button', { name: 'Watch last day' }).click()
@@ -1599,6 +1614,7 @@ test('Advanced stats follows Quick Sim and updates trait, species, and generatio
   const stat = dialog.getByRole('combobox', { name:'Stat', exact:true })
   const species = dialog.getByRole('combobox', { name:'Species', exact:true })
   const valueFor = label => readings.getByText(label, { exact:true }).locator('xpath=following-sibling::dd[1]')
+  const firstChart = await dialog.locator('canvas').elementHandle()
 
   await dialog.getByRole('button', { name:'Trait Spread', exact:true }).click()
   await dialog.getByRole('combobox', { name:'Trait', exact:true }).selectOption('sense')
@@ -1635,7 +1651,9 @@ test('Advanced stats follows Quick Sim and updates trait, species, and generatio
   await species.selectOption('all')
   await expect(readings.locator('strong')).toHaveText((100 - plantsLeft).toFixed(2) + '%')
   await stat.selectOption('huntsPerStarter')
-  await expect(dialog.getByRole('img', { name:/^Successful hunts per starting creature by generation/ })).toBeVisible()
+  const huntsChart = dialog.getByRole('img', { name:/^Successful hunts per starting creature by generation/ })
+  await expect(huntsChart).toBeVisible()
+  expect(await huntsChart.evaluate((chart, initial) => chart === initial, firstChart)).toBe(true)
 })
 
 test('Mini line can plot Population and Age at Death', async ({ page }) => {

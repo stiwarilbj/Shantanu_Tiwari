@@ -14,7 +14,7 @@ const canvas = ref(), hovered = ref(null)
 const predictedIndex = ref(null), showPredictionReading = ref(false)
 let chart, renderedInputs, brush, ignoreClick = false
 const hidden = ref([])
-const datasetInputs = computed(() => [props.rows, props.series, props.right, props.guide, hidden.value, props.futureRows])
+const datasetInputs = computed(() => [props.rows, props.series, props.right, props.guide, hidden.value, props.futureRows, props.min, props.max])
 const visibleInputs = () => props.visible ? [datasetInputs.value, props.pin, props.annotations] : null
 const keys = computed(() => props.series.filter(s=>s.key!==false))
 const active = computed(() =>
@@ -208,7 +208,7 @@ function isTouch(event) {
 function update() {
   const history = props.rows.length
   chart.data.labels=[...props.rows.map(r=>r.day), ...predictionDays.value]
-  chart.data.datasets=props.series.map(s=>({
+  const datasets=props.series.map(s=>({
     type:s.bar?'bar':'line', label:s.label, data:props.rows.map(s.value), borderColor:s.color,
     backgroundColor:s.fill ?? s.color, borderDash:s.dash ?? [], borderWidth:s.width ?? (s.bar ? 0 : 2.2),
     pointRadius:!s.bar && (s.primary || (s.width ?? 2)>=2) && props.rows.length<=25 ? 1.8 : 0,
@@ -219,10 +219,10 @@ function update() {
   const forecastFills = new Map(projections.value.map((p, i) => [p.index, props.series.length+i]))
   for (const projection of projections.value) {
     const { series:s, index, values } = projection
-    const actual = chart.data.datasets[index]
+    const actual = datasets[index]
     const data = Array(history).fill(null)
     if (!s.bar) data[history-1] = actual.data[history-1]
-    chart.data.datasets.push({
+    datasets.push({
       ...actual, projection, data:[...data,...values], borderDash:[5,4], borderWidth:s.bar ? 1.5 : Math.max(1,s.width ?? 2),
       borderColor:s.color.length === 9 ? s.color.slice(0,7)+'80' : s.color,
       backgroundColor:s.bar ? s.color.slice(0,7)+'29' : s.fill ? s.fill.slice(0,7)+'10' : s.color,
@@ -237,8 +237,18 @@ function update() {
       fill:typeof s.area==='number' ? forecastFills.get(s.area) ?? false : actual.fill,
     })
   }
-  chart.options.scales.y.beginAtZero=props.series.some(s=>s.bar || s.zero)
-  if (props.embedded) chart.options.scales.y.ticks.precision=props.series[0]?.integer ? 0 : undefined
+  const previous = chart.data.datasets
+  chart.data.datasets = datasets.map((dataset, index) => {
+    const current = previous[index]
+    // Keep the controller attached when the existing line or bar just gets new values.
+    return current?.type === dataset.type && !!current.projection === !!dataset.projection
+      ? Object.assign(current, dataset) : dataset
+  })
+  const y = chart.options.scales.y
+  y.min=props.min
+  y.max=props.max
+  y.beginAtZero=props.series.some(s=>s.bar || s.zero)
+  if (props.embedded) y.ticks.precision=props.series[0]?.integer ? 0 : undefined
   chart.options.scales.y1.display=!!props.right
   chart.update('none')
 }
@@ -322,6 +332,7 @@ function refreshChart(inputs) {
   renderedInputs = inputs
   if (props.embedded && pin == null && previousPin != null) hovered.value=null
   if (dataset !== previousDataset) {
+    if (props.embedded && props.series[0]?.label !== previousDataset?.[1][0]?.label) hovered.value=null
     predictedIndex.value=null
     showPredictionReading.value=false
     brush=null

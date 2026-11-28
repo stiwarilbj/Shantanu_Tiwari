@@ -18,7 +18,7 @@ import { runSpecies, speciesWithEdits } from '../engine/species-actions.js'
 import SpeciesEditor from './SpeciesEditor.vue'
 import TraitAdjustment from './TraitAdjustment.vue'
 
-const props = defineProps({ active: Boolean })
+const props = defineProps({ active: Boolean, covered: Boolean })
 const lab = useLab()
 const emit = defineEmits(['reroll', 'fullscreen-change'])
 const board = ref(), surface = ref(), fullscreenActive = ref(false), playbackActions = ref()
@@ -236,7 +236,7 @@ defineExpose({ select, overhead })
   <main ref="surface" class="world" :class="{ 'is-following':lab.following, 'is-overhead':camera==='overhead', 'is-replay':replayCanSeek }" tabindex="-1" @keydown="shortcuts">
     <section class="stage" aria-label="Simulation field" :style="{ '--board-backdrop': boardStyles.backdropColor }"
       :class="{ 'custom-backdrop': boardStyles.backdropColor !== defaultBoardColors.backdropColor }">
-      <Board ref="board" :active="props.active" :frame="lab.frame" :species="fieldSpecies" :style-run="lab.run.id" :layers="layers" :selected="lab.selected"
+      <Board ref="board" :active="props.active && !props.covered" :frame="lab.frame" :species="fieldSpecies" :style-run="lab.run.id" :layers="layers" :selected="lab.selected"
         :follow="lab.following" :camera="camera" :scope="lab.scope" :dim="dim" :quality="quality" :speed-range="speedRange" tabletop
         :playback-run="lab.replay ? undefined : lab.run.id" :live-rate="liveRate" :live-finished="!lab.replay && lab.dayEnded"
         @select="selectFromBoard" @stop-follow="lab.following=false" @fallback="fallback=true"/>

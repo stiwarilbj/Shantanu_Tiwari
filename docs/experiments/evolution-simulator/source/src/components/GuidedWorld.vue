@@ -10,7 +10,7 @@ import { prepareExperiment, useLab } from '../store.js'
 import Board from './Board.vue'
 import ExtinctionIcon from './ExtinctionIcon.vue'
 
-const props = defineProps({ example:String })
+const props = defineProps({ example:String, covered:Boolean })
 const emit = defineEmits(['exit'])
 const lab = useLab()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
       <button class="secondary" @click="emit('exit')">{{ sightExample?'Back to Trends':'Back to walkthrough' }}</button>
     </header>
     <div class="guided-board" :aria-busy="busy">
-      <Board v-if="moment" :frame="frame" :species="source.setup.species" :layers="layers" :selected="selected"
+      <Board v-if="moment" :active="!covered" :frame="frame" :species="source.setup.species" :layers="layers" :selected="selected"
         :follow="selected!=null" :camera="spec.camera ?? 'board'" :speed-range="speedRange" scope="all"
         quality="efficient" @select="selected=$event"/>
       <div v-else class="stage-note">

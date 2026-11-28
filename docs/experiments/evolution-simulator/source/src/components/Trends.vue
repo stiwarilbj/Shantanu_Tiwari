@@ -12,7 +12,7 @@ import { useForecast } from '../use-forecast.js'
 import { pairedForecastRows } from '../forecast.js'
 import ForecastStatus from './ForecastStatus.vue'
 
-const props = defineProps({ active: Boolean, batchRange: Object })
+const props = defineProps({ active: Boolean, covered: Boolean, batchRange: Object })
 const emit = defineEmits(['watch','example','reroll','restart'])
 const lab=useLab()
 const range=ref('all'), from=ref(1), to=ref(50), pin=ref(null), focused=ref(null)
@@ -24,8 +24,9 @@ const ageDemoRestore=ref(null)
 const ageWalkthrough=ref(null)
 let ageDemoController
 const ageDemoPair=computed(()=>ageDemoVisible.value ? ageDemoRuns.value[ageDemoPhase.value] ?? null : null)
-// Keep the rendered rows stable while Quick Sim is committing days offscreen.
-const displayedRun=computed(previous=>props.active || !previous ? lab.run : previous)
+const plotsVisible=computed(()=>props.active && !props.covered)
+// Keep the rendered rows stable while Quick Sim is committing days out of view.
+const displayedRun=computed(previous=>plotsVisible.value || !previous ? lab.run : previous)
 const activeRun=computed(()=>ageDemoPair.value?.[0] ?? displayedRun.value)
 const trendSubhead=computed(()=>{
   if (!ageDemoVisible.value) {
@@ -54,7 +55,8 @@ function describeFoodDay(row) {
   const percent = format(supply.multiplier, Number.isInteger(supply.multiplier) ? 0 : 2)
   return `${supply.phase} · ${percent}% of base supply${supply.limit ? ' · Limited to ' + format(supply.limit, 0) + ' plants' : ''}`
 }
-const rows=computed(()=>{
+const rows=computed(previous=>{
+  if (!plotsVisible.value && previous) return previous
   const activeSource=atDawn.value?dawnRows.value:activeRun.value.summaries
   const partner=partnerRun.value
   const partnerSource=partner ? (atDawn.value?openingTrends(partner):partner.summaries) : null
@@ -66,7 +68,7 @@ const rows=computed(()=>{
     narrow:partnerSource?.[d.day-1]?.rows[lab.scope] ?? null,
   }))
 })
-const forecastActive = () => props.active && tab.value === 'Trends' && (!ageDemoVisible.value || ageDemoPair.value)
+const forecastActive = () => plotsVisible.value && tab.value === 'Trends' && (!ageDemoVisible.value || ageDemoPair.value)
 const forecast = useForecast(() => activeRun.value, () => rows.value, forecastActive)
 const partnerForecast = useForecast(() => partnerRun.value, () => rows.value, forecastActive)
 function atCohort(record, previous) {
@@ -493,19 +495,19 @@ onBeforeUnmount(()=>ageDemoController?.abort())
       <template v-if="!ageDemoVisible || ageDemoPair" v-for="section in sectionOrder" :key="section">
         <div v-if="section==='compact'" class="compact-plots walkthrough-plots" :class="{'spotlight-layout':focused==='age'}">
           <TrendPlot v-for="key in basic.filter(key=>!hidden.includes(key))" :key="key" v-bind="options[key]"
-            compact :visible="active" :spotlight="focused==='age' && focused===key" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations"
+            compact :visible="plotsVisible" :spotlight="focused==='age' && focused===key" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations"
             @hide="toggleHidden(key)" @focus="focus(key)" @pin="pin=$event" @peak="pinPeak" @watch="watchPlot($event)" @range="customRange"/>
         </div>
         <section v-else-if="section==='overview'" id="trends-overview" class="overview">
           <button class="secondary overview-mode" :aria-pressed="separate" @click="separate=!separate">{{ separate?'Combined scales':'Separate scales' }}</button>
           <div v-if="separate" class="compact-plots" :class="{'spotlight-layout':focused==='age'}">
             <TrendPlot v-for="key in [...basic,'deathAge'].filter(key=>!hidden.includes(key))" :key="key" v-bind="{...options[key],series:options[key].series.filter(s=>s.primary),hideable:false}"
-              :visible="active" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" :spotlight="focused==='age' && focused===key" @focus="focus(key)" @pin="pin=$event" @peak="pinPeak" @watch="watchPlot($event)" @range="customRange"/>
+              :visible="plotsVisible" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" :spotlight="focused==='age' && focused===key" @focus="focus(key)" @pin="pin=$event" @peak="pinPeak" @watch="watchPlot($event)" @range="customRange"/>
           </div>
-          <TrendPlot v-else v-bind="options.overview" :visible="active" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" @focus="focus('overview')" @pin="pin=$event" @watch="watchPlot($event)" @range="customRange"/>
+          <TrendPlot v-else v-bind="options.overview" :visible="plotsVisible" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" @focus="focus('overview')" @pin="pin=$event" @watch="watchPlot($event)" @range="customRange"/>
         </section>
         <div v-else class="secondary-plots">
-          <TrendPlot v-for="key in ['births','food','deathAge'].filter(key=>!hidden.includes(key))" :key="key" v-bind="options[key]" :visible="active" :rows="rows" :future-rows="futureRows" :pin="pin"
+          <TrendPlot v-for="key in ['births','food','deathAge'].filter(key=>!hidden.includes(key))" :key="key" v-bind="options[key]" :visible="plotsVisible" :rows="rows" :future-rows="futureRows" :pin="pin"
             :scope="scopeName" :annotations="annotations" @hide="toggleHidden(key)" @focus="focus(key)" @pin="pin=$event" @watch="watchPlot($event)" @range="customRange"/>
         </div>
       </template>
@@ -513,7 +515,7 @@ onBeforeUnmount(()=>ageDemoController?.abort())
     <Teleport to="body">
       <dialog ref="focusDialog" class="focus-dialog" aria-label="Focused chart" @cancel.prevent="focused=null">
         <ForecastStatus v-if="focused && focused!=='age'" :forecasts="[forecast, partnerForecast]"/>
-        <TrendPlot v-if="focused && focused!=='age'" v-bind="options[focused]" :visible="active" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" focus
+        <TrendPlot v-if="focused && focused!=='age'" v-bind="options[focused]" :visible="plotsVisible" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" focus
           @focus="focused=null" @pin="pin=$event" @peak="pinPeak" @watch="focused=null; watchPlot($event)" @range="customRange"/>
       </dialog>
     </Teleport>

@@ -59,12 +59,12 @@ const title = computed(() => view.value === 'traits'
 const unit = computed(() => view.value === 'traits'
   ? traitMetric.value.unit + ' · End of generation' : metric.value.unit)
 const chartRow = ({ day, rows, ifExtended }) => ({ day, ...section.value.read(rows[lab.scope], rows.all), ifExtended })
-const rows = computed(() => {
+const summaries = computed(() => {
   const summaries = lab.run.summaries
-  const visible = range.value === 'all' ? summaries : summaries.slice(-Number(range.value))
-  return visible.map(chartRow)
+  return range.value === 'all' ? summaries : summaries.slice(-Number(range.value))
 })
-const forecast = useForecast(() => lab.run, () => rows.value)
+const rows = computed(() => summaries.value.map(chartRow))
+const forecast = useForecast(() => lab.run, () => summaries.value)
 const futureRows = computed(() => forecast.rows.value.map(chartRow))
 const latest = computed(() => rows.value.at(-1))
 const pinned = computed(() => rows.value.find(row => row.day === pinnedDay.value))
@@ -138,7 +138,7 @@ function statValue(row) {
     <label v-if="view === 'traits'">Trait <select v-model="trait">
       <option v-for="item in traits" :key="item.key" :value="item.key">{{ item.short }}</option>
     </select></label>
-    <label>Stat <select v-model="chosen[view]">
+    <label class="advanced-stat-picker">Stat <select v-model="chosen[view]">
       <option v-for="item in section.metrics" :key="item.key" :value="item.key">{{ item.option ?? item.label }}</option>
     </select></label>
     <label v-if="view === 'food' && latest">Generation
@@ -147,11 +147,11 @@ function statValue(row) {
         <option v-for="row in rows" :key="row.day" :value="row.day">{{ row.day }}</option>
       </select>
     </label>
-    <span v-if="latest" class="advanced-stats-latest quiet">Latest completed · Generation {{ latest.day }}</span>
+    <span v-if="latest" class="advanced-stats-latest">Latest completed · Generation {{ latest.day }}</span>
   </div>
   <ForecastStatus :forecasts="[forecast]"/>
   <div class="advanced-stats-body">
-    <TrendPlot :key="title" embedded :title="title" :unit="unit" :rows="rows" :future-rows="futureRows" :series="series" :color="color" :min="metric.min" :max="metric.max"
+    <TrendPlot embedded :title="title" :unit="unit" :rows="rows" :future-rows="futureRows" :series="series" :color="color" :min="metric.min" :max="metric.max"
       :scope="metric.field ? 'Whole field' : scopeName" :pin="pinned?.day"
       @pin="pinnedDay = $event" @watch="emit('watch', $event)"/>
     <section v-if="reading" class="advanced-stats-reading" aria-label="Generation readings">
@@ -159,7 +159,7 @@ function statValue(row) {
         <h3>Generation {{ reading.day }}</h3>
         <button type="button" class="secondary" :aria-pressed="!pinned" @click="pinnedDay = null">Latest</button>
       </div>
-      <p class="advanced-reading-value">{{ title }} <strong>{{ statValue(reading) }}</strong></p>
+      <p class="advanced-reading-value" :style="{ '--reading-accent': color }">{{ title }} <strong>{{ statValue(reading) }}</strong></p>
       <dl>
         <template v-for="[label, value] in readings" :key="label">
           <dt>{{ label }}</dt><dd>{{ value }}</dd>

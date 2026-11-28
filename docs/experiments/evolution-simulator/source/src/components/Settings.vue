@@ -234,9 +234,12 @@ function reorder(delta) {
 function showPage(page, nextGroup = group.value, focusHeading = false) {
   currentPage.value = page
   group.value = nextGroup
-  body.value.scrollTop = 0
-  fields.value.scrollTop = 0
-  if (focusHeading) nextTick(() => document.getElementById('advanced-settings-title')?.focus())
+  nextTick(() => {
+    if (!body.value) return
+    if (body.value.scrollTop) body.value.scrollTop = 0
+    if (fields.value.scrollTop) fields.value.scrollTop = 0
+    if (focusHeading) document.getElementById('advanced-settings-title')?.focus({ preventScroll:true })
+  })
 }
 function showCategories() {
   const previousTopic = group.value

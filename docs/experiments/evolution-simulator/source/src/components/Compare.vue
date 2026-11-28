@@ -14,7 +14,7 @@ import { runSpecies, speciesWithEdits } from '../engine/species-actions.js'
 import { format, METRICS, metricValue } from '../engine/stats.js'
 import { SIZE_MUTATION_SEED, sizeMutationPair } from '../experiments.js'
 
-const props=defineProps({ initial:Object })
+const props=defineProps({ initial:Object, covered:Boolean })
 const emit=defineEmits(['library','change'])
 const lab=useLab()
 const sequenceSurface=document.body.classList.contains('project-lab-page') ? '#app' : 'body'
@@ -476,7 +476,7 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
       <div class="paired-boards" :class="{ 'reveal-boards':reveal }" :style="{ '--divider':divider+'%' }">
         <section v-for="(run,index) in runs" :key="run.id" :aria-label="names[index]"
           :class="[index===0 ? 'run-left' : 'run-right', { 'quiet-board':emphasis!=='both' && emphasis!==(index===0 ? 'left' : 'right') }]">
-          <Board v-show="frames[index]" :ref="element=>boards[index]=element" :active="!!frames[index]" :frame="frames[index]" :species="boardSpecies[index]" :style-run="run.id" :layers="layers"
+          <Board v-show="frames[index]" :ref="element=>boards[index]=element" :active="!!frames[index] && !covered" :frame="frames[index]" :species="boardSpecies[index]" :style-run="run.id" :layers="layers"
             :camera="cameras[index]" :scope="scope" :dim="scope!=='all'" :selected="selections[index]" :follow="selections[index]!=null" @select="selections[index]=$event"/>
           <h2>{{ run.setup.name }} <small>Day {{ days[index] }} · Seed {{ run.setup.seed }} · {{ format(frames[index]?.time,1) }} s</small></h2>
         </section>
@@ -512,7 +512,7 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
       <div class="compact-plots">
         <p class="quiet compare-trend-note">Trend charts line up the runs by generation. The two world views above can show different days.</p>
         <ForecastStatus :forecasts="[leftForecast, rightForecast]"/>
-        <TrendPlot v-for="m in trendMetrics" :key="m.key" :title="m.label" :unit="m.unit ?? 'hunts per day'" :color="m.heading ?? m.color" :rows="rows" :future-rows="futureRows"
+        <TrendPlot v-for="m in trendMetrics" :key="m.key" :title="m.label" :unit="m.unit ?? 'hunts per day'" :color="m.heading ?? m.color" :rows="rows" :future-rows="futureRows" :visible="!covered"
           :pin="day" :series="trendSeries[m.key]" :focus="focus===m.key" legend @watch="seekDay" @pin="seekDay" @focus="focus=focus===m.key?'':m.key"/>
       </div>
     </template>
