@@ -3,6 +3,7 @@ import { speciesActionIssue, speciesWithEdits } from './species-actions.js'
 import { rulesFor } from './config.js'
 import { traitAdjustmentGroup, validTraitAdjustment } from './trait-adjustments.js'
 import { simulateForecast } from '../forecast.js'
+import { simulateNeuralForecast } from '../neural-forecast.js'
 import { tracksForagingDecisions } from './foraging-decisions.js'
 import { TRACK_FIELDS } from '../track.js'
 
@@ -186,6 +187,10 @@ self.onmessage = async ({ data }) => {
       case 'forecast': {
         const result = simulateForecast(data, () => emit('forecast-progress'))
         emit('forecast-result', result)
+        break
+      }
+      case 'neural-forecast': {
+        emit('neural-forecast-result', simulateNeuralForecast(data))
         break
       }
       case 'replay': await replay(data); break

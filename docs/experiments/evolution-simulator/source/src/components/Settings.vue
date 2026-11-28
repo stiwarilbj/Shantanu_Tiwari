@@ -539,6 +539,18 @@ onMounted(()=>dialog.value.showModal())
                   @change="setForecastPreferences({ enabled: $event.target.checked })">
                 Show predictions
               </label>
+              <label class="advanced-select" for="forecast-method">Prediction method
+                <select id="forecast-method" :value="forecastPreferences.method" :disabled="!forecastPreferences.enabled"
+                  aria-describedby="forecast-method-help"
+                  @change="setForecastPreferences({ method: $event.target.value })">
+                  <option value="simulation">Simulation continuation</option>
+                  <option value="neural">Neural network</option>
+                </select>
+              </label>
+              <p id="forecast-method-help" class="quiet">
+                <template v-if="forecastPreferences.method === 'neural'">The experimental network learns deterministic trends from recent stats, food supply, plant availability, and hunting. It needs eight consecutive generations before it can forecast.</template>
+                <template v-else>Continue the seeded simulation using its current rules and food schedule.</template>
+              </p>
               <label class="advanced-select forecast-cycles">Maximum cycles ahead
                 <input type="number" :value="forecastCycles" min="1" :max="maxForecastCycles" step="1"
                   :disabled="!forecastPreferences.enabled" :aria-invalid="!forecastCyclesValid || undefined"
@@ -546,7 +558,7 @@ onMounted(()=>dialog.value.showModal())
                   @input="forecastCycles = $event.target.value" @blur="commitForecastCycles" @keydown.enter.prevent="commitForecastCycles">
               </label>
               <small v-if="!forecastCyclesValid" id="forecast-error" class="issue">Enter a whole number from 1 to {{ maxForecastCycles }}.</small>
-              <p id="forecast-help" class="quiet">This is a maximum. Forecasts start with one generation after three consecutive completed generations, then add one ahead for every three more in the visible range. They continue the simulation from its saved state, using the food schedule, food and hunting rules, and all active species, even when a chart is filtered to one species. The run seed keeps future events repeatable, with no extra random chart motion. Population and event counts stay straight; continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
+              <p id="forecast-help" class="quiet">Set the forecast cap from 1–25 generations. Simulation continuation starts after three consecutive generations; neural mode needs eight. The forecast adds one future generation for every three more days in view. Population and event counts stay straight, while continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
             </div>
             <div v-else-if="group === 'boardStyles'" class="advanced-block">
               <p id="board-styles-help" class="quiet">Changes how blobs and food look on all boards. Creature traits and feeding rules stay the same. Changes apply immediately and are saved in this browser.</p>

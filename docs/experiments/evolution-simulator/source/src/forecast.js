@@ -1,6 +1,8 @@
 import { rulesFor } from './engine/config.js'
 import { dawnForRun, step } from './engine/simulation.js'
 
+export const MIN_NEURAL_HISTORY = 8
+
 export function forecastEndpoint(rows) {
   const end = rows.at(-1)?.day
   return rows.length >= 3 && rows.at(-2).day === end - 1 && rows.at(-3).day === end - 2 ? end : null
@@ -8,9 +10,15 @@ export function forecastEndpoint(rows) {
 
 export function forecastHorizon(rows, maximum) {
   if (forecastEndpoint(rows) == null) return 0
+  const observed = consecutiveHistoryLength(rows)
+  return Math.min(maximum, Math.max(1, Math.floor(observed / 3)))
+}
+
+export function consecutiveHistoryLength(rows) {
+  if (!rows.length) return 0
   let observed = 1
   for (let index = rows.length - 2; index >= 0 && rows[index + 1].day === rows[index].day + 1; index--) observed++
-  return Math.min(maximum, Math.max(1, Math.floor(observed / 3)))
+  return observed
 }
 
 export function forecastCheckpoint(run, end) {

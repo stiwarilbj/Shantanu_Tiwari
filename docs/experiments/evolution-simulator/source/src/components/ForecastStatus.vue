@@ -6,11 +6,15 @@ const pending = computed(() => props.forecasts.some(forecast => forecast.pending
 const failed = computed(() => props.forecasts.filter(forecast => forecast.error.value))
 const limits = computed(() => props.forecasts.filter(forecast => forecast.limited.value).map(forecast => forecast.cycles.value))
 const limitedTo = computed(() => limits.value.length ? Math.min(...limits.value) : 0)
+const waitingForHistory = computed(() => props.forecasts.some(forecast => forecast.waitingForHistory.value))
+const neural = computed(() => props.forecasts.some(forecast => forecast.method.value === 'neural'))
 </script>
 
 <template>
-  <div v-if="pending || failed.length || limitedTo" class="forecast-status quiet" role="status">
+  <div v-if="pending || failed.length || limitedTo || waitingForHistory || neural" class="forecast-status quiet" role="status">
     <span v-if="limitedTo">Short history limits the forecast to {{ limitedTo }} {{ limitedTo === 1 ? 'generation' : 'generations' }} ahead.</span>
+    <span v-if="neural">Experimental neural-network estimate.</span>
+    <span v-if="waitingForHistory">Neural predictions need eight consecutive generations of data.</span>
     <span v-if="pending">Preparing predictions…</span>
     <template v-if="failed.length">
       <span>Predictions couldn’t load</span>

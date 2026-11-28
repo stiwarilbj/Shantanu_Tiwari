@@ -1305,6 +1305,40 @@ test('graph predictions respect the visible range, saved controls and recorded-d
   expect(errors).toEqual([])
 })
 
+test('neural prediction setting sends history to its worker and draws future values', async ({ page }) => {
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    window.forecastRequests = []
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (message.type === 'neural-forecast') window.forecastRequests.push(message.type)
+      return send.call(this, message, ...rest)
+    }
+  })
+  await openSimulator(page)
+  await startRun(page, '10', async () => {
+    await fixedDay(page)
+    await page.getByRole('spinbutton', { name:'Food', exact:true }).fill('400')
+  })
+  await quickThrough(page, 10)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 10')
+  await page.getByRole('button', { name:'Close', exact:true }).click()
+  await page.getByRole('button', { name:'Simulation Settings' }).click()
+  await advancedSettings(page, 'Graph predictions')
+  await page.locator('#forecast-method').selectOption('neural')
+  await page.getByRole('button', { name:'Close settings' }).click()
+  await page.getByRole('link', { name:'Trends', exact:true }).click()
+
+  await expect(page.getByRole('main').getByText('Experimental neural-network estimate.')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.forecastRequests.length)).toBeGreaterThan(0)
+  await expect(page.getByText('Preparing predictions…')).toBeHidden()
+  const population = page.getByRole('article', { name:'Population chart', exact:true })
+  const chart = population.getByRole('img')
+  const reading = population.getByRole('status')
+  await chart.press('End')
+  await chart.press('ArrowRight')
+  await expect(reading).toContainText('Predicted · If extended · Day 11')
+})
+
 test('Compare forecasts both runs from the end of their shared history', async ({ page }) => {
   await openSimulator(page)
   for (const [name, days, food] of [['Longer run', 5, '500'], ['Shorter run', 3, '350']]) {

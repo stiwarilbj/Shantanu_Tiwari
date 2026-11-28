@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
-import { forecastCheckpoint, forecastEndpoint, forecastHorizon } from './forecast.js'
+import { consecutiveHistoryLength, forecastCheckpoint, forecastEndpoint, forecastHorizon, MIN_NEURAL_HISTORY } from './forecast.js'
 import { forecastPreferences } from './forecast-preferences.js'
 
 const entries = new Map()
@@ -39,12 +39,12 @@ function reuseResults(entry, run) {
   }
 }
 
-function acquire({ key, model, end, run }) {
+function acquire({ key, model, method, end, run }) {
   let entry = entries.get(key)
   if (!entry) {
     const checkpoint = forecastCheckpoint(run, end)
     entry = {
-      key, model, end, through: checkpoint?.day ?? 0, checkpoint,
+      key, model, method, end, through: checkpoint?.day ?? 0, checkpoint,
       rows: shallowRef([]), error: ref(false), pending: ref(false),
       users: 0, timer: null, worker: null, target: 0,
     }
@@ -58,7 +58,7 @@ function acquire({ key, model, end, run }) {
 
 function requestForecast(entry, request) {
   const { run, end, target } = request
-  if (entry.through >= target || entry.checkpoint?.roster.length === 0 ||
+  if (entry.through >= target || (entry.method === 'simulation' && entry.checkpoint?.roster.length === 0) ||
       entry.error.value || (entry.pending.value && entry.target >= target)) return
 
   releaseJob(entry)
@@ -71,7 +71,7 @@ function requestForecast(entry, request) {
   // Let consecutive Quick Sim commits settle before starting another worker.
   entry.timer = setTimeout(() => {
     try {
-      if (!entry.checkpoint) return fail()
+      if (entry.method === 'simulation' && !entry.checkpoint) return fail()
       const worker = new Worker(new URL('./engine/worker.js', import.meta.url), { type: 'module' })
       entry.worker = worker
       const heartbeat = () => {
@@ -85,19 +85,23 @@ function requestForecast(entry, request) {
         if (entry.worker !== worker) return
         if (data.type === 'forecast-progress') heartbeat()
         if (data.type === 'error') fail()
-        if (data.type === 'forecast-result') {
+        if (data.type === 'forecast-result' || data.type === 'neural-forecast-result') {
           entry.through = data.through
-          entry.checkpoint = data.checkpoint
+          if (data.checkpoint) entry.checkpoint = data.checkpoint
           entry.rows.value = [...entry.rows.value, ...data.summaries]
           releaseJob(entry)
         }
       }
       heartbeat()
-      worker.postMessage({
-        type: 'forecast', setup: toRaw(run.setup), revisions: toRaw(run.revisions),
-        traitAdjustments: toRaw(run.traitAdjustments), speciesActions: toRaw(run.speciesActions),
-        start: entry.through, end, target, checkpoint: toRaw(entry.checkpoint),
-      })
+      if (entry.method === 'neural') {
+        worker.postMessage({ type: 'neural-forecast', history: toRaw(run.summaries).filter(row => row.day <= end), end, target })
+      } else {
+        worker.postMessage({
+          type: 'forecast', setup: toRaw(run.setup), revisions: toRaw(run.revisions),
+          traitAdjustments: toRaw(run.traitAdjustments), speciesActions: toRaw(run.speciesActions),
+          start: entry.through, end, target, checkpoint: toRaw(entry.checkpoint),
+        })
+      }
     } catch {
       fail()
     }
@@ -105,6 +109,10 @@ function requestForecast(entry, request) {
 }
 
 export function useForecast(getRun, getVisibleRows, isActive = () => true) {
+  const waitingForHistory = computed(() => {
+    if (!forecastPreferences.enabled || forecastPreferences.method !== 'neural' || !isActive()) return false
+    return Boolean(getRun() && consecutiveHistoryLength(getVisibleRows()) < MIN_NEURAL_HISTORY)
+  })
   const request = computed(() => {
     if (!forecastPreferences.enabled || !isActive()) return null
     const run = getRun()
@@ -112,10 +120,12 @@ export function useForecast(getRun, getVisibleRows, isActive = () => true) {
     const visibleRows = getVisibleRows()
     const end = forecastEndpoint(visibleRows)
     const cycles = forecastHorizon(visibleRows, forecastPreferences.cycles)
+    const method = forecastPreferences.method
+    if (method === 'neural' && consecutiveHistoryLength(visibleRows) < MIN_NEURAL_HISTORY) return null
     if (end == null || !cycles || !run.summaries[end - 1]?.rows.all.population) return null
-    const model = JSON.stringify([run.id, rulesKey(run.setup), run.revisions.map(({ day, setup }) => [day, rulesKey(setup)]),
+    const model = JSON.stringify([method, run.id, rulesKey(run.setup), run.revisions.map(({ day, setup }) => [day, rulesKey(setup)]),
       run.traitAdjustments ?? [], run.speciesActions ?? []])
-    return { key: `${model}:${end}`, model, run, end, cycles,
+    return { key: `${model}:${end}`, model, method, run, end, cycles,
       limited: cycles < forecastPreferences.cycles, target: end + cycles }
   })
   const entry = shallowRef(null)
@@ -144,6 +154,8 @@ export function useForecast(getRun, getVisibleRows, isActive = () => true) {
     cycles: computed(() => request.value?.cycles ?? 0),
     pending: computed(() => entry.value?.pending.value ?? false),
     error: computed(() => entry.value?.error.value ?? false),
+    method: computed(() => forecastPreferences.method),
+    waitingForHistory,
     retry() {
       if (!entry.value || !request.value) return
       entry.value.error.value = false
