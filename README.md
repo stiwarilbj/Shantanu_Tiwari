@@ -6,7 +6,7 @@ Project Lab is a place to test ideas, learn by doing, play games, and revisit ol
 
 ### [Evolution Simulator](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/)
 
-Watch blobs hunt, gather food, and pass on traits like size and speed. In World, use Quick Sim to run 10 generations by default or enter another count, then review population, births, deaths, and meals or open the generation table and Trends. Use the Species button to bring in newcomers or split a living group, and mix seeds, berries, and mushrooms in Advanced settings.
+Watch blobs hunt, gather food, and pass on traits like size and speed. Use Quick Sim to skip ahead, then compare population, births, deaths, and meals in Trends. Your run saves in the browser so you can pick up where you left off.
 
 [Controls and settings reference](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/reference.html)
 

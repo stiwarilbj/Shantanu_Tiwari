@@ -1,4 +1,6 @@
 const reference = document.querySelector('#reference')
+const returnAddress = new URLSearchParams(location.search).get('return')
+if (returnAddress?.startsWith('#/r/')) reference.querySelector('.reference-back').href = './' + returnAddress
 const form = reference.querySelector('.reference-search')
 const input = form.querySelector('input')
 const clear = form.querySelector('button')

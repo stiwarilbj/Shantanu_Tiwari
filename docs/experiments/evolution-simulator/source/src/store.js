@@ -7,6 +7,7 @@ import { validTraitAdjustment } from './engine/trait-adjustments.js'
 import { DT, clamp } from './engine/geometry.js'
 import { deleteRun, indexLegacyRuns, readLibrary, readRun, saveRun, saveRunPair, summarizeRun } from './archive.js'
 import { adjacentFrameTime, prepareTrack, trackFrame } from './track.js'
+import { forgetProgress, readLivePoint, readViewPoint, rememberPoint } from './session-progress.js'
 
 const createWorker = () => new Worker(new URL('./engine/worker.js', import.meta.url), { type: 'module' })
 const WORKER_STARTUP_TIMEOUT = 10_000
@@ -208,6 +209,7 @@ export const useLab = defineStore('lab', () => {
   }
 
   function requestWorkerCheckpoint(activeWriter) {
+    const id = ++ticket
     return new Promise(resolve => {
       let settled = false
       const finish = () => {
@@ -218,13 +220,38 @@ export const useLab = defineStore('lab', () => {
         resolve()
       }
       const onMessage = event => {
-        if (event.data?.type === 'partial') finish()
+        if (event.data?.type === 'partial' && event.data.id === id) finish()
       }
       const timer = setTimeout(finish, 900)
       activeWriter.addEventListener('message', onMessage)
-      try { activeWriter.postMessage({ type: 'checkpoint' }) }
+      try { activeWriter.postMessage({ type: 'checkpoint', id }) }
       catch { finish() }
     })
+  }
+
+  function rememberView() {
+    const currentFrame = frame.value
+    if (run.value && currentFrame && currentFrame.day === viewing.value) {
+      rememberPoint(run.value.id, 'view', { day: currentFrame.day, time: currentFrame.time })
+    }
+  }
+
+  function rememberLive(nextFrame) {
+    // A tab can close before IndexedDB finishes. The worker can reconstruct this tick.
+    rememberPoint(run.value.id, 'live', { day: nextFrame.day, tick: Math.round(nextFrame.time / nextFrame.stepSeconds) })
+  }
+
+  async function saveProgress({ pause = false } = {}) {
+    const id = run.value?.id
+    if (!id) return false
+    if (pause) stopPlayback({ checkpoint: false })
+    rememberView()
+    if (writer && (batch.value || pending.value || adjustingTraits.value || !replay.value && liveFrame.value?.time > 0)) {
+      await requestWorkerCheckpoint(writer)
+    }
+    await persistQueue
+    if (run.value?.id !== id) return false
+    return !unsavedRuns.has(id) || !!(await persist())
   }
 
   async function saveCurrent(name) {
@@ -268,7 +295,7 @@ export const useLab = defineStore('lab', () => {
     if (modal.value === 'quick-progress') modal.value = null
   }
 
-  function connect(value) {
+  function connect(value, livePoint = null) {
     disconnect()
     const token = epoch
     connecting.value = true
@@ -302,7 +329,7 @@ export const useLab = defineStore('lab', () => {
         }
         writer.postMessage({ type: 'init', config: value.setup, checkpoint: value.latest,
           committed: last(value), partial: value.partial, records: value.revisions,
-          traitAdjustments: value.traitAdjustments, speciesActions: value.speciesActions })
+          traitAdjustments: value.traitAdjustments, speciesActions: value.speciesActions, livePoint })
       } catch {
         fail('The simulation could not start.')
       }
@@ -310,6 +337,7 @@ export const useLab = defineStore('lab', () => {
   }
 
   function showLiveFrame(nextFrame) {
+    rememberLive(nextFrame)
     if (!replay.value && !batch.value && !loading.value) {
       frame.value = nextFrame
       viewing.value = nextFrame.day
@@ -354,12 +382,14 @@ export const useLab = defineStore('lab', () => {
     }
     if (data.type === 'commit') {
       const { day, final } = data
+      if (final) rememberLive(final)
       run.value = recordDay(run.value, data)
       persist()
       if (final) {
         liveFrame.value = final
         if (!replay.value && !loading.value) {
           frame.value = final
+          rememberView()
           if (playing.value && through.value && !extinctDay.value && day < run.value.setup.days) {
             requestedDawn = true
             writer.postMessage({ type: 'dawn' })
@@ -404,7 +434,7 @@ export const useLab = defineStore('lab', () => {
     }
   }
 
-  async function useRun(value, { newRun = false, restoreDay = null, isCurrent = () => true, onActivate, remember = true } = {}) {
+  async function useRun(value, { newRun = false, restoreDay = null, restoreTime, livePoint, isCurrent = () => true, onActivate, remember = true } = {}) {
     const switchId = ++runRequest
     cancelReplay()
     const viewRequest = request
@@ -448,6 +478,7 @@ export const useLab = defineStore('lab', () => {
       }
       if (!canSwitch()) return false
     }
+    if (newRun) disconnect()
     cache = new Map()
     track = null
     replay.value = false
@@ -479,17 +510,19 @@ export const useLab = defineStore('lab', () => {
       cache.set(value.id + ':' + restoreDay, restoredTrack)
       showReplay(restoredTrack, restoreDay === extinctDay.value ? Infinity : 0, false)
     }
-    if (newRun) persist()
-    onActivate?.()
-    const connected = await connect(value)
+    if (newRun) await persist()
     if (switchId !== runRequest || !isCurrent()) return false
-    if (connected && value.setup.mode === 'prepare' && !last(value)) {
+    onActivate?.()
+    const connected = await connect(value, livePoint)
+    if (switchId !== runRequest || !isCurrent()) return false
+    if (connected && value.setup.mode === 'prepare' && !completed.value) {
       autoPrepare = true
       simulate(1, 'Preparing')
     } else if (viewRequest === request && !restoredTrack) {
-      if (restoreDay >= 1 && restoreDay <= last(value)) await openDay(restoreDay, restoreDay === extinctDay.value ? Infinity : 0)
-      else if (restoreDay == null && (extinctDay.value || value.setup.mode === 'prepare' || last(value) >= value.setup.days)) {
-        await openDay(last(value), extinctDay.value ? Infinity : 0)
+      if (restoreDay >= 1 && restoreDay <= completed.value) {
+        await openDay(restoreDay, restoreTime ?? (restoreDay === extinctDay.value ? Infinity : 0))
+      } else if (restoreDay == null && (extinctDay.value || value.setup.mode === 'prepare' || completed.value >= value.setup.days)) {
+        await openDay(completed.value, extinctDay.value ? Infinity : 0)
       }
     }
     return switchId === runRequest && isCurrent()
@@ -519,8 +552,11 @@ export const useLab = defineStore('lab', () => {
       if (!found && activeId && activeId !== addressedId) found = await readRun(activeId)
     } catch { remember = false }
     if (found && libraryLoading.value && !savedRun(found.id)) mergeLibrary([summarizeRun(found)])
-    const restoreDay = found && found.id === addressedId ? +address[2] : null
-    await useRun(found ?? makeRun(starter()), { newRun: !found, restoreDay, remember })
+    const view = found ? readViewPoint(found.id) : null
+    const livePoint = found ? readLivePoint(found.id) : null
+    const restoreDay = found && found.id === addressedId ? +address[2] : view?.day ?? null
+    const restoreTime = view?.day === restoreDay ? view.time : undefined
+    await useRun(found ?? makeRun(starter()), { newRun: !found, restoreDay, restoreTime, livePoint, remember })
   }
 
   async function init() {
@@ -533,6 +569,8 @@ export const useLab = defineStore('lab', () => {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopPlayback()
     })
+    window.addEventListener('pagehide', () => stopPlayback())
+    watch([viewing, replay, () => run.value?.id], rememberView)
     setInterval(() => {
       if (playing.value && !replay.value && !batch.value) writer?.postMessage({ type: 'checkpoint' })
     }, 5000)
@@ -636,6 +674,7 @@ export const useLab = defineStore('lab', () => {
     replay.value = true
     viewing.value = result.day
     frame.value = nextFrame
+    rememberView()
     if (following.value && !nextFrame.blobs.some(b => b.alive && b.id === selected.value)) following.value = false
     playing.value = resume
   }
@@ -669,11 +708,12 @@ export const useLab = defineStore('lab', () => {
     if (failure) return openDay(failure.day, failure.time, failure.resume)
   }
 
-  function stopPlayback() {
+  function stopPlayback({ checkpoint = true } = {}) {
     waiting = null
-    if (playing.value && !replay.value && writer && !batch.value) writer.postMessage({ type: 'checkpoint' })
+    if (checkpoint && playing.value && !replay.value && writer && !batch.value) writer.postMessage({ type: 'checkpoint' })
     playing.value = false
     remainder = 0
+    rememberView()
   }
 
   function toggleThrough() {
@@ -694,6 +734,7 @@ export const useLab = defineStore('lab', () => {
       const day = completed.value + 1
       const { setup, revisions, latest } = run.value
       liveFrame.value = snapshot(dawnForRun(setup, revisions, day, latest))
+      rememberLive(liveFrame.value)
     }
     if (liveFrame.value?.day > completed.value) {
       frame.value = liveFrame.value
@@ -721,6 +762,7 @@ export const useLab = defineStore('lab', () => {
     if (!replay.value || loading.value || !track) return
     cursor = clamp(time, 0, track.duration)
     frame.value = trackFrame(track, cursor)
+    rememberView()
   }
 
   function stepReplayFrame(direction) {
@@ -805,6 +847,7 @@ export const useLab = defineStore('lab', () => {
         }
         if (cursor >= track.duration) {
           playing.value = false
+          rememberView()
           if (through.value && track.day < completed.value) void openDay(track.day + 1, 0, true)
           else if (through.value && batch.value && !extinctDay.value && track.day < run.value.setup.days) waiting = { day: track.day + 1, resume: true }
         }
@@ -997,6 +1040,7 @@ export const useLab = defineStore('lab', () => {
       await persistQueue
       if (run.value?.id === id) return
       await deleteRun(id)
+      forgetProgress(id)
       updateLibrary(id)
       unsavedRuns.delete(id)
     } catch { error.value = 'Could not remove that saved run.' }
@@ -1050,6 +1094,6 @@ export const useLab = defineStore('lab', () => {
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,
     canEnterLive, canQuickSim, canExtend, atScheduleEnd, canMoveNext, selected, following, settings, draft, modal,
     completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play,
-    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, resetWorld, switchRun, rename, saveCurrent,
+    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, resetWorld, switchRun, rename, saveCurrent, saveProgress,
     remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange, downloadKind }
 })

@@ -194,7 +194,7 @@ self.onmessage = async ({ data }) => {
         break
       }
       case 'replay': await replay(data); break
-      case 'init':
+      case 'init': {
         config = data.config
         records = data.records ?? []
         traitAdjustments = data.traitAdjustments ?? []
@@ -203,9 +203,18 @@ self.onmessage = async ({ data }) => {
         checkpoint = data.checkpoint ?? founders(config)
         partial = data.partial ?? null
         committed = data.committed ?? 0
-        show()
+        const point = data.livePoint
+        if (point?.day === committed + 1 && point.tick > (partial?.tick ?? 0) && canAdvance()) {
+          const state = current()
+          const result = step(state, rulesFor(config, records, state.day), point.tick - state.tick)
+          if (result) settle(result)
+          else emit('frame', { frame: snapshot(state), partial: state })
+        } else {
+          show()
+        }
         emit('ready')
         break
+      }
       case 'advance': {
         if (busy || !canAdvance()) return
         const state = current()
@@ -232,7 +241,7 @@ self.onmessage = async ({ data }) => {
       case 'batch': if (!busy) await batch(data.target); break
       case 'stop': stopped = true; break
       case 'extend': config.days = data.days; break
-      case 'checkpoint': if (!busy) emit('partial', { partial }); break
+      case 'checkpoint': if (!busy || data.id != null) emit('partial', { id: data.id, partial }); break
     }
   } catch (error) {
     busy = false

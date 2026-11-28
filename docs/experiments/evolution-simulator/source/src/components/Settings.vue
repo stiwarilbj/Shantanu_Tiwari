@@ -20,6 +20,7 @@ import NumberField from './NumberField.vue'
 import SpeciesFields from './SpeciesFields.vue'
 import StartingTerritories from './StartingTerritories.vue'
 import { forecastPreferences, maxForecastCycles, setForecastPreferences, validForecastCycles } from '../forecast-preferences.js'
+import { referenceTarget, setReferenceTarget } from '../reference-preferences.js'
 import { boardStyles, boardStyleRange, defaultBoardColors, defaultBoardStyles, setBoardStyles, setSpeciesColorOverride } from '../board-styles.js'
 
 const lab = useLab()
@@ -64,7 +65,7 @@ const categories = [
   { label: 'Field & food', topics: { food: 'Plant supply', plantFoods: 'Food types', seasons: 'Food seasons', habitat: 'Field layout', territory: 'Starting territories' } },
   { label: 'Creature behavior', topics: { movement: 'Movement and energy', foraging: 'Foraging decisions', hunting: 'Hunting', foodWeb: 'Species food web' } },
   { label: 'Life cycle', topics: { reproduction: 'Reproduction', inheritance: 'Inheritance & mutation', aging: 'Aging and lifespan' } },
-  { label: 'Run & charts', topics: { duration: 'Day length', predictions: 'Graph predictions' } },
+  { label: 'Run & charts', topics: { duration: 'Day length', predictions: 'Graph predictions', reference: 'Controls & settings reference' } },
   { label: 'Styles', topics: { boardStyles: 'Board appearance', boardColors: 'Board colors', speciesColors: 'Species colors' } },
 ]
 const category = computed(() => categories.find(item => Object.hasOwn(item.topics, group.value)))
@@ -559,6 +560,17 @@ onMounted(()=>dialog.value.showModal())
               </label>
               <small v-if="!forecastCyclesValid" id="forecast-error" class="issue">Enter a whole number from 1 to {{ maxForecastCycles }}.</small>
               <p id="forecast-help" class="quiet">Set the forecast cap from 1–25 generations. Simulation continuation starts after three consecutive generations; neural mode needs eight. The forecast adds one future generation for every three more days in view. Population and event counts stay straight, while continuous averages and rates use a gentle curve. Days past the run limit are marked “If extended”.</p>
+            </div>
+            <div v-else-if="group === 'reference'" class="advanced-block">
+              <h3>Controls &amp; settings reference</h3>
+              <label class="advanced-select">Open reference in
+                <select :value="referenceTarget" aria-describedby="reference-target-help"
+                  @change="setReferenceTarget($event.target.value)">
+                  <option value="new">New tab</option>
+                  <option value="same">Same tab</option>
+                </select>
+              </label>
+              <p id="reference-target-help" class="quiet">Your run saves in either mode. In the same tab, use the link at the top of the reference to return. This preference applies immediately and is kept in this browser.</p>
             </div>
             <div v-else-if="group === 'boardStyles'" class="advanced-block">
               <p id="board-styles-help" class="quiet">Changes how blobs and food look on all boards. Creature traits and feeding rules stay the same. Changes apply immediately and are saved in this browser.</p>

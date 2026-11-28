@@ -1,11 +1,12 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { ChevronDown, ExternalLink, X } from 'lucide-vue-next'
+import { ChevronDown, X } from 'lucide-vue-next'
 import { useLab } from './store.js'
 import { useOutsideClick } from './use-outside-click.js'
 import { randomSeed, validate } from './engine/config.js'
 import { setupFromLink } from './export.js'
 import { guidedExamples, lessons } from './guide.js'
+import ReferenceLink from './components/ReferenceLink.vue'
 const Trends=defineAsyncComponent(()=>import('./components/Trends.vue'))
 const Settings=defineAsyncComponent(()=>import('./components/Settings.vue'))
 const About=defineAsyncComponent(()=>import('./components/About.vue'))
@@ -355,10 +356,7 @@ onUnmounted(() => {
     </nav>
     <div v-if="lab.run" class="run-center" :inert="!ready">
       <button class="primary settings-pill" aria-label="Simulation Settings" @click="settings()">Settings</button>
-      <a class="secondary reference-link" href="./reference.html" target="_blank" rel="noopener"
-        aria-label="Controls &amp; settings reference" aria-description="Opens in a new tab">
-        Reference <ExternalLink :size="14" aria-hidden="true"/>
-      </a>
+      <ReferenceLink short />
       <button ref="menuButton" class="run-status" aria-label="Run options" :aria-description="lab.run.setup.name" :aria-expanded="menu" @click="menu=!menu">
         <span class="run-status-text">
           <span class="run-status-day">Day {{ lab.viewing }} / {{ lab.run.setup.days }}</span>
