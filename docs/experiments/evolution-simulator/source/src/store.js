@@ -471,7 +471,7 @@ export const useLab = defineStore('lab', () => {
       try {
         restoredTrack = await getTrack(value, restoreDay)
       } catch {
-        if (canSwitch()) replayFailure.value = { day: restoreDay, time: 0, resume: false }
+        if (canSwitch()) replayFailure.value = { day: restoreDay, time: restoreTime ?? 0, resume: false }
         return false
       } finally {
         if (canSwitch()) replayDay.value = null
@@ -508,7 +508,7 @@ export const useLab = defineStore('lab', () => {
     liveFrame.value = frame.value
     if (restoredTrack) {
       cache.set(value.id + ':' + restoreDay, restoredTrack)
-      showReplay(restoredTrack, restoreDay === extinctDay.value ? Infinity : 0, false)
+      showReplay(restoredTrack, restoreTime ?? (restoreDay === extinctDay.value ? Infinity : 0), false)
     }
     if (newRun) await persist()
     if (switchId !== runRequest || !isCurrent()) return false
@@ -1000,10 +1000,16 @@ export const useLab = defineStore('lab', () => {
     }
     if (!isCurrent()) return false
     if (!value || !runAvailable(id, listed)) return null
+    const view = restoreDay == null ? readViewPoint(id) : null
     cancelBranch()
     modal.value = null
     draft.value = null
-    return useRun(value, { restoreDay, isCurrent: () => isCurrent() && runAvailable(id, listed) })
+    return useRun(value, {
+      restoreDay: restoreDay ?? view?.day,
+      restoreTime: view?.time,
+      livePoint: readLivePoint(id),
+      isCurrent: () => isCurrent() && runAvailable(id, listed),
+    })
   }
 
   async function importBranch(setup, revisions = [], speciesActions = [], traitAdjustments = []) {
@@ -1050,16 +1056,17 @@ export const useLab = defineStore('lab', () => {
   }
 
   async function remove(id) {
-    if (run.value?.id === id || deletingRuns.has(id)) return
+    if (run.value?.id === id || deletingRuns.has(id)) return false
     deletingRuns.add(id)
     try {
       await persistQueue
-      if (run.value?.id === id) return
+      if (run.value?.id === id) return false
       await deleteRun(id)
       forgetProgress(id)
       updateLibrary(id)
       unsavedRuns.delete(id)
-    } catch { error.value = 'Could not remove that saved run.' }
+      return true
+    } catch { return false }
     finally { deletingRuns.delete(id) }
   }
 

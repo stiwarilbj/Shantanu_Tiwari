@@ -3527,10 +3527,10 @@ test('resuming a run keeps completed days while saves are pending', async ({ pag
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   await openRunLibrary(page)
-  await other.getByRole('button', { name: 'Resume' }).click()
+  await other.getByRole('button', { name: 'Load World', exact: true }).click()
   await expect(runOptions).toHaveAccessibleDescription('Other run')
   await openRunLibrary(page)
-  await original.getByRole('button', { name: 'Resume' }).click()
+  await original.getByRole('button', { name: 'Load World', exact: true }).click()
   await expect(runOptions).toHaveAccessibleDescription('Browser test run')
   await expect(runOptions).toHaveText('Day 4 / 10 · Ready')
   await expect(dayTile(page, 3)).toBeVisible()
@@ -3601,6 +3601,72 @@ test('switching runs saves the day Quick Sim was working on', async ({ page }) =
   await page.reload()
   await expect(runOptions).toHaveText('Day 2 / 10 · Ready')
   await expect(dayTile(page, 1)).toBeVisible()
+})
+
+test('Load World restores the replay day and position @pages', async ({ page }) => {
+  await delayReplays(page, { runName: 'Browser test run', day: 1 })
+  await openSimulator(page)
+  await startRun(page, '10', () => page.getByLabel('Run name').fill('Other world'))
+  await startRun(page, '10', () => fixedDay(page))
+  await quickThrough(page, 3)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 3')
+  await page.getByRole('button', { name: 'Watch last day' }).click()
+  await dayTile(page, 1).click()
+  await finishReplay(page, 1)
+
+  const runOptions = page.getByRole('button', { name: 'Run options' })
+  const replay = page.getByRole('slider', { name: 'Replay time' })
+  const library = page.getByRole('dialog', { name: 'Run Library' })
+  const loadWorld = name => library.locator('article').filter({ hasText: name })
+    .getByRole('button', { name: 'Load World', exact: true }).click()
+  await expect(runOptions).toHaveText('Day 1 / 10 · Replay')
+  await replay.fill('3')
+  await openRunLibrary(page)
+  await loadWorld('Other world')
+  await expect(runOptions).toHaveAccessibleDescription('Other world')
+  await openRunLibrary(page)
+  await loadWorld('Browser test run')
+  await finishReplay(page, 1, 'fail')
+  await expect(runOptions).toHaveAccessibleDescription('Other world')
+  await page.getByRole('button', { name: 'Retry replay' }).click()
+  await finishReplay(page, 1)
+  await expect(runOptions).toHaveAccessibleDescription('Browser test run')
+  await expect(runOptions).toHaveText('Day 1 / 10 · Replay')
+  await expect(replay).toHaveValue('3')
+  await page.reload()
+  await finishReplay(page, 1)
+  await expect(replay).toHaveValue('3')
+})
+
+test('Delete World stays open and can retry after a failed deletion @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', () => page.getByLabel('Run name').fill('Saved world to remove'))
+  await startRun(page)
+  await openRunLibrary(page)
+
+  const library = page.getByRole('dialog', { name: 'Run Library' })
+  const row = library.locator('article').filter({ hasText: 'Saved world to remove' })
+  const confirmation = row.getByRole('group', { name: 'Confirm saved world deletion' })
+  const remove = confirmation.getByRole('button', { name: 'Delete World', exact: true })
+  await row.getByRole('button', { name: 'Delete World', exact: true }).click()
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = function (key) {
+      if (this.name === 'runs') {
+        IDBObjectStore.prototype.delete = original
+        throw new DOMException('Test archive failure', 'UnknownError')
+      }
+      return original.call(this, key)
+    }
+  })
+  await remove.click()
+  await expect(confirmation.getByRole('alert')).toHaveText('Could not delete this world. Try again.')
+  await expect(remove).toBeEnabled()
+  await remove.click()
+  await expect(row).toHaveCount(0)
+  await page.reload()
+  await openRunLibrary(page)
+  await expect(row).toHaveCount(0)
 })
 
 test('viewing the active run results keeps Quick Sim running', async ({ page }) => {

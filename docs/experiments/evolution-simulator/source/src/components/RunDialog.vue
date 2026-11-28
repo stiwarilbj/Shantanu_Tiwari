@@ -14,6 +14,7 @@ const props=defineProps({ extending: Boolean })
 const emit=defineEmits(['compare','watch','resume','results','batch-results','extend'])
 const dialog=ref(), mode=ref('additional'), amount=ref(10), target=ref(1), extension=ref(10)
 const message=ref(''), search=ref(''), file=ref(), removeId=ref(null), renameId=ref(null), newName=ref('')
+const deleteBusy=ref(false), deleteFailed=ref(false)
 const saveName=ref(''), saveFeedback=ref(''), saveBusy=ref(false)
 const exportBusy=ref(false)
 const actionsId=ref(null)
@@ -119,6 +120,21 @@ async function saveSimulation() {
   } catch {
     saveFeedback.value='Could not save this simulation. You can still export it from the Run Library.'
   } finally { saveBusy.value=false }
+}
+function confirmDeletion(id) {
+  removeId.value=id
+  renameId.value=null
+  actionsId.value=null
+  deleteFailed.value=false
+}
+async function deleteSavedWorld(id) {
+  if (deleteBusy.value) return
+  deleteBusy.value=true
+  deleteFailed.value=false
+  try {
+    if (await lab.remove(id)) removeId.value=null
+    else deleteFailed.value=true
+  } finally { deleteBusy.value=false }
 }
 function simulate() {
   if(!canSim.value) return
@@ -370,7 +386,7 @@ onMounted(()=>dialog.value.showModal())
             <small>Seed {{ run.setup.seed }} · Saved through Day {{ run.savedThrough }}</small></div>
           <button class="secondary" @click="emit('resume',run.id)">Load World</button>
           <button v-if="run.id!==lab.run.id" class="secondary" @click="emit('compare',run.id)">Compare</button>
-          <button v-if="run.id!==lab.run.id" type="button" class="secondary issue" @click="removeId=run.id;renameId=null;actionsId=null">Delete World</button>
+          <button v-if="run.id!==lab.run.id" type="button" class="secondary issue" :disabled="deleteBusy" @click="confirmDeletion(run.id)">Delete World</button>
           <button type="button" class="secondary library-action-toggle" :aria-expanded="actionsId===run.id"
             :aria-controls="'run-actions-'+run.id" @click="actionsId=actionsId===run.id ? null : run.id">Actions</button>
           <div v-show="actionsId===run.id" :id="'run-actions-'+run.id" class="library-menu" role="group" :aria-label="'Actions for '+run.setup.name">
@@ -384,8 +400,9 @@ onMounted(()=>dialog.value.showModal())
           <form v-if="renameId===run.id" class="library-confirm" @submit.prevent="lab.rename(run.id,newName.trim());renameId=null"><label>Name <input v-model="newName" required maxlength="60"></label><button class="primary" :disabled="!newName.trim()">Save</button></form>
           <div v-if="removeId===run.id" class="library-confirm" role="group" aria-label="Confirm saved world deletion">
             <span>Delete {{ run.setup.name }} and its saved progress from this browser?</span>
-            <button type="button" class="secondary" @click="removeId=null">Cancel</button>
-            <button type="button" class="secondary issue" @click="lab.remove(run.id);removeId=null">Delete World</button>
+            <button type="button" class="secondary" :disabled="deleteBusy" @click="removeId=null">Cancel</button>
+            <button type="button" class="secondary issue" :disabled="deleteBusy" @click="deleteSavedWorld(run.id)">{{ deleteBusy ? 'Deleting…' : 'Delete World' }}</button>
+            <span v-if="deleteFailed" class="issue" role="alert">Could not delete this world. Try again.</span>
           </div>
         </article>
       </div>

@@ -317,6 +317,7 @@ async function openRun(id, view) {
       show(view)
       history.pushState(null,'',address())
     } else if (opened === null) lab.error = 'This saved run is no longer available.'
+    else if (lab.replayFailure) retryNavigation = { failure: lab.replayFailure, retry: () => openRun(id, view) }
   } finally {
     if (current()) navigating = false
   }
