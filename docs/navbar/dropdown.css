@@ -102,6 +102,22 @@
   }
 }
 
+@media (width <= 72rem) and (hover: hover), (height <= 50rem) and (hover: hover) {
+  .site-nav {
+    --dropdown-link-padding: clamp(0.75rem, 1.25vw, 1rem);
+  }
+
+  .site-nav .nav-panel-links {
+    min-block-size: 5rem;
+  }
+
+  .site-nav .nav-panel-links a {
+    min-block-size: 2.5rem;
+    padding-block: 0.375rem;
+    font-size: 0.8125rem;
+  }
+}
+
 @media (width < 35rem), (hover: none) {
   .site-nav .nav-links {
     position: absolute;
@@ -140,5 +156,13 @@
     min-block-size: 3.875rem;
     padding: 0.875rem calc(var(--nav-gutter) + 1rem);
     font-size: 0.8125rem;
+  }
+}
+
+@media (width < 35rem) and (height <= 50rem), (hover: none) and (height <= 50rem) {
+  .site-nav .nav-panel-links a {
+    min-block-size: 3rem;
+    padding-block: 0.5rem;
+    font-size: 0.75rem;
   }
 }
