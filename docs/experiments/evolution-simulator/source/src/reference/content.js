@@ -413,7 +413,7 @@ export const groups = [
         ['Actions → Duplicate', 'Open a copy of the setup as a new draft.'],
         ['Actions → Export simulation data', 'Download the complete saved run as JSON, including generation summaries, replay checkpoints, current progress, and recorded changes.'],
         ['Actions → Export setup and Copy setup link', 'Save a JSON copy of the setup or copy a compact link that opens its rules in Settings. Use JSON when the setup is too large for a link.'],
-        ['Actions → Delete and Delete run', 'Remove a saved run after confirming. Cancel closes the confirmation. The active run cannot be deleted through this menu.'],
+        ['Delete World and Cancel', 'In the Run Library, delete any saved world except the active one. Confirm to remove that world and its progress from this browser; Cancel keeps it.'],
       ]],
       ['World or Trends → Quick Sim', [
         ['Generations to complete and Complete through day', 'Quick Sim starts at 10 generations and remembers a count you change. An unfinished generation counts as the first one. Complete through day lets you enter an exact target instead.'],

@@ -360,6 +360,7 @@ onMounted(()=>dialog.value.showModal())
             <small>Seed {{ run.setup.seed }} · Saved through Day {{ run.savedThrough }}</small></div>
           <button class="secondary" @click="emit('resume',run.id)">Load World</button>
           <button v-if="run.id!==lab.run.id" class="secondary" @click="emit('compare',run.id)">Compare</button>
+          <button v-if="run.id!==lab.run.id" type="button" class="secondary issue" @click="removeId=run.id;renameId=null;actionsId=null">Delete World</button>
           <button type="button" class="secondary library-action-toggle" :aria-expanded="actionsId===run.id"
             :aria-controls="'run-actions-'+run.id" @click="actionsId=actionsId===run.id ? null : run.id">Actions</button>
           <div v-show="actionsId===run.id" :id="'run-actions-'+run.id" class="library-menu" role="group" :aria-label="'Actions for '+run.setup.name">
@@ -369,11 +370,13 @@ onMounted(()=>dialog.value.showModal())
             <button @click="actionsId=null;exportSavedData(run.id)">Export simulation data</button>
             <button @click="exportSavedSetup(run.id)">Export setup</button>
             <button @click="share(run)">Copy setup link</button>
-            <button v-if="run.id!==lab.run.id" @click="removeId=run.id">Delete</button>
           </div>
           <form v-if="renameId===run.id" class="library-confirm" @submit.prevent="lab.rename(run.id,newName.trim());renameId=null"><label>Name <input v-model="newName" required maxlength="60"></label><button class="primary" :disabled="!newName.trim()">Save</button></form>
-          <div v-if="removeId===run.id" class="library-confirm">Delete {{ run.setup.name }}? <button class="secondary" @click="removeId=null">Cancel</button>
-            <button class="secondary issue" @click="lab.remove(run.id);removeId=null">Delete run</button></div>
+          <div v-if="removeId===run.id" class="library-confirm" role="group" aria-label="Confirm saved world deletion">
+            <span>Delete {{ run.setup.name }} and its saved progress from this browser?</span>
+            <button type="button" class="secondary" @click="removeId=null">Cancel</button>
+            <button type="button" class="secondary issue" @click="lab.remove(run.id);removeId=null">Delete World</button>
+          </div>
         </article>
       </div>
     </template>
