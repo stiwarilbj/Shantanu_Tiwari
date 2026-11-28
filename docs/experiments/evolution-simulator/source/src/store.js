@@ -922,6 +922,15 @@ export const useLab = defineStore('lab', () => {
     return {}
   }
 
+  async function resetWorld() {
+    if (!run.value || adjustingTraits.value || branchPreparing.value != null) return false
+    const setup = copy(run.value.setup)
+    cancelBranch()
+    clearSettings()
+    modal.value = null
+    return useRun(makeRun(setup), { newRun: true })
+  }
+
   async function switchRun(id, isCurrent, restoreDay) {
     const listed = savedRun(id)
     let value
@@ -1041,6 +1050,6 @@ export const useLab = defineStore('lab', () => {
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,
     canEnterLive, canQuickSim, canExtend, atScheduleEnd, canMoveNext, selected, following, settings, draft, modal,
     completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play,
-    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, switchRun, rename, saveCurrent,
+    stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, resetWorld, switchRun, rename, saveCurrent,
     remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange, downloadKind }
 })

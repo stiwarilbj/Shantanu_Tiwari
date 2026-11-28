@@ -340,6 +340,7 @@ defineExpose({ select, overhead })
         <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
         <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
         <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
+        <button :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null"><RotateCcw :size="14" aria-hidden="true"/> Reset World</button>
       </div>
       <aside v-if="details" class="details" aria-label="Creature details">
         <header><strong>{{ visible ? (species?.name+' · #'+visible.id) : 'Creatures' }}</strong><button class="icon" aria-label="Close creature details" @click="details=false"><X :size="19"/></button></header>

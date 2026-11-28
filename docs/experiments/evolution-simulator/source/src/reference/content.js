@@ -88,6 +88,7 @@ export const groups = [
         ['Playback actions → Step one tick', 'Advance by a single simulation step.'],
         ['Playback actions → Adjust living traits', 'Pause at the live position and open a preview of trait changes for the creatures you choose.'],
         ['Playback actions → Go to frontier and Back to Live', 'Go to frontier opens the last completed day. Back to Live moves to the current live position.'],
+        ['Playback actions → Reset World', 'Start a fresh run with the current run’s setup and seed. Progress and changes made during the run do not carry over. The existing simulation stays in the Run Library.'],
         ['Quick Sim or Progress', 'Complete several generations in the background or check a batch that is already running.'],
       ]],
       ['World → Creature Details', [

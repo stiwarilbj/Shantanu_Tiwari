@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { CircleX, Download, FastForward, Upload } from 'lucide-vue-next'
+import { CircleX, Download, FastForward, RotateCcw, Upload } from 'lucide-vue-next'
 import { useLab } from '../store.js'
 import { MAX_RUN_DAYS, starter, randomSeed, rulesFor, validate } from '../engine/config.js'
 import { foodWebAt } from '../engine/food-web.js'
@@ -74,7 +74,7 @@ const exportRowCount = computed(() => {
 })
 const titles={quick:'Quick Sim','quick-progress':'Simulating generations','quick-done':'Simulation complete',
   'quick-stopped':'Simulation stopped',extend:'More Generations',
-  library:'Run Library',save:'Save simulation',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here'}
+  library:'Run Library',save:'Save simulation',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here','reset-world':'Reset World'}
 watch(()=>lab.modal,key=>{
   message.value=''
   if(key==='save') {
@@ -255,7 +255,14 @@ onMounted(()=>dialog.value.showModal())
         <button class="primary" type="submit" :disabled="saveBusy||!saveName.trim()">{{ saveBusy?'Saving…':'Save simulation' }}</button>
       </footer>
     </form>
-    <template v-if="lab.modal==='quick'">
+    <template v-if="lab.modal==='reset-world'">
+      <p>Start a fresh world with this run’s setup and seed? Generation progress and changes made during the run will not carry into the new world.</p>
+      <p class="quiet">This simulation will stay in the Run Library. If Quick Sim is running, it will finish the current generation before the reset.</p>
+      <footer><button class="secondary" @click="close">Cancel</button>
+        <button class="primary" :disabled="lab.adjustingTraits||lab.branchPreparing!=null" @click="lab.resetWorld()"><RotateCcw :size="16" aria-hidden="true"/> Reset World</button>
+      </footer>
+    </template>
+    <template v-else-if="lab.modal==='quick'">
       <p>Complete a chosen number of generations without animation.</p>
       <div class="split-options"><button class="secondary" :aria-pressed="mode==='additional'" @click="mode='additional'">Additional generations</button>
         <button class="secondary" :aria-pressed="mode==='absolute'" @click="mode='absolute'">Complete through day</button></div>
