@@ -20,6 +20,8 @@ export function forecastCheckpoint(run, end) {
 }
 
 export function simulateForecast({ setup, revisions, checkpoint, start, end, target, traitAdjustments, speciesActions }, progress = () => {}) {
+  // Continue the actual seeded engine so food pressure and all species interactions
+  // shape every forecast stat; do not add an independent random walk to chart values.
   const summaries = []
   let through = start
   let lastProgress = performance.now()
