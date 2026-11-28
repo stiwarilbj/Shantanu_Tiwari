@@ -5250,6 +5250,52 @@ test('the 600-generation experiment lowers average size and replays real hunts @
   expect(errors).toEqual([])
 })
 
+test('Compare can create and stage the video pair with no completed runs @pages', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    let firstPairWorker
+    window.Worker = class extends NativeWorker {
+      postMessage(data) {
+        if (!firstPairWorker && data.type === 'init' && data.config.name.startsWith('Size mutation · ')) {
+          firstPairWorker = this
+          return
+        }
+        return super.postMessage(data)
+      }
+      terminate() {
+        if (this === firstPairWorker) window.canceledVideoSetup = true
+        return super.terminate()
+      }
+    }
+  })
+  await openSimulator(page)
+  const runOptions = page.getByRole('button', { name: 'Run options' })
+  await runOptions.click()
+  await page.getByRole('button', { name: 'Compare runs', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Compare runs' })).toBeVisible()
+  await expect(page.getByText('Choose two different saved experiments.')).toBeVisible()
+
+  const tools = page.getByRole('region', { name: 'Video scene controls' })
+  const create = tools.getByRole('button', { name: /^Create seed 118 video pair/ })
+  await expect(create).toBeEnabled({ timeout: 3000 })
+  await create.click()
+  await expect(create).toBeDisabled()
+  await tools.getByRole('button', { name: 'Cancel setup' }).click()
+  await expect(tools.getByRole('status')).toHaveText('Video pair creation canceled.')
+  expect(await page.evaluate(() => window.canceledVideoSetup)).toBe(true)
+
+  await page.setViewportSize({ width: 390, height: 740 })
+  await create.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Day 6 vs Day 77 results' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Left run', exact: true })).toContainText(/Wide.*Day 6.*Seed 118/)
+  await expect(page.getByRole('region', { name: 'Right run', exact: true })).toContainText(/Narrow.*Day 77.*Seed 118/)
+  const play = tools.getByRole('button', { name: 'Play video sequence' })
+  await play.click()
+  await expect(page.locator('.sequence-stop')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(play).toBeFocused()
+})
+
 test('Compare keeps a cleared run selector empty when the page reloads', async ({ page }) => {
   await openSimulator(page)
   for (const name of ['Right archive', 'Left archive']) {

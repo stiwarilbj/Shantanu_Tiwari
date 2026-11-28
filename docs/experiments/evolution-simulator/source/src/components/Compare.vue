@@ -412,6 +412,16 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
         </select>
       </label>
     </div>
+    <section class="video-scene-tools" aria-label="Video scene controls">
+      <button class="secondary" :disabled="!!videoPairProgress" @click="prepareVideoScene">
+        {{ videoPair ? 'Stage video moments · Day 6 / 77' : 'Create seed 118 video pair · 100 days' }}
+      </button>
+      <button ref="sequenceButton" class="primary" :disabled="!sequenceReady" :aria-pressed="sequence" @click="cutVideoScene">{{ sequenceButtonText }}</button>
+      <button v-if="videoPairProgress && !videoPairProgress.saving" class="secondary" @click="cancelVideoPair">Cancel setup</button>
+      <span v-if="videoPairProgress" role="status">{{ videoPairProgress.saving ? 'Saving the two runs…' : `Building ${videoPairProgress.side===0 ? 'wide' : 'narrow'} run · Day ${videoPairProgress.day} / 100` }}</span>
+      <span v-else-if="videoPairError" role="status">{{ videoPairError }}</span>
+      <small>Use the seed 118 size pair for the Day 6 hunter and Day 77 forager scenes. Playback alternates the bright board and cuts camera angles.</small>
+    </section>
     <p v-if="loadingRuns" class="notice" role="status">Loading saved runs…</p>
     <div v-else-if="archiveErrors.length" class="notice">
       <p v-for="[id,entry] in archiveErrors" :key="id">
@@ -444,16 +454,6 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
           <label>Emphasis <select v-model="emphasis" @change="interruptSequence"><option value="both">Both boards</option><option value="left">Left board</option><option value="right">Right board</option></select></label>
         <button class="icon" aria-label="Fit both boards" @click="fit"><Scan :size="20"/></button>
       </div>
-      <section class="video-scene-tools" aria-label="Video scene controls">
-        <button class="secondary" :disabled="!!videoPairProgress" @click="prepareVideoScene">
-          {{ videoPair ? 'Stage video moments · Day 6 / 77' : 'Create seed 118 video pair · 100 days' }}
-        </button>
-        <button ref="sequenceButton" class="primary" :disabled="!sequenceReady" :aria-pressed="sequence" @click="cutVideoScene">{{ sequenceButtonText }}</button>
-        <button v-if="videoPairProgress && !videoPairProgress.saving" class="secondary" @click="cancelVideoPair">Cancel setup</button>
-        <span v-if="videoPairProgress" role="status">{{ videoPairProgress.saving ? 'Saving the two runs…' : `Building ${videoPairProgress.side===0 ? 'wide' : 'narrow'} run · Day ${videoPairProgress.day} / 100` }}</span>
-        <span v-else-if="videoPairError" role="status">{{ videoPairError }}</span>
-        <small>Use the seed 118 size pair for the Day 6 hunter and Day 77 forager scenes. Playback alternates the bright board and cuts camera angles.</small>
-      </section>
       <div class="paired-day-controls" aria-label="Independent board controls">
         <section v-for="(run,index) in runs" :key="index" :class="index===0?'run-left':'run-right'"
           :aria-label="index===0?'Left board controls':'Right board controls'">
