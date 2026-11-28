@@ -161,6 +161,7 @@ small{font-size:.84em}
   .rate-ticks{font-size:10px}
 }
 .player-menu{right:63px;bottom:60px;min-width:165px}
+.pop.player-menu>button:not(.icon,.legend-toggle){justify-content:flex-start;gap:8px}
 .details{position:absolute;z-index:6;top:69px;left:24px;bottom:65px;width:min(292px,calc(100% - 48px));overflow:auto;padding:8px 13px 14px;border:1px solid var(--line);border-radius:6px;background:#131313f7;box-shadow:0 12px 32px #0005;font-size:14px;color:var(--muted)}
 .details header{display:flex;align-items:center;justify-content:space-between;color:var(--cream);font:15px var(--mono)}
 .details select,.details progress{width:100%;margin:4px 0 6px}.details p,.details h3{margin:8px 0}

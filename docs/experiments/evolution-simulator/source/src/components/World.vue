@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Aperture, BatteryMedium, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis,
-  Eye, FastForward, Layers, Pause, Play, Plus, Rabbit, RotateCcw, StepBack, StepForward, Utensils, Video, X } from 'lucide-vue-next'
+  Eye, FastForward, Layers, Pause, Play, Plus, Rabbit, RotateCcw, Save, StepBack, StepForward, Utensils, Video, X } from 'lucide-vue-next'
 import { useLab } from '../store.js'
 import { useOutsideClick } from '../use-outside-click.js'
 import { boardStyles, defaultBoardColors } from '../board-styles.js'
@@ -340,6 +340,7 @@ defineExpose({ select, overhead })
         <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
         <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
         <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
+        <button type="button" @click="lab.modal='save'; tool=null"><Save :size="14" aria-hidden="true"/> Save World</button>
         <button :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null"><RotateCcw :size="14" aria-hidden="true"/> Reset World</button>
       </div>
       <aside v-if="details" class="details" aria-label="Creature details">

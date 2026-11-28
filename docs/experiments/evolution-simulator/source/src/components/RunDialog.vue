@@ -74,7 +74,7 @@ const exportRowCount = computed(() => {
 })
 const titles={quick:'Quick Sim','quick-progress':'Simulating generations','quick-done':'Simulation complete',
   'quick-stopped':'Simulation stopped',extend:'More Generations',
-  library:'Run Library',save:'Save simulation',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here','reset-world':'Reset World'}
+  library:'Run Library',save:'Save World',download:'Download',table:'Generation statistics','advanced-stats':'Advanced stats',branch:'Branch here','reset-world':'Reset World'}
 watch(()=>lab.modal,key=>{
   message.value=''
   if(key==='save') {
@@ -244,7 +244,7 @@ onMounted(()=>dialog.value.showModal())
   <dialog ref="dialog" class="task-dialog" :class="{'wide-dialog':lab.modal==='library','generation-dialog':lab.modal==='table','advanced-stats-dialog':lab.modal==='advanced-stats'}" @cancel.prevent="close" aria-labelledby="dialog-title">
     <header><h2 id="dialog-title">{{ lab.modal==='quick-done' && lab.extinctDay ? 'Population extinct' : titles[lab.modal] }}</h2><button class="icon" aria-label="Close dialog" @click="close"><CircleX :size="23"/></button></header>
     <form v-if="lab.modal==='save'" class="save-run-form" @submit.prevent="saveSimulation">
-      <p>The latest progress is saved in this browser as the simulation runs. Give this run an easy-to-find name and save its current progress now.</p>
+      <p>Save this world in this browser’s Run Library. It keeps the current setup, completed generations, and latest saved checkpoint. Progress also saves automatically as the simulation runs.</p>
       <label class="save-run-name">Simulation name
         <input v-model="saveName" type="text" maxlength="60" required autofocus autocomplete="off" placeholder="Name this simulation">
       </label>
@@ -252,7 +252,7 @@ onMounted(()=>dialog.value.showModal())
       <footer>
         <button v-if="saveFeedback.startsWith('Saved')" class="secondary" type="button" @click="lab.modal='library'">Open Run Library</button>
         <button class="secondary" type="button" @click="close">{{ saveFeedback.startsWith('Saved')?'Done':'Cancel' }}</button>
-        <button class="primary" type="submit" :disabled="saveBusy||!saveName.trim()">{{ saveBusy?'Saving…':'Save simulation' }}</button>
+        <button class="primary" type="submit" :disabled="saveBusy||!saveName.trim()">{{ saveBusy?'Saving…':'Save World' }}</button>
       </footer>
     </form>
     <template v-if="lab.modal==='reset-world'">

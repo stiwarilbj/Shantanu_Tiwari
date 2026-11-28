@@ -362,7 +362,7 @@ onUnmounted(() => {
       <div v-if="menu" class="pop run-menu">
         <strong>{{ lab.run.setup.name }}</strong>
         <small>Seed {{ lab.run.setup.seed }} · Saved through Day {{ lab.saved }}</small>
-        <button @click="task('save')">Save simulation</button>
+        <button @click="task('save')">Save World</button>
         <button @click="menu=false; lab.openDownload(null, 'run')">Export simulation data</button>
         <button @click="task('library')">Run Library</button>
         <button @click="compare()">Compare runs</button>
