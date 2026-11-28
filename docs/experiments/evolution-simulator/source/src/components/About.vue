@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { ExternalLink } from 'lucide-vue-next'
 import { useLab } from '../store.js'
 import { MAX_SEED } from '../engine/config.js'
 import { walkthroughStepCost } from '../engine/geometry.js'
@@ -76,7 +77,10 @@ onBeforeUnmount(() => pairController?.abort())
       <button class="primary" @click="emit('world')">Open World</button>
       <button class="secondary" @click="lab.modal='tour'">Show tour</button>
       <button class="secondary" @click="continueWalkthrough">Continue walkthrough</button>
-      <a class="secondary" href="./reference.html">Controls &amp; settings reference</a>
+      <a class="secondary reference-link" href="./reference.html" target="_blank" rel="noopener"
+        aria-description="Opens in a new tab">
+        Controls &amp; settings reference <ExternalLink :size="14" aria-hidden="true"/>
+      </a>
     </div>
     <section class="lesson">
       <h2>Walkthrough</h2>

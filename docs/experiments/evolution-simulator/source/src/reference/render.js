@@ -3,7 +3,7 @@ import { groups } from './content.js'
 
 export function renderReference(html) {
   const index = groups.map(({ id, title }) =>
-    `<li><a href="#${id}">${escapeHtml(title)}</a></li>`).join('\n          ')
+    `<li><a class="secondary" href="#${id}">${escapeHtml(title)}</a></li>`).join('\n          ')
   const contents = groups.map(({ id, title, sections }) => `
       <section class="reference-group" id="${id}" aria-labelledby="${id}-title">
         <h2 id="${id}-title">${escapeHtml(title)}</h2>${sections.map(([location, entries]) => `

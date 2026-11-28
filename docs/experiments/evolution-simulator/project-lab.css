@@ -208,13 +208,13 @@
   }
 }
 
-@media (701px <= width <= 1080px) {
+@media (701px <= width <= 1200px) {
   .project-lab-page .app-header:has(a[aria-current="page"][href*="/compare"]) {
     --run-controls-top: 43px;
   }
 }
 
-@media (max-width: 840px) {
+@media (max-width: 1024px) {
   .project-lab-page .app-header {
     --run-controls-top: 43px;
   }

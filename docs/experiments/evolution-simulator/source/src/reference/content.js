@@ -14,6 +14,7 @@ export const groups = [
         ['Trends', 'Opens the charts and Trait Space for the current run.'],
         ['Compare', 'Appears when you are comparing two runs.'],
         ['Settings', 'Opens Simulation Settings so you can set up an experiment.'],
+        ['Reference', 'Beside Settings, open the controls and settings reference in a new tab while keeping your simulator view open.'],
         ['Run options', 'Open the menu using the Day and Live or Replay label. It shows the run name, random seed, and how far results have been saved.'],
         ['Save World', 'In Run options or World → Playback actions, choose Save World, name the active world, and save its latest checkpoint to this browser’s Run Library. Progress also saves automatically as generations complete.'],
         ['Export simulation data', 'In Run options, download the current run as Full run JSON. It includes its generation data, replay checkpoints, in-run edits, and current progress.'],
@@ -479,7 +480,7 @@ export const groups = [
     sections: [
       ['About → Introduction and walkthrough', [
         ['Open World, Show tour, and Continue walkthrough', 'Open the field, start the short tour, or jump to the last chapter you visited.'],
-        ['Controls & settings reference', 'Open this searchable reference. Use the section links to jump, Clear to restore the full list, or Print reference to print or save it as a PDF.'],
+        ['Controls & settings reference', 'Open this searchable guide in a new tab. Use the section links to jump, Clear to restore the full list, or Print reference to print or save it as a PDF.'],
         ['Walkthrough chapters, Back, and Next', 'Pick a chapter or move through the lessons in order. The last chapter is remembered on this browser.'],
         ['Finches, Primer, and The host', 'Switch between the opening illustrations in Natural selection.'],
         ['Try it in World and Open Trends', 'Open the chapter’s guided example or go to your charts.'],

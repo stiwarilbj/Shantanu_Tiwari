@@ -1,6 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { ChevronDown, X } from 'lucide-vue-next'
+import { ChevronDown, ExternalLink, X } from 'lucide-vue-next'
 import { useLab } from './store.js'
 import { useOutsideClick } from './use-outside-click.js'
 import { randomSeed, validate } from './engine/config.js'
@@ -102,7 +102,6 @@ function syncAddress() {
 }
 const canLive = computed(() => lab.replay && (lab.canEnterLive ||
   lab.batch?.label==='Preparing' && !lab.batch.stopping && lab.completed < lab.run.setup.days))
-const statusText = computed(() => 'Day '+lab.viewing+' / '+lab.run.setup.days+' · '+lab.status)
 function skipToContent() { document.getElementById("main-surface")?.focus() }
 useOutsideClick(menu, target => target.closest('.run-menu') || menuButton.value?.contains(target),
   () => { menu.value = false })
@@ -356,8 +355,17 @@ onUnmounted(() => {
     </nav>
     <div v-if="lab.run" class="run-center" :inert="!ready">
       <button class="primary settings-pill" aria-label="Simulation Settings" @click="settings()">Settings</button>
+      <a class="secondary reference-link" href="./reference.html" target="_blank" rel="noopener"
+        aria-label="Controls &amp; settings reference" aria-description="Opens in a new tab">
+        Reference <ExternalLink :size="14" aria-hidden="true"/>
+      </a>
       <button ref="menuButton" class="run-status" aria-label="Run options" :aria-description="lab.run.setup.name" :aria-expanded="menu" @click="menu=!menu">
-        {{ statusText }} <ChevronDown :size="12"/>
+        <span class="run-status-text">
+          <span class="run-status-day">Day {{ lab.viewing }} / {{ lab.run.setup.days }}</span>
+          <span class="run-status-separator"> · </span>
+          <span class="run-status-state">{{ lab.status }}</span>
+        </span>
+        <ChevronDown :size="12"/>
       </button>
       <div v-if="menu" class="pop run-menu">
         <strong>{{ lab.run.setup.name }}</strong>
