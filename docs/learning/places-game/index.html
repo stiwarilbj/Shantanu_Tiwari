@@ -472,6 +472,12 @@
                 }
             }
         }
+        @media (width >= 45rem) and (height >= 46.5rem) and (height <= 50.25rem) {
+            .game-container {
+                row-gap: clamp(0.75rem, 2dvh, 1rem);
+                margin-block: clamp(1rem, 2.5dvh, 1.25rem);
+            }
+        }
         @media (width >= 45rem) and (height <= 31rem) {
             .game-container {
                 gap: 0.375rem;
