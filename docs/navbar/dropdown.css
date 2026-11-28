@@ -61,7 +61,7 @@
     flex-wrap: wrap;
     justify-content: flex-start;
     align-content: stretch;
-    min-block-size: 6.0625rem;
+    min-block-size: 5.75rem;
     padding-inline-end: var(--nav-link-padding);
   }
 
