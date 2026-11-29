@@ -115,6 +115,7 @@ const speedRange = computed(() => layers.value.speed ? runSpeedRange(lab.run) : 
 const quickLabel = computed(() => lab.batch && lab.batch.label !== 'Preparing' ? 'Progress' : 'Quick Sim')
 const replayCanSeek = computed(() => lab.replay && !lab.loading)
 const canAdvanceDay = computed(() => !!lab.frame && !lab.dayEnded && !lab.loading && (lab.replay || lab.canEnterLive))
+const canContinueThrough = computed(() => !!lab.batch || lab.canEnterLive || lab.replay && lab.viewing < lab.completed)
 function select(id) {
   lab.selected = id
   lab.following = id != null
@@ -324,7 +325,8 @@ defineExpose({ select, overhead })
           </button>
           <button class="icon" aria-label="Next day" :disabled="!lab.canMoveNext || lab.loading" @click="lab.moveDay(1)"><ChevronRight :size="19"/></button>
         </div>
-        <button class="icon through" aria-label="Play through generations" :aria-pressed="lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
+        <button class="icon through" aria-label="Play through generations" :aria-pressed="lab.through"
+          :disabled="!canContinueThrough && !lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
       </div>
       <div class="player-actions">
         <button class="quick" :disabled="!!lab.extinctDay && !lab.batch" @click="lab.modal=lab.batch ? 'quick-progress' : 'quick'"><FastForward :size="15" fill="currentColor"/>{{ quickLabel }}</button>
