@@ -186,6 +186,10 @@ function endDay() {
   else lab.simulate(lab.liveDay,'Finish Day')
   tool.value=null
 }
+function seekEvent(time) {
+  lab.stopPlayback()
+  lab.seek(time)
+}
 const speciesButton = ref()
 function eventName(e) {
   if (e.type === 'introduced') return 'Introduced to the field'
@@ -386,7 +390,7 @@ defineExpose({ select, overhead })
             <option v-for="[type,label] in [['all','All events'],['plant','Plants'],['prey','Hunts'],['home','Refuge'],['death','Deaths'],['birth','Births'],['traits','Trait adjustments'],['introduced','Introductions'],['transferred','Species transfers']]" :key="type" :value="type">{{ label }}</option>
           </select>
           <p v-if="!visibleEvents.length" class="quiet">No matching events at this point in the day.</p>
-          <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="lab.seek(event.time)">
+          <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="seekEvent(event.time)">
             <time>{{ format(event.time) }} s</time>{{ eventName(event) }}
           </button>
         </template>

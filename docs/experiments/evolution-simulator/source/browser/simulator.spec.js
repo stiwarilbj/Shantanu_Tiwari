@@ -4254,6 +4254,30 @@ test('replay shows food credits without refills and refuge distance while return
   await expect(distance).toHaveCount(0)
 })
 
+test('choosing a Creature Details event pauses the replay at that event @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRefugeFixture(page)
+  await quickThrough(page, 1)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
+  await page.getByRole('button', { name:'Watch last day' }).click()
+  await page.getByRole('button', { name:'View options' }).click()
+  await page.getByRole('button', { name:'Creatures', exact:true }).click()
+
+  const details = page.getByRole('complementary', { name:'Creature details' })
+  await details.getByRole('combobox', { name:'Creature', exact:true }).selectOption('1')
+  const replayTime = page.getByRole('slider', { name:'Replay time' })
+  await replayTime.fill('0.7')
+  const event = details.getByRole('button', { name:/Ate a plant/ }).first()
+  await expect(event).toBeVisible()
+  const eventTime = Number((await event.locator('time').innerText()).replace(' s', ''))
+
+  await page.getByRole('button', { name:'Play', exact:true }).click()
+  await expect(page.getByRole('button', { name:'Pause', exact:true })).toBeVisible()
+  await event.click()
+  await expect(page.getByRole('button', { name:'Play', exact:true })).toBeVisible()
+  await expect.poll(async () => Math.abs(Number(await replayTime.inputValue()) - eventTime)).toBeLessThanOrEqual(0.025)
+})
+
 test('Creature Details copies the selected creature and day as plain text @pages', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await openSimulator(page)

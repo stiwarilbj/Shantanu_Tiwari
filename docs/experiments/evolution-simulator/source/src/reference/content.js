@@ -102,7 +102,7 @@ export const groups = [
         ['Age, Food credits, Speed, Size, and Sense range', 'Read the creature’s current age, meals earned, and three inherited traits at the displayed moment.'],
         ['Travel rate, Body radius, and Energy cost', 'See its actual movement speed, body radius in field units, and the cost of moving under the current rules.'],
         ['Born and Parent or Parents', 'Show the birth day and the IDs of known parents.'],
-        ['Filter creature events', 'Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers. Select a replay event to jump to its time.'],
+        ['Filter creature events', 'Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers. Select a replay event to pause at its time.'],
       ]],
       ['World → Generations and Current Generation Stats', [
         ['Generation tiles', 'Open a day by selecting its tile. Use the arrow keys to move between tiles and Home or End to reach the first or latest completed day. A day with only a forecast has no recorded replay yet.'],
