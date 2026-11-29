@@ -130,7 +130,6 @@ function follow() {
   if (lab.following) { lab.following = false; return }
   const candidate = living.value.find(b => b.id===lab.selected) ?? living.value[0]
   if (candidate) select(candidate.id)
-  else details.value = true
 }
 function toggle(name) { tool.value = tool.value === name ? null : name }
 useOutsideClick(() => props.active && !!tool.value,
@@ -258,7 +257,8 @@ defineExpose({ select, overhead })
           :disabled="!lab.canChangeSpecies && !lab.replay" @click="lab.openSpecies()">Species</button>
         <button ref="layersButton" class="icon" data-world-tool aria-label="Layers" :aria-expanded="tool==='layers' || tool==='layer-options'"
           @click="tool = tool==='layers' || tool==='layer-options' ? null : 'layers'"><Layers :size="23"/></button>
-        <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following" :disabled="lab.loading || !lab.frame" @click="follow"><Video :size="23"/></button>
+        <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following"
+          :disabled="lab.loading || !lab.frame || (!living.length && !lab.following)" @click="follow"><Video :size="23"/></button>
         <button ref="viewButton" class="icon view-menu-button" data-world-tool aria-label="View options" :aria-expanded="tool==='view'" @click="toggle('view')"><Ellipsis :size="21"/></button>
       </div>
       <div v-if="tool==='layers'" class="layer-panel pop" role="group" aria-label="Layer controls" data-world-tool>
