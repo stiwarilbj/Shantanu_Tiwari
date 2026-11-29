@@ -73,7 +73,7 @@ export const groups = [
         ['Show refuges', 'Draw an outline around the safe refuge area at the edges of the field. This changes the display only.'],
         ['View options → Fit board and Overhead', 'Fit board resets the camera to show the field. Overhead looks straight down and stops following the selected blob.'],
         ['View options → Full screen', 'Expand the field to fill the screen. Use Exit full screen or Escape to return.'],
-        ['View options → Creatures', 'Open or close Creature Details.'],
+        ['View options → Creatures', 'Open or close Creature Details. Click outside the panel or use Close creature details to dismiss it'],
         ['View options → Graphics', 'Pick Auto, Full, or Efficient to balance detail and drawing speed. Canvas view appears if the board uses its 2D fallback.'],
         ['View options → Dim other species and HUD', 'Dim other species fades the other blobs when you pick a species in Current Generation Stats. HUD shows the field counts, including how many blobs have made it home.'],
       ]],
@@ -96,7 +96,7 @@ export const groups = [
         ['Quick Sim or Progress', 'Complete several generations in the background or check a batch that is already running.'],
       ]],
       ['World → Creature Details', [
-        ['Creature', 'Choose a living blob by ID or select one directly on the field. Close creature details hides the panel.'],
+        ['Creature', 'Choose a living blob by ID or select one directly on the field. Use Close creature details or click outside the panel to dismiss it'],
         ['Copy stats', 'Copies the creature’s ID, species, day, speed, size, and sense range as plain text. If clipboard access fails, copy the text shown in the panel.'],
         ['State, Foraging decision, and remaining energy', 'See what the blob is doing, why it chose that action when a reason is available, and how much energy it has left. Returning blobs also show the distance to refuge.'],
         ['Age, Food credits, Speed, Size, and Sense range', 'Read the creature’s current age, meals earned, and three inherited traits at the displayed moment.'],

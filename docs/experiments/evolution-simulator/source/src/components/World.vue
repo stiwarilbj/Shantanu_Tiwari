@@ -21,7 +21,7 @@ import TraitAdjustment from './TraitAdjustment.vue'
 const props = defineProps({ active: Boolean, covered: Boolean })
 const lab = useLab()
 const emit = defineEmits(['reroll', 'fullscreen-change'])
-const board = ref(), surface = ref(), fullscreenActive = ref(false), playbackActions = ref()
+const board = ref(), surface = ref(), detailsPanel = ref(), fullscreenActive = ref(false), playbackActions = ref()
 const layersButton = ref(), viewButton = ref(), speedButton = ref()
 const toolButtons = { layers: layersButton, 'layer-options': layersButton, view: viewButton, player: playbackActions, rate: speedButton }
 const tool = ref(null), camera = ref('board'), quality = ref('auto'), details = ref(false)
@@ -135,6 +135,9 @@ function toggle(name) { tool.value = tool.value === name ? null : name }
 useOutsideClick(() => props.active && !!tool.value,
   target => surface.value?.contains(target) && target.closest('[data-world-tool]'),
   () => { tool.value = null })
+useOutsideClick(() => props.active && details.value,
+  target => detailsPanel.value?.contains(target),
+  () => { details.value = false })
 function closeTool() {
   const trigger = toolButtons[tool.value]?.value
   tool.value = null
@@ -358,7 +361,7 @@ defineExpose({ select, overhead })
         <button type="button" @click="lab.modal='library'; tool=null">Load World</button>
         <button :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null"><RotateCcw :size="14" aria-hidden="true"/> Reset World</button>
       </div>
-      <aside v-if="details" class="details" aria-label="Creature details">
+      <aside v-if="details" ref="detailsPanel" class="details" aria-label="Creature details">
         <header><strong>{{ visible ? (species?.name+' · #'+visible.id) : 'Creatures' }}</strong><button class="icon" aria-label="Close creature details" @click="details=false"><X :size="19"/></button></header>
         <label>Creature <select :value="lab.selected ?? ''" @change="select(Number($event.target.value) || null)">
           <option value="">Choose a creature</option>

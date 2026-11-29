@@ -809,6 +809,15 @@ test('outside clicks dismiss World popups while hover and camera drags leave the
   await clickBoard()
   await expect(details).toBeHidden()
 
+  await view.click()
+  await page.getByRole('button', { name: 'Creatures', exact: true }).click()
+  await expect(details).toBeVisible()
+  await layers.click()
+  await expect(details).toBeHidden()
+  await expect(page.getByRole('group', { name: 'Layer controls' })).toBeVisible()
+  await clickBoard()
+  await expect(layers).toHaveAttribute('aria-expanded', 'false')
+
   await quickThrough(page, 1)
   await page.getByRole('button', { name: 'Watch last day' }).click()
   await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
