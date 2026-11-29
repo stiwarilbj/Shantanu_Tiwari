@@ -433,6 +433,23 @@ test('speed presets accelerate live days and replay @pages', async ({ page }) =>
   await expect(time).toHaveAttribute('max', '10')
 })
 
+test('Space toggles playback when the World surface itself has focus @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', () => fixedDay(page, '10'))
+  const world = page.locator('.world')
+  const play = page.getByRole('button', { name:'Play', exact:true })
+  const pause = page.getByRole('button', { name:'Pause', exact:true })
+
+  await world.focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(play).toBeVisible()
+  await play.focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeVisible()
+})
+
 for (const touch of [false, true]) {
   test(`World playback controls continue from the recorded frontier on ${touch ? 'touch' : 'desktop'} @pages`, async ({ browser, baseURL }) => {
     const page = await browser.newPage({

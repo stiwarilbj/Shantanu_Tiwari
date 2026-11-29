@@ -80,6 +80,7 @@ export const groups = [
       ['World → Playback, beneath the board', [
         ['Previous day and Next day', 'Move one generation back or forward when that day is available. Returning to a paused live day keeps its progress.'],
         ['Play, Pause, and Replay day', 'Start or pause live play or a replay. At the end of a replay, the same button restarts that day.'],
+        ['Space shortcut', 'With the World surface focused, press Space to play or pause. Inputs, links, and buttons keep their normal keyboard behavior.'],
         ['Play through generations', 'Keep going into the next day when the current one ends, even when the last replay leads into a live day. Pause also works while the next replay is loading.'],
         ['Add generations', 'At the last scheduled day, use the button above the playback controls to give the same run more days. Select Add and play to start the next unfinished day.'],
         ['Viewing speed', 'Open the clock or multiplier button beside Quick Sim. Pick 1×, 2×, 4×, or 8×, or use the slider for a speed from 0.125× to 8×. This changes playback speed for live days and replays.'],

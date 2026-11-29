@@ -177,7 +177,7 @@ function shortcuts(event) {
     closeTool()
     return
   }
-  if (/INPUT|BUTTON|SELECT|TEXTAREA|A/.test(event.target.tagName)) return
+  if (event.target instanceof Element && event.target.closest('input,button,select,textarea,a,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) return
   if (event.code === 'Space') { event.preventDefault(); lab.play() }
   if (event.key === 'Escape') details.value=false
 }
