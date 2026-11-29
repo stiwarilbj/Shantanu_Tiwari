@@ -34,6 +34,7 @@ const breeding = computed(() => draft.advanced?.breeding !== false)
 const canBreed = computed(() => breedingCanProduceOffspring(draft))
 const spreadKey = standardDeviation ? 'standardDeviation' : 'variance'
 const dialog = ref(), tab = ref(draft.species[0].id), savedSpecies = ref(null)
+const moveLeftButton = ref(null), moveRightButton = ref(null)
 const newDraft = ref(null), newDiet = ref(null), newPlantDiet = ref(null), newSpeciesButton = ref(null)
 const web = computed({
   get: () => draft.foodWeb ?? EMPTY_FOOD_WEB,
@@ -107,6 +108,9 @@ const rulesSummary = computed(() => {
   return [food, hunting].join(' · ')
 })
 const selected = computed(() => draft.species.find(s => s.id===tab.value) ?? draft.species[0])
+const selectedSpeciesIndex = computed(() => draft.species.findIndex(s => s.id === selected.value?.id))
+const canMoveSelectedLeft = computed(() => !newDraft.value && selectedSpeciesIndex.value > 0)
+const canMoveSelectedRight = computed(() => !newDraft.value && selectedSpeciesIndex.value >= 0 && selectedSpeciesIndex.value < draft.species.length - 1)
 const paired = computed(() => draft.reproduction?.parentMode === 'pair')
 const hasMutation = computed(() => TRAITS.some(trait => mutationProducesSpread(draft, selected.value, trait)))
 const speedPreview = computed(() => {
@@ -228,11 +232,18 @@ function undo() {
   savedSpecies.value=null
 }
 function reorder(delta) {
-  const index=draft.species.findIndex(s=>s.id===tab.value)
+  const index=selectedSpeciesIndex.value
   const to=index+delta
   if(to<0 || to>=draft.species.length) return
   const [species]=draft.species.splice(index,1)
   draft.species.splice(to,0,species)
+  nextTick(() => {
+    if (document.activeElement === moveLeftButton.value && moveLeftButton.value?.disabled) {
+      moveRightButton.value?.focus({ preventScroll:true })
+    } else if (document.activeElement === moveRightButton.value && moveRightButton.value?.disabled) {
+      moveLeftButton.value?.focus({ preventScroll:true })
+    }
+  })
 }
 function showPage(page, nextGroup = group.value, focusHeading = false) {
   currentPage.value = page
@@ -394,7 +405,8 @@ onMounted(()=>dialog.value.showModal())
                 <button ref="newSpeciesButton" class="primary" type="button" :disabled="!!newDraft" @click="add()"><Plus :size="15"/> New species</button>
                 <button class="secondary" type="button" :disabled="!!newDraft" @click="add(selected)"><Copy :size="15"/> Duplicate</button>
                 <details class="species-actions"><summary>Species actions</summary>
-                  <button type="button" @click="reorder(-1)">Move left</button><button type="button" @click="reorder(1)">Move right</button>
+                  <button ref="moveLeftButton" type="button" :disabled="!canMoveSelectedLeft" @click="reorder(-1)">Move left</button>
+                  <button ref="moveRightButton" type="button" :disabled="!canMoveSelectedRight" @click="reorder(1)">Move right</button>
                   <button type="button" :disabled="draft.species.length<2 || !!newDraft" @click="remove">Remove</button>
                 </details>
               </div>

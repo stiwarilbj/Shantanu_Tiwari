@@ -2896,6 +2896,37 @@ test('discarding a settings draft clears its species removal undo', async ({ pag
   await expect(orange).toHaveCount(1)
 })
 
+test('species reorder controls only reorder the draft and disable at list edges', async ({ page }) => {
+  await openSimulator(page)
+  await page.getByRole('button', { name: 'Simulation Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  const tabs = settings.locator('.species-tab')
+  const blue = settings.getByRole('button', { name: /^Blue/ })
+  await settings.getByText('Species actions', { exact: true }).click()
+
+  const moveLeft = settings.getByRole('button', { name: 'Move left', exact: true })
+  const moveRight = settings.getByRole('button', { name: 'Move right', exact: true })
+  const speciesCount = await tabs.count()
+  await blue.click()
+  await expect(moveLeft).toBeDisabled()
+  await expect(moveRight).toBeEnabled()
+
+  for (let i = 1; i < speciesCount; i++) await moveRight.click()
+  await expect(tabs.nth(speciesCount - 1)).toContainText('Blue')
+  await expect(moveLeft).toBeEnabled()
+  await expect(moveRight).toBeDisabled()
+  await expect(moveLeft).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await expect(tabs.nth(speciesCount - 2)).toContainText('Blue')
+  for (let i = 2; i < speciesCount; i++) await moveLeft.click()
+  await expect(tabs.first()).toContainText('Blue')
+  await expect(moveLeft).toBeDisabled()
+  await expect(moveRight).toBeEnabled()
+  await expect(moveRight).toBeFocused()
+  await expect(settings).toBeVisible()
+})
+
 test('Undo restores a removed species after adding a replacement @pages', async ({ page }) => {
   await openSimulator(page)
   await page.getByRole('button', { name: 'Simulation Settings' }).click()
