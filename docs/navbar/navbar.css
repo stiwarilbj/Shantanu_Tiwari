@@ -50,8 +50,11 @@
   display: none !important;
 }
 
-[data-site-navbar] {
+:root {
   --nav-height: clamp(2.875rem, calc(2.125rem + 1.75vw), 3.375rem);
+}
+
+[data-site-navbar] {
   min-block-size: var(--nav-height);
   position: sticky;
   cursor: pointer;

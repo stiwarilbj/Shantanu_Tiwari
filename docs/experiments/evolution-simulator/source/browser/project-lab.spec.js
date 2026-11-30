@@ -44,8 +44,8 @@ test('the keyboard skip link clears the shared navbar and Experiments stays reac
   const navbar = page.getByRole('navigation', { name: 'Main navigation', exact: true })
   const skipLink = page.getByRole('link', { name: 'Skip to content' })
   await navbar.getByRole('link', { name: 'Old Projects', exact: true }).press('ArrowDown')
-  await expect(navbar.getByRole('link', { name: 'Filler for Old Projects' })).toBeFocused()
-  await page.keyboard.press('Tab')
+  await expect(navbar.getByRole('link', { name: 'ASCII Art Generator' })).toBeFocused()
+  await navbar.getByRole('link', { name: 'Filler for Old Projects' }).press('Tab')
   await expect(skipLink).toBeFocused()
   expect(await skipLink.evaluate(link => {
     const rect = link.getBoundingClientRect()

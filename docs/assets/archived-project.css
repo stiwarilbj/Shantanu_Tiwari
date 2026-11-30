@@ -1,0 +1,29 @@
+.archive-project-page {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  margin: 0;
+}
+
+#archive-app {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+#archive-app :is(.modal, .modal-overlay, .settings-modal) {
+  inset-block: var(--nav-height) 0;
+  block-size: auto;
+}
+
+@media (width >= 44rem) and (height >= 32rem) {
+  .archive-workspace-page {
+    block-size: 100dvh;
+  }
+
+  .archive-workspace-page #archive-app {
+    min-block-size: 0;
+  }
+}

@@ -5,7 +5,20 @@ export const sections = [
   ["experiments", "Experiments", [["evolution-simulator", "Evolution Simulator"]]],
   ["learning", "Learning", [["places-game", "Place Naming Game"]]],
   ["games", "Games"],
-  ["old-projects", "Old Projects"],
+  ["old-projects", "Old Projects", [
+    ["ascii-art-generator", "ASCII Art Generator"],
+    ["google-docs-style-editor", "Google Docs Style Editor"],
+    ["graphing-calculator", "Graphing Calculator"],
+    ["interactive-electoral-map", "Interactive Electoral Map"],
+    ["interactive-fractal-generator", "Interactive Fractal Generator"],
+    ["minesweeper", "Minesweeper"],
+    ["significance-tests-and-confidence-intervals", "Significance Tests and Confidence Intervals"],
+    ["snake", "Snake"],
+    ["task-tracker", "Task Tracker"],
+    ["poker", "Texas Hold’em Poker"],
+    ["text-editor-with-terminal", "Text Editor with Terminal"],
+    ["ui-color-builder", "UI Color Builder"],
+  ]],
 ];
 
 const navbarHeader = /^([ \t]*)<header data-site-navbar>[\s\S]*?<\/header>/m;
