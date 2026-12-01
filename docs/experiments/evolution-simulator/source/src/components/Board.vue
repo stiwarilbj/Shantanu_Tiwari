@@ -496,7 +496,7 @@ function fit() {
   const cameraScale = props.camera === 'close' && !followedBlob.value ? .7 : 1
   if (props.tabletop) {
     const compact = width < 400 && height < 330
-    originalPosition.set(-300,520,720).multiplyScalar((compact ? zoom * 1.12 : zoom) * cameraScale)
+    originalPosition.set(0,520,780).multiplyScalar((compact ? zoom * 1.12 : zoom) * cameraScale)
     originalTarget.set(0, compact ? 34 : width < 700 ? 60 : 20, 0)
   } else {
     originalPosition.set(600,300,600).multiplyScalar(zoom * cameraScale)
