@@ -118,8 +118,8 @@
 }
 
 .project-preview-details summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -3px;
+  outline: none;
+  background-color: rgb(224 239 255 / 60%);
 }
 
 .project-preview-details p {
