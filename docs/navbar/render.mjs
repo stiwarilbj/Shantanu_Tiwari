@@ -44,8 +44,8 @@ export function renderNavbar(html, pageFile, versions = createAssetVersions()) {
   const sectionLinks = sections.map(([slug, name, projects = []]) => {
     const projectLinks = projects.map(([path, title]) => `
               <li><a ${href(`${slug}/${path}/`)} data-nav-search>${escapeHtml(title)}</a></li>`).join("");
-    const fillerLink = slug === "old-projects" ? "" : `
-              <li><a ${href(`${slug}/filler/`)} aria-label="Filler for ${escapeHtml(name)}">Filler</a></li>`;
+    const fillerLink = slug === "games" ? `
+              <li><a ${href(`${slug}/filler/`)} aria-label="Filler for ${escapeHtml(name)}">Filler</a></li>` : "";
     return `
         <li class="nav-item">
           <a class="category-link" ${href(`${slug}/`)} aria-controls="${slug}-panel" aria-expanded="false" data-nav-search>
