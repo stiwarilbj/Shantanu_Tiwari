@@ -1174,9 +1174,9 @@
                     <div>
                         <label for="contrast" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Contrast</span>
-                            <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" value="0" class="slider-value-input">
+                            <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
-                        <input type="range" id="contrast" name="contrast" min="-100" max="100" value="0" class="mt-1 w-full">
+                        <input type="range" id="contrast" name="contrast" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
                     </div>
                     <div>
                          <label for="blur" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1511,7 +1511,7 @@
                     value = Math.max(min, Math.min(max, value));
                 }
 
-                if (slider === brightnessSlider) {
+                if (slider === brightnessSlider || slider === contrastSlider) {
                     value = Math.round(value / 10) * 10;
                 }
 
