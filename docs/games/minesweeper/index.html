@@ -740,6 +740,31 @@
             }
         }
 
+        @media (min-width: 42.01rem) and (max-width: 62rem) and (min-height: 25.01rem) {
+            .game-layout:not(.hidden) {
+                grid-template-columns: minmax(15rem, 0.72fr) minmax(0, 1.28fr);
+            }
+
+            .game-controls {
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .game-controls-heading,
+            .stat-grid,
+            .game-actions,
+            .board-tip {
+                grid-column: auto;
+                grid-row: auto;
+            }
+
+            .board-tip {
+                display: block;
+                margin: auto 0 0;
+            }
+        }
+
         @media (max-width: 42rem) {
             #archive-app {
                 --ms-cell-size: clamp(12px, min(6vw, calc((100vw - 7rem) / 17), calc((100dvh - 34rem) / 15)), 28px);
@@ -1147,7 +1172,7 @@
 
         @media (min-width: 42.01rem) and (max-width: 62rem) and (max-height: 48rem) {
             #archive-app {
-                --ms-cell-size: clamp(10px, min(3.2vw, calc((100dvh - 34rem) / 15)), 28px);
+                --ms-cell-size: clamp(10px, min(3.2vw, calc((100dvh - 16rem) / 15), calc((100vw - 26rem) / 17)), 28px);
             }
         }
 
