@@ -22,8 +22,29 @@
             letter-spacing: -0.045em;
             line-height: 1.08;
         }
+        #archive-app .page-kicker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin: 0 0 0.45rem;
+            color: #4b789f;
+            font-size: 0.68rem;
+            font-weight: 750;
+            letter-spacing: 0.14em;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+        #archive-app .page-kicker::before {
+            width: 0.42rem;
+            height: 0.42rem;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4598da, #50b8ad);
+            box-shadow: 0 0 0 3px rgba(79, 161, 202, 0.12);
+            content: "";
+        }
         #archive-app .page-intro {
-            margin: 0 auto 1.35rem;
+            margin: 0 auto 1.1rem;
             max-width: 42rem;
             color: #5a718a;
             font-size: 0.95rem;
@@ -111,11 +132,50 @@
             letter-spacing: 0;
             background-color: #f7fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 0.375rem;
-            padding: 1rem;
+            border-radius: 0.8rem;
+            padding: 1.1rem;
             min-height: 0;
             color: #2d3748;
             flex-grow: 1;
+        }
+        #archive-app #asciiOutput.is-empty {
+            display: grid;
+            place-items: center;
+            color: #637b96;
+            font-family: inherit;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            text-align: center;
+            white-space: normal;
+        }
+        #archive-app .ascii-empty-state {
+            display: grid;
+            justify-items: center;
+            gap: 0.6rem;
+            max-width: 21rem;
+            white-space: normal;
+        }
+        #archive-app .ascii-empty-mark {
+            display: grid;
+            width: 3rem;
+            height: 3rem;
+            place-items: center;
+            border: 1px solid #cfe0f0;
+            border-radius: 0.9rem;
+            background: linear-gradient(145deg, #fff, #eaf4fc);
+            color: #3e81b8;
+            font: 750 1.05rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+            box-shadow: 0 5px 14px rgba(44, 91, 137, 0.08);
+        }
+        #archive-app .ascii-empty-title {
+            color: #35536f;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        #archive-app .ascii-empty-copy {
+            color: #71859a;
+            font-size: 0.82rem;
+            line-height: 1.5;
         }
         .dark #asciiOutput {
             background-color: #1a202c;
@@ -263,6 +323,51 @@
             font-weight: 700;
             letter-spacing: -0.025em;
         }
+        #archive-app .output-heading {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 0.8rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 1px solid #e3ebf4;
+        }
+        #archive-app .output-heading-copy {
+            display: grid;
+            gap: 0.2rem;
+        }
+        #archive-app .output-kicker {
+            margin: 0;
+            color: #7290ad;
+            font-size: 0.63rem;
+            font-weight: 750;
+            letter-spacing: 0.12em;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+        #archive-app .output-local-badge {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.38rem 0.62rem;
+            border: 1px solid #d3e9e2;
+            border-radius: 999px;
+            background: #f0faf6;
+            color: #3d7664;
+            font-size: 0.7rem;
+            font-weight: 650;
+            line-height: 1.2;
+        }
+        #archive-app .output-local-badge::before {
+            width: 0.4rem;
+            height: 0.4rem;
+            border-radius: 50%;
+            background: #45a77c;
+            box-shadow: 0 0 0 3px rgba(69, 167, 124, 0.12);
+            content: "";
+        }
         #archive-app .character-ramp-help {
             color: #637b96;
             font-size: 0.78rem;
@@ -358,6 +463,26 @@
             box-shadow: 0 5px 12px rgba(33, 72, 118, 0.16);
             transform: translateY(-1px);
         }
+        #archive-app #copyButton {
+            border: 1px solid #c7d9ec;
+            background: #edf5fd;
+            color: #315d86;
+            box-shadow: none;
+        }
+        #archive-app #copyButton:hover {
+            border-color: #a9c7e5;
+            background: #e2effb;
+        }
+        #archive-app #downloadButton {
+            border: 1px solid #3478b4;
+            background: linear-gradient(135deg, #3d8fd2, #347fc2);
+        }
+        #archive-app :is(#copyButton, #downloadButton):disabled {
+            cursor: not-allowed;
+            opacity: 0.52;
+            box-shadow: none;
+            transform: none;
+        }
         #archive-app #resetSettings {
             color: #506a84;
             background: rgba(255, 255, 255, 0.62);
@@ -438,6 +563,9 @@
         .dark #archive-app .output-panel h2 {
             color: #e1efff;
         }
+        .dark #archive-app .page-kicker {
+            color: #9abddd;
+        }
         .dark #archive-app .page-intro {
             color: #a9bfd6;
         }
@@ -451,6 +579,43 @@
             border-color: #35465c;
             background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
+        .dark #archive-app #preview[src*="placehold.co"] {
+            filter: brightness(0.82) saturate(0.82);
+        }
+        .dark #archive-app .output-heading {
+            border-bottom-color: #35465c;
+        }
+        .dark #archive-app .output-kicker {
+            color: #91aac5;
+        }
+        .dark #archive-app .output-local-badge {
+            border-color: #34564f;
+            background: #1c3934;
+            color: #a8d8c6;
+        }
+        .dark #archive-app #asciiOutput.is-empty {
+            color: #a9bfd6;
+        }
+        .dark #archive-app .ascii-empty-mark {
+            border-color: #435c77;
+            background: linear-gradient(145deg, #263a50, #1a2c40);
+            color: #a5d0f5;
+        }
+        .dark #archive-app .ascii-empty-title {
+            color: #d7e7f8;
+        }
+        .dark #archive-app .ascii-empty-copy {
+            color: #9eb4cc;
+        }
+        .dark #archive-app #copyButton {
+            border-color: #476483;
+            background: #253a51;
+            color: #d5e8fb;
+        }
+        .dark #archive-app #copyButton:hover {
+            border-color: #648bb2;
+            background: #2e4863;
         }
         .dark #archive-app .settings-panel > .settings-section {
             border-color: #39495d;
@@ -541,6 +706,18 @@
         }
         .dark #archive-app .character-ramp-error {
             color: #ff9b91;
+        }
+        @media (max-width: 26rem) {
+            #archive-app .output-heading {
+                align-items: flex-start;
+            }
+            #archive-app .output-local-badge {
+                padding: 0.32rem 0.48rem;
+                font-size: 0.64rem;
+            }
+            #archive-app .ascii-empty-state {
+                max-width: 17rem;
+            }
         }
 
     </style>
@@ -861,6 +1038,7 @@
     <main id="archive-app" class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
     <div class="container mx-auto p-4 md:p-8 flex flex-col md:h-[calc(100dvh-var(--nav-height))]">
+        <p class="page-kicker flex-shrink-0">Image to character art</p>
         <h1 class="page-title flex-shrink-0 text-center">ASCII Art Generator</h1>
         <p class="page-intro flex-shrink-0">Turn an image into character-based art, then copy or download your result.</p>
 
@@ -903,21 +1081,21 @@
                     </div>
                      <div>
                          <label for="brightness" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Brightness:</span>
+                            <span>Brightness</span>
                             <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" value="0" class="slider-value-input">
                         </label>
                         <input type="range" id="brightness" name="brightness" min="-100" max="100" value="0" class="mt-1 w-full">
                     </div>
                     <div>
                         <label for="contrast" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Contrast:</span>
+                            <span>Contrast</span>
                             <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" value="0" class="slider-value-input">
                         </label>
                         <input type="range" id="contrast" name="contrast" min="-100" max="100" value="0" class="mt-1 w-full">
                     </div>
                     <div>
                          <label for="blur" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Blur (px):</span>
+                            <span>Blur (px)</span>
                             <input type="number" id="blurInput" name="blurInput" min="0" max="10" step="0.1" value="0" class="slider-value-input">
                         </label>
                         <input type="range" id="blur" name="blur" min="0" max="10" value="0" step="0.1" class="mt-1 w-full">
@@ -931,7 +1109,7 @@
                 <details class="advanced-settings">
                     <summary>
                         <span class="advanced-summary-copy">
-                            <span class="advanced-summary-title">Advanced Settings</span>
+                            <span class="advanced-summary-title">Advanced settings</span>
                             <span class="advanced-summary-hint">Dithering, character mapping, edge detection, and preview controls</span>
                         </span>
                         <span class="advanced-chevron" aria-hidden="true"></span>
@@ -959,7 +1137,7 @@
                     <h2 class="text-lg font-semibold mb-2">Character style</h2>
                     <p class="character-ramp-help">Choose a ready-made shading style or create a character ramp. Darker pixels use the characters on the left; brighter pixels use the characters on the right.</p>
                     <div>
-                        <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset:</label>
+                            <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset</label>
                         <select id="charSet" name="charSet" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="detailed">Detailed ASCII</option>
                             <option value="standard">Standard ASCII</option>
@@ -1001,15 +1179,15 @@
                             </select>
                     </div>
                     <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
-                         <label for="sobelThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Sobel Threshold:</span>
+                        <label for="sobelThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Sobel threshold</span>
                             <input type="number" id="sobelThresholdInput" name="sobelThresholdInput" min="0" max="255" value="50" class="slider-value-input">
                         </label>
                         <input type="range" id="sobelThreshold" name="sobelThreshold" min="0" max="255" value="50" class="w-full">
                     </div>
                     <div id="dogOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
                          <label for="dogThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>DoG Threshold:</span>
+                            <span>DoG threshold</span>
                              <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
                         </label>
                         <input type="range" id="dogThreshold" name="dogThreshold" min="0" max="255" value="20" class="w-full">
@@ -1027,7 +1205,7 @@
                         <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
                     </div>
                     <div>
-                        <label for="characterProportions" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Output proportions:</label>
+                        <label for="characterProportions" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Output proportions</label>
                         <select id="characterProportions" name="characterProportions" class="mt-1 block w-full pl-3 pr-10 py-2 text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md">
                             <option value="0.45">Compact — fewer rows</option>
                             <option value="0.6" selected>Balanced — recommended</option>
@@ -1060,21 +1238,30 @@
 
                 <div>
                     <button id="resetSettings" class="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-500 dark:hover:bg-red-600 dark:focus:ring-offset-gray-800">
-                        Reset All Settings
+                        Reset settings
                     </button>
                 </div>
                 </div>
 
             <div class="output-panel min-w-0 md:col-span-3 p-4 md:p-5 flex flex-col min-h-0">
-                 <h2 class="mb-4 text-center flex-shrink-0">ASCII art preview</h2>
-                 <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow"> <pre id="asciiOutput" class="text-xs leading-tight">Upload an image to see your ASCII art</pre>
+                 <div class="output-heading">
+                    <div class="output-heading-copy">
+                        <p class="output-kicker">Generated output</p>
+                        <h2>ASCII art preview</h2>
+                    </div>
+                    <span class="output-local-badge">Runs locally</span>
+                 </div>
+                 <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow">
+                    <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Start with an image</span><span class="ascii-empty-copy">Choose a file to generate a preview, then fine-tune the settings here.</span></span></pre>
                  </div>
                  <div class="mt-4 flex flex-col sm:flex-row justify-center gap-3 flex-shrink-0">
-                     <button id="copyButton" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-offset-gray-800 flex-1">
-                         Copy ASCII art
+                     <button id="copyButton" disabled class="inline-flex items-center justify-center gap-2 py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-offset-gray-800 flex-1">
+                         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="h-4 w-4"><rect x="6.5" y="6.5" width="9" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M12.5 4.5v-1A1.5 1.5 0 0 0 11 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                         <span>Copy ASCII art</span>
                      </button>
-                     <button id="downloadButton" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-offset-gray-800 flex-1">
-                         Download as PNG
+                     <button id="downloadButton" disabled class="inline-flex items-center justify-center gap-2 py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-offset-gray-800 flex-1">
+                         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="h-4 w-4"><path d="M10 2.75v9.5m0 0 3.5-3.5M10 12.25l-3.5-3.5M3.5 13v2.75A1.75 1.75 0 0 0 5.25 17.5h9.5a1.75 1.75 0 0 0 1.75-1.75V13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                         <span>Download as PNG</span>
                      </button>
                  </div>
                  <div id="copyMessage" class="text-center text-sm text-green-600 dark:text-green-400 mt-2 h-4 flex-shrink-0"></div> </div>
@@ -1129,6 +1316,21 @@
         const copyMessage = document.getElementById('copyMessage');
         const hiddenCanvas = document.getElementById('hiddenCanvas');
         const ctx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
+        const emptyAsciiPreviewHTML = asciiOutputPre.innerHTML;
+
+        function setAsciiOutputText(text, generated = false) {
+            asciiOutputPre.textContent = text;
+            asciiOutputPre.classList.remove('is-empty');
+            copyButton.disabled = !generated;
+            downloadButton.disabled = !generated;
+        }
+
+        function restoreEmptyAsciiPreview() {
+            asciiOutputPre.innerHTML = emptyAsciiPreviewHTML;
+            asciiOutputPre.classList.add('is-empty');
+            copyButton.disabled = true;
+            downloadButton.disabled = true;
+        }
 
         const charSets = {
             detailed:  "`.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
@@ -1301,7 +1503,7 @@
 
             if (!currentImage) {
                 previewImage.src = 'https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview';
-                asciiOutputPre.textContent = 'Upload an image to see your ASCII art';
+                restoreEmptyAsciiPreview();
             }
             fileUpload.value = '';
         }
@@ -1333,7 +1535,7 @@
         function drawImageToCanvasAndGetData(img, targetWidth, targetHeight, blurPx = 0, mirrorHorizontal = false, flipVertical = false) {
              if (targetWidth <= 0 || targetHeight <= 0 || isNaN(targetWidth) || isNaN(targetHeight)) {
                 console.error("Invalid dimensions for canvas:", targetWidth, targetHeight);
-                asciiOutputPre.textContent = "Error: Invalid output dimensions specified.";
+                setAsciiOutputText("Error: Invalid output dimensions specified.");
                 return null;
             }
             hiddenCanvas.width = targetWidth;
@@ -1348,7 +1550,7 @@
                 ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
             } catch (e) {
                 console.error("Error drawing image to canvas:", e);
-                asciiOutputPre.textContent = "Error: Failed to process image.";
+                setAsciiOutputText("Error: Failed to process image.");
                 return null;
             } finally {
                 ctx.restore();
@@ -1359,9 +1561,9 @@
             } catch (e) {
                 console.error("Error getting image data:", e);
                 if (e.name === 'SecurityError') {
-                     asciiOutputPre.textContent = "Error: Cannot process cross-origin image without CORS headers.";
+                     setAsciiOutputText("Error: Cannot process cross-origin image without CORS headers.");
                 } else {
-                     asciiOutputPre.textContent = "Error: Failed to read image data (maybe too large or invalid format?).";
+                     setAsciiOutputText("Error: Failed to read image data (maybe too large or invalid format?).");
                 }
                 return null;
             }
@@ -1617,7 +1819,7 @@
                 const charRamp = buildCharacterRamp(settings);
                 if (charRamp.length < 2) {
                     updateCharacterRampPreview();
-                    asciiOutputPre.textContent = 'Add at least two characters to use a custom ramp.';
+                    setAsciiOutputText('Add at least two characters to use a custom ramp.');
                     return;
                 }
                 const whiteIndex = charRamp.length - 1;
@@ -1668,7 +1870,7 @@
                     asciiString = asciiString.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
                 }
 
-                asciiOutputPre.textContent = asciiString;
+                setAsciiOutputText(asciiString, true);
                 applyZoom(settings.zoom);
 
             }, 150);
@@ -1711,9 +1913,7 @@
 
         function downloadAsciiAsPng() {
             const asciiText = asciiOutputPre.textContent;
-            const placeholderText = 'Upload an image to see your ASCII art';
-
-            if (!asciiText || asciiText.trim() === '' || asciiText === placeholderText) {
+            if (!asciiText || asciiText.trim() === '' || asciiOutputPre.classList.contains('is-empty')) {
                 alert("Please generate some ASCII art first before downloading.");
                 return;
             }
