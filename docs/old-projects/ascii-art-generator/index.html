@@ -1167,9 +1167,9 @@
                      <div>
                          <label for="brightness" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Brightness</span>
-                            <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" value="0" class="slider-value-input">
+                            <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
-                        <input type="range" id="brightness" name="brightness" min="-100" max="100" value="0" class="mt-1 w-full">
+                        <input type="range" id="brightness" name="brightness" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
                     </div>
                     <div>
                         <label for="contrast" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1509,6 +1509,10 @@
                     value = isFloat ? parseFloat(slider.value) : parseInt(slider.value, 10);
                 } else {
                     value = Math.max(min, Math.min(max, value));
+                }
+
+                if (slider === brightnessSlider) {
+                    value = Math.round(value / 10) * 10;
                 }
 
                 input.value = value;
