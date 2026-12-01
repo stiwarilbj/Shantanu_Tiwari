@@ -463,10 +463,10 @@
 
         <div class="grid grid-cols-1 md:grid-cols-5 gap-6 flex-grow min-h-0">
 
-            <div class="min-w-0 md:col-span-2 bg-white dark:bg-gray-800 p-6 rounded-lg shadow-md space-y-6 overflow-y-auto">
+            <div class="min-w-0 md:col-span-2 bg-white dark:bg-gray-800 p-4 md:p-5 rounded-lg shadow-md space-y-4 overflow-y-auto">
 
-                <div class="border-b dark:border-gray-700 pb-4">
-                    <h2 class="text-lg font-semibold mb-3">Settings</h2>
+                <div class="border-b dark:border-gray-700 pb-3">
+                    <h2 class="text-lg font-semibold mb-2">Settings</h2>
                     <div class="space-y-2">
                         <label for="theme" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Theme:</label>
                         <select id="theme" name="theme" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
@@ -480,16 +480,16 @@
                     </div>
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4">
-                    <h2 class="text-lg font-semibold mb-3">Upload Your File</h2>
+                <div class="border-b dark:border-gray-700 pb-3">
+                    <h2 class="text-lg font-semibold mb-2">Upload Your File</h2>
                     <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Image:</label>
                     <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
                            class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
-                           style="color: transparent;"> <img id="preview" src="https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview" alt="Image Preview" class="mt-4 rounded-md max-w-full h-auto border dark:border-gray-600">
+                           style="color: transparent;"> <img id="preview" src="https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview" alt="Image Preview" class="mt-3 rounded-md max-w-full h-auto border dark:border-gray-600">
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4 space-y-4">
-                    <h2 class="text-lg font-semibold mb-3">Basic Adjustments</h2>
+                <div class="border-b dark:border-gray-700 pb-3 space-y-3">
+                    <h2 class="text-lg font-semibold mb-2">Basic Adjustments</h2>
                     <div>
                         <label for="outputWidth" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Output Width (chars):</span>
@@ -524,8 +524,8 @@
                     </div>
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4 space-y-3">
-                    <h2 class="text-lg font-semibold mb-3">Dithering Options</h2>
+                <div class="border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Dithering Options</h2>
                     <div class="flex items-center">
                         <input id="enableDithering" name="enableDithering" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
                         <label for="enableDithering" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Enable Dithering</label>
@@ -541,8 +541,8 @@
                     </div>
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4 space-y-3">
-                    <h2 class="text-lg font-semibold mb-3">Character Set</h2>
+                <div class="border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Character Set</h2>
                     <div>
                         <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Set:</label>
                         <select id="charSet" name="charSet" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
@@ -559,8 +559,8 @@
                     </div>
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4 space-y-3">
-                    <h2 class="text-lg font-semibold mb-3">Edge Detection</h2>
+                <div class="border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Edge Detection</h2>
                      <div>
                         <label for="edgeDetection" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Method:</label>
                         <select id="edgeDetection" name="edgeDetection" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
@@ -568,14 +568,14 @@
                             <option value="sobel">Edge Detection</option>
                             </select>
                     </div>
-                    <div id="sobelOptions" class="hidden space-y-3 mt-2 border-t dark:border-gray-700 pt-3">
+                    <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
                          <label for="sobelThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Sobel Threshold:</span>
                             <input type="number" id="sobelThresholdInput" name="sobelThresholdInput" min="0" max="255" value="50" class="slider-value-input">
                         </label>
                         <input type="range" id="sobelThreshold" name="sobelThreshold" min="0" max="255" value="50" class="w-full">
                     </div>
-                    <div id="dogOptions" class="hidden space-y-3 mt-2 border-t dark:border-gray-700 pt-3">
+                    <div id="dogOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
                          <label for="dogThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>DoG Threshold:</span>
                              <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
@@ -585,8 +585,8 @@
                     </div>
                 </div>
 
-                <div class="border-b dark:border-gray-700 pb-4 space-y-4">
-                     <h2 class="text-lg font-semibold mb-3">Display Settings</h2>
+                <div class="border-b dark:border-gray-700 pb-3 space-y-3">
+                     <h2 class="text-lg font-semibold mb-2">Display Settings</h2>
                     <div>
                         <label for="zoom" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Zoom (%):</span>
@@ -601,7 +601,7 @@
                         Reset All Settings
                     </button>
                 </div>
-                <div class="h-4"></div> </div>
+                </div>
 
             <div class="min-w-0 md:col-span-3 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md flex flex-col min-h-0">
                  <h2 class="text-xl font-semibold mb-4 text-center flex-shrink-0">Generated ASCII Art</h2>
