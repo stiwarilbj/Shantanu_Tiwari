@@ -2,6 +2,7 @@
   position: relative;
   isolation: isolate;
   background: var(--section-light), var(--section-gradient);
+  color: #1b2947;
 }
 
 .section-old-projects::before {
@@ -29,6 +30,32 @@
 
 .archive-projects .project-preview {
   flex: 0 0 calc((100% + var(--tile-gap)) / var(--archive-columns) - var(--tile-gap));
+  background: linear-gradient(145deg, rgb(250 253 255 / 91%), rgb(227 235 255 / 82%));
+  box-shadow: 0 12px 32px rgb(48 64 126 / 13%), inset 0 1px 0 white;
+}
+
+.archive-projects .project-preview:hover {
+  box-shadow: 0 12px 32px rgb(48 64 126 / 22%), inset 0 1px 0 white;
+}
+
+.archive-projects .tile-description {
+  color: #354564;
+}
+
+.archive-projects .tile-arrow,
+.archive-projects .project-preview-details summary {
+  background-color: #edf3ff;
+  color: #254785;
+}
+
+.archive-projects .project-preview-details summary:hover {
+  background-color: #e0eafe;
+}
+
+.archive-projects .project-preview-details p {
+  border-color: #b3c4e5;
+  background-color: #f3f6ff;
+  color: #354564;
 }
 
 @media (width < 60rem) {

@@ -45,11 +45,11 @@
 }
 
 .section-old-projects {
-  --section-image: url("old-projects-background.webp?v=313884bd90bcdba4");
-  --section-focus: 48% 60%;
-  --section-narrow-focus: 54% 60%;
-  --section-light: radial-gradient(ellipse at 92% 2%, rgb(255 230 220 / 25%), transparent 58%);
-  --section-gradient: linear-gradient(140deg, #e7edf9, #f3dce8 52%, #efb6b8);
+  --section-image: url("old-projects-background.webp?v=5d53b2de232f9e53");
+  --section-focus: 53% 48%;
+  --section-narrow-focus: 68% 46%;
+  --section-light: radial-gradient(ellipse at 16% 22%, rgb(239 249 255 / 42%), transparent 60%);
+  --section-gradient: linear-gradient(155deg, #c9ddf8, #e1e9fb 52%, #dee0f7);
 }
 
 .section-content > .project-preview {
