@@ -18,7 +18,7 @@ In **Preferences → Saved setups**, choose **Copy setup link** for your current
 
 Under **Sound** in Preferences, choose **Off**, **Time up only**, or **Correct answers and time up**. Sound starts off and your choice is saved in this browser.
 
-The game stores preferences, timed scores, practice scores, and a saved round in this browser. In Preferences, **Keep counting** runs the clock in the background, **Pause when I switch away** pauses the current tab, and **Pause and save my round** lets you pick up after refreshing. Select **Resume Game** to continue a paused round. **Reset Game** discards the current attempt, and **Clear saved data** deletes this game's saved data.
+The game saves preferences and the selected setup in this browser, including when you leave or reload, and uses that setup for your next round. Timed scores and practice scores are saved separately. In Preferences, **Keep counting** runs the clock in the background, **Pause when I switch away** pauses the current tab, and **Pause and save my round** lets you pick up after refreshing. Select **Resume Game** to continue a paused round. **Reset Game** discards the current attempt, and **Clear saved data** deletes this game's saved data.
 
 Choose **Standard** to accept missing accents without using its allowance for one typo or swapped neighboring letters in each name. Type `Sao Luis, Brazil` to see **Counted as São Luís, Brazil**. Choose **Strict** for exact spelling, with any capitalization.
 

@@ -829,6 +829,8 @@ startBtn.addEventListener('click', function() {
         else if (activeRound.setup.minutes === 'practice') finishPractice();
         return;
     }
+    // Keep the selected setup as the user's preference for the next visit and round.
+    savePreferences();
     prepareRound(!restoringRound && dictionaryReady(roundFilters().country));
 });
 
@@ -1962,11 +1964,18 @@ function catchUpTimer() {
     refreshTimer();
 }
 
+function persistBeforeLeaving() {
+    handleLeaving();
+    // A shared setup link is temporary until the player chooses to start it.
+    if (!hasSharedSetup) savePreferences();
+    saveRound();
+}
+
 document.addEventListener('visibilitychange', () => {
-    if (document.hidden) handleLeaving();
+    if (document.hidden) persistBeforeLeaving();
     else catchUpTimer();
 });
-window.addEventListener('pagehide', handleLeaving);
+window.addEventListener('pagehide', persistBeforeLeaving);
 window.addEventListener('pageshow', event => {
     if (event.persisted) catchUpTimer();
 });
