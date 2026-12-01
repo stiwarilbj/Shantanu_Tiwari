@@ -265,14 +265,36 @@
             background: #a0aec0;
         }
         #archive-app input[type="number"].slider-value-input {
-            width: 5rem;
-            padding: 0.25rem 0.5rem;
-            border: 1px solid #d1d5db;
-            border-radius: 0.375rem;
+            box-sizing: border-box;
+            width: clamp(4.25rem, 24%, 5rem);
+            min-width: 0;
+            height: 2.5rem;
+            padding: 0.4rem 0.65rem;
+            border: 1px solid #c4d5e8;
+            border-radius: 0.7rem;
             text-align: right;
             font-size: 0.875rem;
-            margin-left: 0.5rem;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+            margin: 0;
+            background-color: #f8fbff;
+            box-shadow: 0 2px 5px rgba(38, 75, 116, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+            transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        #archive-app .settings-panel .slider-value-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            column-gap: 0.75rem;
+        }
+        #archive-app .settings-panel .slider-value-row > span {
+            min-width: 0;
+            line-height: 1.3;
+        }
+        #archive-app .settings-panel input[type="number"].slider-value-input:hover:not(:focus) {
+            border-color: #9db9d8;
             background-color: #fff;
+            box-shadow: 0 2px 7px rgba(53, 112, 170, 0.1);
         }
         .dark input[type="number"].slider-value-input {
             background-color: #374151;
@@ -1127,28 +1149,28 @@
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
                     <h2 class="text-lg font-semibold mb-2">Image adjustments</h2>
                     <div>
-                        <label for="outputWidth" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label for="outputWidth" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Output width (characters)</span>
                             <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" value="100" class="slider-value-input">
                         </label>
                         <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" value="100" class="mt-1 w-full">
                     </div>
                      <div>
-                         <label for="brightness" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                         <label for="brightness" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Brightness</span>
                             <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
                         <input type="range" id="brightness" name="brightness" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
                     </div>
                     <div>
-                        <label for="contrast" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label for="contrast" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Contrast</span>
                             <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
                         <input type="range" id="contrast" name="contrast" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
                     </div>
                     <div>
-                         <label for="blur" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                         <label for="blur" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Blur (px)</span>
                             <input type="number" id="blurInput" name="blurInput" min="0" max="3" step="0.1" value="0" class="slider-value-input">
                         </label>
@@ -1233,14 +1255,14 @@
                             </select>
                     </div>
                     <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
-                        <label for="sobelThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label for="sobelThreshold" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Sobel threshold</span>
                             <input type="number" id="sobelThresholdInput" name="sobelThresholdInput" min="0" max="255" value="50" class="slider-value-input">
                         </label>
                         <input type="range" id="sobelThreshold" name="sobelThreshold" min="0" max="255" value="50" class="w-full">
                     </div>
                     <div id="dogOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
-                         <label for="dogThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                         <label for="dogThreshold" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>DoG threshold</span>
                              <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
                         </label>
@@ -1252,7 +1274,7 @@
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
                      <h2 class="text-lg font-semibold mb-2">Preview settings</h2>
                     <div>
-                        <label for="zoom" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label for="zoom" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Preview zoom</span>
                              <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="100" class="slider-value-input">
                         </label>
