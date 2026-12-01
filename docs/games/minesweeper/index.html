@@ -1769,6 +1769,917 @@
                 transition: none;
             }
         }
+
+        /* Keep the menu, personal bests, and run controls beside the minefield. */
+        .minesweeper-shell {
+            display: flex;
+            inline-size: min(100%, 96rem);
+            justify-content: flex-start;
+        }
+
+        .game-heading {
+            margin-block-end: clamp(0.55rem, 1.2vh, 1rem);
+        }
+
+        .game-heading h1 {
+            font-size: clamp(1.65rem, 3.4vh, 2.6rem);
+        }
+
+        .game-heading > p:last-child {
+            font-size: clamp(0.8rem, 1.4vw, 1rem);
+        }
+
+        .game-workspace {
+            display: grid;
+            grid-template-columns: minmax(14rem, 0.34fr) minmax(0, 0.66fr);
+            align-items: stretch;
+            gap: clamp(0.65rem, 1.4vw, 1.2rem);
+            min-block-size: 0;
+            flex: 1;
+        }
+
+        .game-sidebar {
+            display: flex;
+            min-inline-size: 0;
+            min-block-size: 0;
+            flex-direction: column;
+            gap: clamp(0.45rem, 1vh, 0.75rem);
+        }
+
+        .start-screen,
+        .leaderboard-display,
+        .game-controls {
+            border: 1px solid rgb(255 255 255 / 90%);
+            border-radius: 1.1rem;
+            background:
+                radial-gradient(ellipse at 8% 0%, rgb(255 255 255 / 78%), transparent 54%),
+                linear-gradient(145deg, rgb(255 255 255 / 91%), rgb(239 247 255 / 84%));
+            box-shadow: 0 10px 25px rgb(38 73 112 / 9%), inset 0 1px 0 white;
+            backdrop-filter: blur(14px) saturate(1.08);
+        }
+
+        .leaderboard-display {
+            order: 0;
+            display: block !important;
+            padding: clamp(0.7rem, 1.2vw, 1rem);
+            font-size: 0.82rem;
+            line-height: 1.3;
+        }
+
+        .leaderboard-heading {
+            margin-block-end: 0.55rem;
+        }
+
+        .leaderboard-heading h2,
+        .start-intro h2,
+        .game-controls-heading h2,
+        .board-heading h2 {
+            font-size: clamp(1rem, 1.45vw, 1.25rem);
+        }
+
+        .leaderboard-list {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.3rem;
+        }
+
+        .leaderboard-list li {
+            min-block-size: 2.4rem;
+            align-items: flex-start;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.15rem;
+            padding: 0.35rem 0.45rem;
+            font-size: 0.7rem;
+        }
+
+        .leaderboard-list strong {
+            font-size: 0.76rem;
+        }
+
+        .start-screen {
+            display: flex;
+            order: 1;
+            flex-direction: column;
+            gap: 0.55rem;
+            min-block-size: 0;
+            padding: clamp(0.7rem, 1.2vw, 1rem);
+            text-align: start;
+        }
+
+        .start-intro > p:last-child {
+            margin-block-start: 0.3rem;
+            font-size: 0.76rem;
+            line-height: 1.35;
+        }
+
+        .difficulty-options {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.35rem;
+        }
+
+        .difficulty-btn {
+            min-block-size: 2.65rem;
+            flex-direction: row;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 0.65rem;
+            padding: 0.42rem 0.6rem;
+            border-block-start-width: 1px;
+            border-inline-start: 3px solid var(--difficulty-accent);
+            border-radius: 0.7rem;
+            text-align: start;
+        }
+
+        .difficulty-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .difficulty-btn[aria-pressed="true"] {
+            border-color: color-mix(in srgb, var(--difficulty-accent) 58%, white);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--difficulty-accent) 18%, transparent), inset 0 1px 0 white;
+        }
+
+        .difficulty-topline {
+            inline-size: auto;
+            flex: none;
+        }
+
+        .difficulty-index {
+            inline-size: 1.7rem;
+            block-size: 1.7rem;
+            border-radius: 0.55rem;
+            font-size: 0.68rem;
+        }
+
+        .difficulty-arrow {
+            display: none;
+        }
+
+        .difficulty-copy {
+            display: flex;
+            min-inline-size: 0;
+            flex: 1;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.35rem;
+        }
+
+        .difficulty-name {
+            font-size: 0.86rem;
+        }
+
+        .difficulty-meta {
+            margin: 0;
+            font-size: 0.62rem;
+            text-align: end;
+        }
+
+        .game-controls {
+            display: flex;
+            order: 2;
+            gap: 0.65rem;
+            padding: clamp(0.7rem, 1.2vw, 1rem);
+        }
+
+        .game-actions {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .board-tip {
+            display: none;
+        }
+
+        .game-controls-heading {
+            gap: 0.5rem;
+        }
+
+        .game-controls-heading .panel-eyebrow {
+            font-size: 0.6rem;
+        }
+
+        .run-status {
+            padding: 0.3rem 0.5rem;
+            font-size: 0.62rem;
+        }
+
+        .stat-grid {
+            gap: 0.4rem;
+        }
+
+        .stat-card {
+            gap: 0.25rem;
+            padding: 0.55rem;
+            border-radius: 0.7rem;
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+        }
+
+        .stat-value {
+            font-size: clamp(1rem, 1.65vw, 1.35rem);
+        }
+
+        .game-actions {
+            gap: 0.4rem;
+        }
+
+        .game-action {
+            min-block-size: 2.35rem;
+            gap: 0.4rem;
+            padding: 0.45rem 0.55rem;
+            border-radius: 0.7rem;
+            font-size: 0.76rem;
+        }
+
+        .game-action:disabled {
+            cursor: not-allowed;
+            opacity: 0.55;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .board-tip {
+            margin: 0;
+            padding: 0.5rem 0.6rem;
+            font-size: 0.68rem;
+            line-height: 1.4;
+        }
+
+        #game-container {
+            display: flex;
+            min-inline-size: 0;
+            min-block-size: 0;
+        }
+
+        .board-panel {
+            justify-content: flex-start;
+            gap: 0.65rem;
+            padding: clamp(0.7rem, 1.25vw, 1.1rem);
+        }
+
+        .board-heading {
+            flex: none;
+        }
+
+        .board-hint {
+            padding: 0.35rem 0.55rem;
+            font-size: 0.64rem;
+        }
+
+        #grid-scroll {
+            display: grid;
+            inline-size: 100%;
+            flex: 1;
+            place-items: center;
+            overflow: hidden;
+            padding: 0.55rem;
+            scrollbar-width: none;
+        }
+
+        #grid-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        #grid {
+            gap: var(--ms-cell-gap, 3px);
+        }
+
+        .cell {
+            font-size: var(--ms-cell-font-size, 0.75rem);
+        }
+
+        #board-empty-state {
+            max-inline-size: 24rem;
+            padding: 1.25rem;
+            border: 1px solid rgb(255 255 255 / 82%);
+            border-radius: 1rem;
+            color: #5b6c80;
+            background: rgb(255 255 255 / 55%);
+            font-size: clamp(0.85rem, 1.4vw, 1.05rem);
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        @media (max-width: 52rem) {
+            .game-workspace {
+                grid-template-columns: minmax(12rem, 0.38fr) minmax(0, 0.62fr);
+                gap: 0.55rem;
+            }
+
+            .game-heading > p:last-child {
+                display: none;
+            }
+
+            .game-heading h1 {
+                font-size: clamp(1.45rem, 3.4vh, 2rem);
+            }
+
+            .difficulty-meta {
+                max-inline-size: 7rem;
+                font-size: 0.56rem;
+            }
+
+            .board-hint {
+                display: none;
+            }
+        }
+
+        @media (min-width: 35.01rem) and (max-width: 52rem) {
+            .leaderboard-list {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.55rem;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.2rem 0.35rem;
+            }
+        }
+
+        @media (max-width: 35rem) {
+            #archive-app {
+                padding-inline: 0.45rem;
+            }
+
+            .minesweeper-shell {
+                inline-size: 100%;
+            }
+
+            .game-workspace {
+                grid-template-columns: minmax(8.5rem, 0.39fr) minmax(0, 0.61fr);
+                gap: 0.35rem;
+            }
+
+            .game-sidebar {
+                gap: 0.35rem;
+            }
+
+            .leaderboard-display,
+            .start-screen,
+            .game-controls {
+                padding: 0.45rem;
+                border-radius: 0.75rem;
+            }
+
+            .leaderboard-heading h2,
+            .start-intro h2,
+            .game-controls-heading h2,
+            .board-heading h2 {
+                font-size: 0.84rem;
+            }
+
+            .start-intro > p:last-child {
+                font-size: 0.62rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.6rem;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.25rem 0.35rem;
+                font-size: 0.62rem;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.15rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.6rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 2.15rem;
+                gap: 0.3rem;
+                padding: 0.25rem 0.3rem;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: start;
+            }
+
+            .difficulty-index {
+                inline-size: 1.3rem;
+                block-size: 1.3rem;
+                font-size: 0.56rem;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: start;
+            }
+
+            .difficulty-name {
+                font-size: 0.7rem;
+            }
+
+            .difficulty-meta {
+                max-inline-size: none;
+                font-size: 0.5rem;
+                text-align: start;
+            }
+
+            .game-controls {
+                gap: 0.35rem;
+            }
+
+            .game-controls-heading .panel-eyebrow {
+                display: none;
+            }
+
+            .run-status {
+                padding: 0.2rem 0.3rem;
+                font-size: 0.5rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.2rem;
+            }
+
+            .stat-card {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.3rem;
+            }
+
+            .stat-label {
+                font-size: 0.55rem;
+            }
+
+            .stat-value {
+                font-size: 0.82rem;
+            }
+
+            .game-actions {
+                gap: 0.25rem;
+            }
+
+            .game-action {
+                min-block-size: 1.85rem;
+                gap: 0.2rem;
+                padding: 0.25rem 0.3rem;
+                font-size: 0.58rem;
+            }
+
+            .action-icon {
+                inline-size: 0.75rem;
+                block-size: 0.75rem;
+            }
+
+            .board-tip {
+                display: none;
+            }
+
+            .board-panel {
+                gap: 0.35rem;
+                padding: 0.4rem;
+                border-radius: 0.75rem;
+            }
+
+            .board-heading .panel-eyebrow {
+                display: none;
+            }
+
+            #grid-scroll {
+                padding: 0.2rem;
+            }
+        }
+
+        @media (max-height: 38rem) {
+            .game-heading {
+                margin-block-end: 0.35rem;
+            }
+
+            .game-heading h1 {
+                margin: 0;
+                font-size: clamp(1.25rem, 3.4vh, 1.8rem);
+            }
+
+            .game-sidebar {
+                gap: 0.35rem;
+            }
+
+            .leaderboard-display,
+            .start-screen,
+            .game-controls {
+                padding: 0.45rem;
+            }
+
+            .leaderboard-heading {
+                margin-block-end: 0.25rem;
+            }
+
+            .leaderboard-list {
+                gap: 0.15rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.55rem;
+                padding: 0.2rem 0.35rem;
+            }
+
+            .leaderboard-heading {
+                margin-block-end: 0.25rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 2rem;
+            }
+
+            .start-screen {
+                gap: 0.3rem;
+            }
+
+            .start-intro > p:last-child,
+            .board-tip {
+                display: none;
+            }
+
+            .difficulty-options {
+                gap: 0.2rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 2rem;
+                padding-block: 0.2rem;
+            }
+
+            .game-controls {
+                gap: 0.35rem;
+            }
+
+            .stat-card {
+                padding: 0.3rem;
+            }
+
+            .game-action {
+                min-block-size: 1.8rem;
+            }
+
+            .board-panel {
+                gap: 0.3rem;
+                padding: 0.4rem;
+            }
+        }
+
+        @media (min-height: 25.01rem) and (max-height: 32rem) {
+            .game-heading {
+                display: none;
+            }
+
+            .game-sidebar {
+                display: grid;
+                grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+                grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+                gap: 0.35rem;
+            }
+
+            .leaderboard-display {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            .game-controls {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            .start-screen {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.3rem;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.12rem 0.25rem;
+                font-size: 0.55rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.52rem;
+            }
+
+            .start-intro {
+                display: none;
+            }
+
+            .difficulty-btn {
+                min-block-size: 2rem;
+                padding-inline: 0.35rem;
+            }
+
+            .difficulty-index {
+                inline-size: 1.35rem;
+                block-size: 1.35rem;
+                font-size: 0.55rem;
+            }
+
+            .difficulty-copy {
+                display: block;
+            }
+
+            .difficulty-name {
+                font-size: 0.68rem;
+            }
+
+            .difficulty-meta {
+                display: block;
+                font-size: 0.5rem;
+                text-align: start;
+            }
+
+            .game-controls {
+                gap: 0.25rem;
+            }
+
+            .game-controls-heading .panel-eyebrow,
+            .game-controls-heading h2 {
+                display: none;
+            }
+
+            .stat-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.12rem;
+            }
+
+            .stat-card {
+                flex-direction: row;
+                padding: 0.12rem 0.2rem;
+            }
+
+            .stat-label {
+                font-size: 0.48rem;
+            }
+
+            .stat-value {
+                font-size: 0.62rem;
+            }
+
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.12rem;
+            }
+
+            .game-action {
+                min-block-size: 1.4rem;
+                font-size: 0.47rem;
+            }
+
+            .action-icon {
+                inline-size: 0.58rem;
+                block-size: 0.58rem;
+            }
+        }
+
+        @media (max-height: 25rem) {
+            .game-heading {
+                display: none;
+            }
+
+            .game-workspace {
+                grid-template-columns: minmax(10rem, 0.35fr) minmax(0, 0.65fr);
+            }
+
+            .game-sidebar {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                grid-template-rows: minmax(0, 0.82fr) minmax(0, 1.18fr);
+                gap: 0.3rem;
+            }
+
+            .leaderboard-display {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            .start-screen {
+                grid-column: 2;
+                grid-row: 1 / span 2;
+            }
+
+            .game-controls {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.25rem;
+                padding: 0.12rem 0.25rem;
+                font-size: 0.55rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.52rem;
+            }
+
+            .start-intro {
+                display: none;
+            }
+
+            .difficulty-btn {
+                min-block-size: 1.65rem;
+                padding: 0.15rem 0.25rem;
+            }
+
+            .difficulty-name {
+                font-size: 0.64rem;
+            }
+
+            .difficulty-meta {
+                display: none;
+            }
+
+            .game-controls-heading h2 {
+                font-size: 0.72rem;
+            }
+
+            .run-status {
+                padding: 0.1rem 0.2rem;
+                font-size: 0.46rem;
+            }
+
+            .stat-grid {
+                gap: 0.15rem;
+            }
+
+            .stat-card {
+                padding: 0.15rem 0.25rem;
+            }
+
+            .stat-label {
+                font-size: 0.48rem;
+            }
+
+            .stat-value {
+                font-size: 0.68rem;
+            }
+
+            .game-action {
+                min-block-size: 1.45rem;
+                padding: 0.12rem 0.2rem;
+                font-size: 0.5rem;
+            }
+
+            .action-icon {
+                inline-size: 0.6rem;
+                block-size: 0.6rem;
+            }
+
+            .board-heading {
+                display: none;
+            }
+
+            .board-panel {
+                gap: 0;
+                padding: 0.25rem;
+            }
+
+            #grid-scroll {
+                padding: 0.05rem;
+            }
+        }
+
+        @media (max-width: 48rem) and (max-height: 25rem) {
+            .game-sidebar {
+                display: flex;
+                flex-direction: column;
+                gap: 0.25rem;
+            }
+
+            .leaderboard-display {
+                order: 0;
+                padding: 0.35rem;
+            }
+
+            .leaderboard-heading {
+                margin-block-end: 0.15rem;
+            }
+
+            .leaderboard-heading .panel-eyebrow {
+                display: none;
+            }
+
+            .leaderboard-heading h2 {
+                font-size: 0.7rem;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.12rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 1.7rem;
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 0.08rem;
+                padding: 0.12rem 0.18rem;
+                font-size: 0.48rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.46rem;
+            }
+
+            .start-screen {
+                order: 1;
+                gap: 0.2rem;
+                padding: 0.35rem;
+            }
+
+            .difficulty-options {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.15rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 1.8rem;
+                flex-direction: column;
+                gap: 0.08rem;
+                padding: 0.08rem 0.04rem;
+                text-align: center;
+            }
+
+            .difficulty-topline,
+            .difficulty-meta {
+                display: none;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: center;
+            }
+
+            .difficulty-name {
+                font-size: 0.55rem;
+            }
+
+            .game-controls {
+                order: 2;
+                gap: 0.2rem;
+                padding: 0.35rem;
+            }
+
+            .game-controls-heading {
+                justify-content: flex-end;
+            }
+
+            .game-controls-heading .panel-eyebrow,
+            .game-controls-heading h2 {
+                display: none;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.12rem;
+            }
+
+            .stat-card {
+                flex-direction: row;
+                gap: 0.1rem;
+                padding: 0.12rem 0.18rem;
+            }
+
+            .stat-label {
+                font-size: 0.43rem;
+            }
+
+            .stat-value {
+                font-size: 0.58rem;
+            }
+
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.12rem;
+            }
+
+            .game-action {
+                min-block-size: 1.25rem;
+                gap: 0.08rem;
+                padding: 0.06rem 0.08rem;
+                font-size: 0.4rem;
+            }
+
+            .action-icon {
+                display: none;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
@@ -2096,29 +3007,9 @@
                 <p>Clear safe tiles, watch the clock, and avoid the mines</p>
             </header>
 
-            <section id="start-screen" class="start-screen" aria-labelledby="start-heading">
-                <div class="start-intro">
-                    <p class="panel-eyebrow">New game</p>
-                    <h2 id="start-heading">Choose your minefield</h2>
-                    <p>Pick a difficulty to begin. Your first click is always safe</p>
-                </div>
-
-                <div class="difficulty-options" role="group" aria-label="Choose a difficulty">
-                    <button type="button" data-difficulty="easy" class="difficulty-btn">
-                        <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">01</span><span class="difficulty-arrow">→</span></span>
-                        <span class="difficulty-copy"><span class="difficulty-name">Easy</span><span class="difficulty-meta">8 × 10 board · 10 mines</span></span>
-                    </button>
-                    <button type="button" data-difficulty="medium" class="difficulty-btn">
-                        <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">02</span><span class="difficulty-arrow">→</span></span>
-                        <span class="difficulty-copy"><span class="difficulty-name">Medium</span><span class="difficulty-meta">11 × 13 board · 25 mines</span></span>
-                    </button>
-                    <button type="button" data-difficulty="hard" class="difficulty-btn">
-                        <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">03</span><span class="difficulty-arrow">→</span></span>
-                        <span class="difficulty-copy"><span class="difficulty-name">Hard</span><span class="difficulty-meta">15 × 17 board · 40 mines</span></span>
-                    </button>
-                </div>
-
-                <section id="leaderboard-display" class="leaderboard-display" aria-labelledby="leaderboard-heading">
+            <div class="game-workspace">
+                <aside class="game-sidebar" aria-label="Minesweeper menu and leaderboard">
+                    <section id="leaderboard-display" class="leaderboard-display" aria-labelledby="leaderboard-heading">
                     <div class="leaderboard-heading">
                         <p class="panel-eyebrow">Personal bests</p>
                         <h2 id="leaderboard-heading">Fastest times</h2>
@@ -2128,36 +3019,58 @@
                         <li><span>Medium</span><strong id="leaderboard-medium">N/A</strong></li>
                         <li><span>Hard</span><strong id="leaderboard-hard">N/A</strong></li>
                     </ul>
-                </section>
-            </section>
+                    </section>
 
-            <section id="game-container" class="game-layout hidden" aria-label="Minesweeper game">
-                <aside id="game-info" class="game-controls" aria-label="Game controls and status">
+                    <section id="start-screen" class="start-screen" aria-labelledby="start-heading">
+                        <div class="start-intro">
+                            <p class="panel-eyebrow">New game</p>
+                            <h2 id="start-heading">Choose a difficulty</h2>
+                            <p>Your first tile is always safe</p>
+                        </div>
+
+                        <div class="difficulty-options" role="group" aria-label="Start a game by difficulty">
+                            <button type="button" data-difficulty="easy" class="difficulty-btn">
+                                <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">01</span><span class="difficulty-arrow">→</span></span>
+                                <span class="difficulty-copy"><span class="difficulty-name">Easy</span><span class="difficulty-meta">8 × 10 · 10 mines</span></span>
+                            </button>
+                            <button type="button" data-difficulty="medium" class="difficulty-btn">
+                                <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">02</span><span class="difficulty-arrow">→</span></span>
+                                <span class="difficulty-copy"><span class="difficulty-name">Medium</span><span class="difficulty-meta">11 × 13 · 25 mines</span></span>
+                            </button>
+                            <button type="button" data-difficulty="hard" class="difficulty-btn">
+                                <span class="difficulty-topline" aria-hidden="true"><span class="difficulty-index">03</span><span class="difficulty-arrow">→</span></span>
+                                <span class="difficulty-copy"><span class="difficulty-name">Hard</span><span class="difficulty-meta">15 × 17 · 40 mines</span></span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <aside id="game-info" class="game-controls" aria-label="Game controls and status">
                     <div class="game-controls-heading">
                         <div>
                             <p class="panel-eyebrow">Current run</p>
                             <h2>Game status</h2>
                         </div>
-                        <span class="run-status">In progress</span>
+                        <span id="run-status" class="run-status">Ready</span>
                     </div>
                     <div class="stat-grid">
-                        <div class="stat-card"><span class="stat-label">Flags left</span><span id="flags-count" class="stat-value">0</span></div>
-                        <div class="stat-card"><span class="stat-label">Elapsed</span><span id="timer" class="stat-value">0s</span></div>
+                        <div class="stat-card"><span class="stat-label">Flags left</span><span id="flags-count" class="stat-value">—</span></div>
+                        <div class="stat-card"><span class="stat-label">Elapsed</span><span id="timer" class="stat-value">—</span></div>
                     </div>
                     <div class="game-actions">
-                        <button type="button" id="reset-btn" class="game-action">
+                        <button type="button" id="reset-btn" class="game-action" disabled>
                             <svg class="action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 8.5A6.5 6.5 0 1 1 5.4 14M3.5 8.5V4.8m0 3.7h3.7" /></svg>
                             Restart board
                         </button>
-                        <button type="button" id="back-to-menu-btn" class="game-action secondary">
+                        <button type="button" id="back-to-menu-btn" class="game-action secondary" disabled>
                             <svg class="action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="5" height="5" rx="1" /><rect x="11.5" y="3.5" width="5" height="5" rx="1" /><rect x="3.5" y="11.5" width="5" height="5" rx="1" /><rect x="11.5" y="11.5" width="5" height="5" rx="1" /></svg>
                             Change difficulty
                         </button>
                     </div>
                     <p class="board-tip">Reveal a tile with a click. Right-click a tile to mark a suspected mine</p>
                 </aside>
+                </aside>
 
-                <section class="board-panel" aria-labelledby="board-heading">
+                <section id="game-container" class="board-panel" aria-label="Minesweeper game">
                     <header class="board-heading">
                         <div>
                             <p class="panel-eyebrow">Minefield</p>
@@ -2167,9 +3080,10 @@
                     </header>
                     <div id="grid-scroll" role="region" aria-label="Minefield" tabindex="0">
                         <div id="grid"></div>
+                        <p id="board-empty-state">Choose a difficulty to start a new game. Your minefield will appear here</p>
                     </div>
                 </section>
-            </section>
+            </div>
         </div>
 
         <div id="message-overlay" class="modal-overlay hidden">
@@ -2185,9 +3099,10 @@
 
     <script>
         const app = document.getElementById('archive-app');
-        const startScreen = document.getElementById('start-screen');
-        const gameContainer = document.getElementById('game-container');
         const gridElement = document.getElementById('grid');
+        const gridScrollElement = document.getElementById('grid-scroll');
+        const boardEmptyState = document.getElementById('board-empty-state');
+        const runStatusElement = document.getElementById('run-status');
         const flagsCountElement = document.getElementById('flags-count');
         const timerElement = document.getElementById('timer');
         const resetBtn = document.getElementById('reset-btn');
@@ -2235,6 +3150,10 @@
             messageMenuBtn.addEventListener('click', backToMenu);
 
             gridElement.addEventListener('contextmenu', e => e.preventDefault());
+            window.addEventListener('resize', fitGridToBoard);
+            if ('ResizeObserver' in window) {
+                new ResizeObserver(fitGridToBoard).observe(gridScrollElement);
+            }
         }
 
         function startGame(difficulty) {
@@ -2254,12 +3173,17 @@
             updateFlagCount();
             updateTimerDisplay(); // Update display to 0s initially
             clearInterval(timerInterval); // Clear previous timer if any
+            runStatusElement.textContent = 'Ready';
+            resetBtn.disabled = false;
+            backToMenuBtn.disabled = false;
+            boardEmptyState.classList.add('hidden');
+            difficultyButtons.forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.difficulty === difficulty));
+            });
 
             createGridData();
             renderGrid();
 
-            startScreen.classList.add('hidden');
-            gameContainer.classList.remove('hidden');
             messageOverlay.classList.add('hidden');
         }
 
@@ -2269,10 +3193,37 @@
 
         function backToMenu() {
             clearInterval(timerInterval);
-            gameContainer.classList.add('hidden');
             messageOverlay.classList.add('hidden');
-            startScreen.classList.remove('hidden');
+            currentDifficulty = null;
+            rows = cols = mineCount = undefined;
+            grid = [];
+            gridElement.replaceChildren();
+            app.removeAttribute('data-difficulty');
+            boardEmptyState.classList.remove('hidden');
+            runStatusElement.textContent = 'Ready';
+            flagsCountElement.textContent = '—';
+            timerElement.textContent = '—';
+            resetBtn.disabled = true;
+            backToMenuBtn.disabled = true;
+            difficultyButtons.forEach(button => button.setAttribute('aria-pressed', 'false'));
             updateLeaderboardDisplay();
+        }
+
+        function fitGridToBoard() {
+            if (!rows || !cols || !gridElement.children.length) return;
+            const frameStyle = getComputedStyle(gridScrollElement);
+            const horizontalPadding = parseFloat(frameStyle.paddingInlineStart) + parseFloat(frameStyle.paddingInlineEnd);
+            const verticalPadding = parseFloat(frameStyle.paddingBlockStart) + parseFloat(frameStyle.paddingBlockEnd);
+            const usableWidth = Math.max(0, gridScrollElement.clientWidth - horizontalPadding);
+            const usableHeight = Math.max(0, gridScrollElement.clientHeight - verticalPadding);
+            const size = Math.max(1, Math.min(42, Math.floor(Math.min(
+                usableWidth / (cols + Math.max(0, cols - 1) * 0.1),
+                usableHeight / (rows + Math.max(0, rows - 1) * 0.1)
+            ))));
+            const gap = Math.min(4, Math.max(0, Math.round(size * 0.1)));
+            app.style.setProperty('--ms-cell-size', `${size}px`);
+            app.style.setProperty('--ms-cell-gap', `${gap}px`);
+            app.style.setProperty('--ms-cell-font-size', `${Math.max(3, Math.round(size * 0.58))}px`);
         }
 
         function createGridData() {
@@ -2354,6 +3305,7 @@
                     gridElement.appendChild(cell);
                 }
             }
+            fitGridToBoard();
         }
 
        function updateCellAppearance(cell, r, c) {
@@ -2495,6 +3447,7 @@
         function endGame(won, hitRow = -1, hitCol = -1) {
             gameOver = true;
             clearInterval(timerInterval);
+            runStatusElement.textContent = won ? 'Complete' : 'Mine hit';
 
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
@@ -2538,6 +3491,7 @@
         function startTimer() {
             clearInterval(timerInterval);
             timeElapsed = 0;
+            runStatusElement.textContent = 'In progress';
             updateTimerDisplay();
             timerInterval = setInterval(() => {
                 timeElapsed++;
