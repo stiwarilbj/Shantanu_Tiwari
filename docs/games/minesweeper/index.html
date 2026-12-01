@@ -4721,10 +4721,20 @@
             updateCustomFlagLimit();
 
             gridElement.addEventListener('contextmenu', e => e.preventDefault());
-            window.addEventListener('resize', fitGridToBoard);
+            window.addEventListener('resize', scheduleGridFit);
             if ('ResizeObserver' in window) {
-                new ResizeObserver(fitGridToBoard).observe(gridScrollElement);
+                new ResizeObserver(scheduleGridFit).observe(gridScrollElement);
             }
+        }
+
+        let gridFitFrame = 0;
+
+        function scheduleGridFit() {
+            if (gridFitFrame) cancelAnimationFrame(gridFitFrame);
+            gridFitFrame = requestAnimationFrame(() => {
+                gridFitFrame = 0;
+                fitGridToBoard();
+            });
         }
 
         function updateCustomFlagLimit() {
