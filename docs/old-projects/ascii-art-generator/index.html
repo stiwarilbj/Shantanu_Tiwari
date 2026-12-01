@@ -216,6 +216,62 @@
         #archive-app .settings-panel label[for] {
             cursor: pointer;
         }
+        #archive-app .character-ramp-help {
+            color: #637b96;
+            font-size: 0.78rem;
+            line-height: 1.45;
+        }
+        #archive-app .character-ramp-preview {
+            overflow: hidden;
+            border: 1px solid #d5e3f2;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(232, 243, 255, 0.9));
+            padding: 0.65rem;
+        }
+        #archive-app .character-ramp-track {
+            display: flex;
+            gap: 0.25rem;
+            overflow-x: auto;
+            padding: 0.15rem 0 0.35rem;
+            scrollbar-width: thin;
+        }
+        #archive-app .character-ramp-chip {
+            display: grid;
+            flex: 0 0 1.65rem;
+            height: 1.8rem;
+            place-items: center;
+            border: 1px solid #c7d8e9;
+            border-radius: 0.4rem;
+            background: #fff;
+            color: #24384e;
+            font: 700 0.95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        #archive-app .character-ramp-chip.is-space {
+            background: repeating-linear-gradient(135deg, #f3f7fb, #f3f7fb 4px, #e1eaf4 4px, #e1eaf4 8px);
+            color: #536d87;
+            font-size: 0.52rem;
+            letter-spacing: 0.02em;
+        }
+        #archive-app .character-ramp-customize {
+            border: 1px solid #a9c5e2;
+            border-radius: 0.55rem;
+            background: #edf5fd;
+            color: #245b91;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 650;
+            padding: 0.48rem 0.7rem;
+            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+        }
+        #archive-app .character-ramp-customize:hover {
+            transform: translateY(-1px);
+            border-color: #79a7d3;
+            background: #e1effd;
+        }
+        #archive-app .character-ramp-error {
+            color: #b42318;
+            font-size: 0.78rem;
+        }
         #archive-app .settings-panel input[type="range"] {
             height: 6px;
             background: #d7e3f0;
@@ -360,6 +416,34 @@
         }
         .dark #archive-app .advanced-chevron {
             border-color: #a6c6e7;
+        }
+        .dark #archive-app .character-ramp-help {
+            color: #9eb4cc;
+        }
+        .dark #archive-app .character-ramp-preview {
+            border-color: #405873;
+            background: linear-gradient(135deg, rgba(27, 43, 62, 0.94), rgba(24, 54, 78, 0.9));
+        }
+        .dark #archive-app .character-ramp-chip {
+            border-color: #526b86;
+            background: #172334;
+            color: #e4effb;
+        }
+        .dark #archive-app .character-ramp-chip.is-space {
+            background: repeating-linear-gradient(135deg, #25384d, #25384d 4px, #31475f 4px, #31475f 8px);
+            color: #d5e3f2;
+        }
+        .dark #archive-app .character-ramp-customize {
+            border-color: #4c6e91;
+            background: #253d58;
+            color: #c5e0fc;
+        }
+        .dark #archive-app .character-ramp-customize:hover {
+            border-color: #739dc5;
+            background: #304c6b;
+        }
+        .dark #archive-app .character-ramp-error {
+            color: #ff9b91;
         }
 
     </style>
@@ -774,20 +858,38 @@
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
                     <h2 class="text-lg font-semibold mb-2">Character Set</h2>
+                    <p class="character-ramp-help">Choose a ready-made shading style or create a character ramp. Darker pixels use the characters on the left; brighter pixels use the characters on the right.</p>
                     <div>
-                        <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Set:</label>
+                        <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset:</label>
                         <select id="charSet" name="charSet" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
-                            <option value="detailed">Detailed</option>
-                            <option value="standard">Standard</option>
-                            <option value="blocks">Blocks</option>
+                            <option value="detailed">Detailed ASCII</option>
+                            <option value="standard">Standard ASCII</option>
+                            <option value="blocks">Block shading</option>
                             <option value="binary">Binary</option>
-                            <option value="hex">Hex</option>
-                            <option value="manual">Manual</option>
+                            <option value="hex">Hexadecimal</option>
+                            <option value="manual">Custom ramp</option>
                         </select>
                     </div>
-                     <div id="manualCharsetInput" class="hidden"> <label for="manualChars" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Manual Characters (darkest to lightest):</label>
-                        <input type="text" id="manualChars" name="manualChars" class="mt-1 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
+                    <p id="charSetDescription" class="character-ramp-help" aria-live="polite"></p>
+                    <div class="character-ramp-preview">
+                        <div class="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                            <span>Dark pixels</span>
+                            <span id="charRampCount" class="font-normal" aria-live="polite"></span>
+                            <span>Light pixels</span>
+                        </div>
+                        <div id="charRampPreview" class="character-ramp-track" role="group" aria-label="Character brightness ramp, darkest to lightest"></div>
                     </div>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input id="reverseCharRamp" name="reverseCharRamp" type="checkbox" class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <span><span class="font-medium">Reverse brightness mapping</span><span class="character-ramp-help block">Use light characters for dark pixels and dark characters for bright pixels.</span></span>
+                    </label>
+                    <div id="manualCharsetInput" class="hidden space-y-2 rounded-lg border border-blue-100 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-900/30">
+                        <label for="manualChars" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Your characters, darkest to lightest:</label>
+                        <input type="text" id="manualChars" name="manualChars" aria-describedby="manualCharsHelp manualCharsError" class="mt-1 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
+                        <p id="manualCharsHelp" class="character-ramp-help">Type or paste a sequence. Spaces are allowed, and repeated characters give that tone more weight.</p>
+                        <p id="manualCharsError" class="character-ramp-error hidden" aria-live="polite">Add at least two characters to make a usable ramp.</p>
+                    </div>
+                    <button type="button" id="customizeCharRamp" class="character-ramp-customize">Customize this preset</button>
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
@@ -881,6 +983,12 @@
         const charSetSelect = document.getElementById('charSet');
         const manualCharsetInputDiv = document.getElementById('manualCharsetInput');
         const manualCharsInput = document.getElementById('manualChars');
+        const manualCharsError = document.getElementById('manualCharsError');
+        const reverseCharRampCheckbox = document.getElementById('reverseCharRamp');
+        const charSetDescription = document.getElementById('charSetDescription');
+        const charRampPreview = document.getElementById('charRampPreview');
+        const charRampCount = document.getElementById('charRampCount');
+        const customizeCharRampButton = document.getElementById('customizeCharRamp');
         const edgeDetectionSelect = document.getElementById('edgeDetection');
         const sobelOptionsDiv = document.getElementById('sobelOptions');
         const dogOptionsDiv = document.getElementById('dogOptions');
@@ -900,6 +1008,14 @@
             hex:      " 0123456789ABCDEF",
             manual:   "@%#*+=-:. "
         };
+        const charSetDescriptions = {
+            detailed: "A broad ASCII ramp gives photos more tonal steps and fine texture.",
+            standard: "A familiar, compact ASCII ramp for a clean balance of detail and readability.",
+            blocks: "Block characters create bold, poster-like shading.",
+            binary: "Two tones make a crisp, high-contrast result.",
+            hex: "Hexadecimal characters create a technical, number-based texture.",
+            manual: "Your custom sequence sets exactly which symbols represent each brightness level."
+        };
 
         let currentImage = null;
         const defaultSettings = {
@@ -914,6 +1030,7 @@
             ditherAlgorithm: 'floyd',
             charSet: 'detailed',
             manualChars: charSets.manual,
+            reverseCharRamp: false,
             edgeDetection: 'none',
             sobelThreshold: 50,
             dogThreshold: 20,
@@ -995,7 +1112,8 @@
                 enableDithering: enableDitheringCheckbox.checked,
                 ditherAlgorithm: ditherAlgorithmSelect.value,
                 charSet: charSetSelect.value,
-                manualChars: manualCharsInput.value || charSets.manual,
+                manualChars: manualCharsInput.value,
+                reverseCharRamp: reverseCharRampCheckbox.checked,
                 edgeDetection: edgeDetectionSelect.value,
                 sobelThreshold: parseInt(sobelThresholdSlider.value, 10),
                 dogThreshold: parseInt(dogThresholdSlider.value, 10),
@@ -1028,7 +1146,9 @@
             ditherAlgorithmSelect.disabled = !defaultSettings.enableDithering;
             charSetSelect.value = defaultSettings.charSet;
             manualCharsInput.value = defaultSettings.manualChars;
+            reverseCharRampCheckbox.checked = defaultSettings.reverseCharRamp;
             manualCharsetInputDiv.classList.toggle('hidden', defaultSettings.charSet !== 'manual');
+            updateCharacterRampPreview();
 
             edgeDetectionSelect.value = defaultSettings.edgeDetection;
             edgeDetectionSelect.disabled = false;
@@ -1210,20 +1330,56 @@
             return (index + 0.5) * (255 / rampLength);
         }
 
-        function mapGrayToChar(gray, charRamp, ignoreWhite) {
+        function buildCharacterRamp(settings) {
+            const source = settings.charSet === 'manual'
+                ? settings.manualChars
+                : (charSets[settings.charSet] || charSets.standard);
+            const ramp = Array.from(source || '');
+            if (settings.charSet !== 'manual') ramp.reverse();
+            if (settings.reverseCharRamp) ramp.reverse();
+            return ramp;
+        }
+
+        function updateCharacterRampPreview() {
+            const settings = getSettings();
+            const ramp = buildCharacterRamp(settings);
+            const isCustom = settings.charSet === 'manual';
+            const isValid = !isCustom || ramp.length >= 2;
+
+            manualCharsetInputDiv.classList.toggle('hidden', !isCustom);
+            manualCharsInput.setAttribute('aria-invalid', String(!isValid));
+            manualCharsError.classList.toggle('hidden', isValid);
+            customizeCharRampButton.textContent = isCustom ? 'Edit custom characters' : 'Customize this preset';
+            charSetDescription.textContent = charSetDescriptions[settings.charSet] || charSetDescriptions.standard;
+            charRampCount.textContent = `${ramp.length} ${ramp.length === 1 ? 'character' : 'characters'}${settings.reverseCharRamp ? ' · reversed' : ''}`;
+
+            charRampPreview.replaceChildren();
+            for (const character of ramp) {
+                const chip = document.createElement('span');
+                const isSpace = character === ' ';
+                chip.className = `character-ramp-chip${isSpace ? ' is-space' : ''}`;
+                chip.textContent = isSpace ? 'SP' : character;
+                chip.title = isSpace ? 'Space character' : character;
+                chip.setAttribute('aria-hidden', 'true');
+                charRampPreview.appendChild(chip);
+            }
+            charRampPreview.setAttribute('aria-label', `Character ramp from darkest pixel to brightest pixel: ${ramp.map(character => character === ' ' ? 'space' : character).join(' ')}`);
+        }
+
+        function mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex = charRamp.length - 1) {
             const rampLength = charRamp.length;
             const whiteThreshold = 250;
             gray = Math.max(0, Math.min(255, gray));
 
             const closestIndex = findClosestCharIndex(gray, rampLength);
 
-            if (ignoreWhite && closestIndex === rampLength - 1 && gray >= whiteThreshold) {
+            if (ignoreWhite && closestIndex === whiteIndex && gray >= whiteThreshold) {
                  return ' ';
             }
             return charRamp[closestIndex];
         }
 
-        function applyDithering(imageData, algorithm, charRamp, ignoreWhite) {
+        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex) {
             const width = imageData.width;
             const height = imageData.height;
             const data = imageData.data;
@@ -1256,7 +1412,7 @@
                         const newGray = getGrayValueForCharIndex(closestIndex, rampLength);
                         const error = oldGray - newGray;
 
-                        if (ignoreWhite && closestIndex === rampLength - 1 && oldGray >= 250) {
+                        if (ignoreWhite && closestIndex === whiteIndex && oldGray >= 250) {
                              finalChar = ' ';
                         } else {
                              finalChar = charRamp[closestIndex];
@@ -1278,13 +1434,13 @@
                     } else if (algorithm === 'noise') {
                         const noiseFactor = 30;
                         const noisyGray = oldGray + (Math.random() - 0.5) * noiseFactor;
-                        finalChar = mapGrayToChar(noisyGray, charRamp, ignoreWhite);
+                        finalChar = mapGrayToChar(noisyGray, charRamp, ignoreWhite, whiteIndex);
                     } else if (algorithm === 'ordered') {
                         const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
                         const thresholdedGray = oldGray + threshold;
-                        finalChar = mapGrayToChar(thresholdedGray, charRamp, ignoreWhite);
+                        finalChar = mapGrayToChar(thresholdedGray, charRamp, ignoreWhite, whiteIndex);
                     } else {
-                         finalChar = mapGrayToChar(oldGray, charRamp, ignoreWhite);
+                         finalChar = mapGrayToChar(oldGray, charRamp, ignoreWhite, whiteIndex);
                     }
                     rowString += finalChar;
                 }
@@ -1317,9 +1473,13 @@
                 }
 
                 const settings = getSettings();
-
-                const chars = (settings.charSet === 'manual' ? settings.manualChars : charSets[settings.charSet]) || charSets.standard;
-                const charRamp = chars.split("").reverse().join("");
+                const charRamp = buildCharacterRamp(settings);
+                if (charRamp.length < 2) {
+                    updateCharacterRampPreview();
+                    asciiOutputPre.textContent = 'Add at least two characters to use a custom ramp.';
+                    return;
+                }
+                const whiteIndex = charRamp.length - 1;
 
                 const charAspectRatio = 0.6;
                 const targetWidth = settings.outputWidth;
@@ -1350,7 +1510,7 @@
 
                 let asciiString = "";
                 if (settings.enableDithering && !isEdgeDetected) {
-                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite);
+                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex);
                 } else {
                     const data = imageData.data;
                     for (let y = 0; y < targetHeight; y++) {
@@ -1358,7 +1518,7 @@
                         for (let x = 0; x < targetWidth; x++) {
                             const i = (y * targetWidth + x) * 4;
                             const gray = data[i];
-                            rowString += mapGrayToChar(gray, charRamp, settings.ignoreWhite);
+                            rowString += mapGrayToChar(gray, charRamp, settings.ignoreWhite, whiteIndex);
                         }
                         asciiString += rowString + "\n";
                     }
@@ -1485,7 +1645,7 @@
         [
             outputWidthSlider, brightnessSlider, contrastSlider, blurSlider,
             ignoreWhiteCheckbox, invertColorsCheckbox, enableDitheringCheckbox,
-            ditherAlgorithmSelect, charSetSelect, manualCharsInput, edgeDetectionSelect
+            ditherAlgorithmSelect, edgeDetectionSelect
         ].forEach(control => {
             const eventType = (control.type === 'range' && control !== sobelThresholdSlider && control !== dogThresholdSlider && control !== zoomSlider) ? 'change' : 'change';
              if (control !== zoomSlider) {
@@ -1500,6 +1660,29 @@
 
         charSetSelect.addEventListener('change', (e) => {
             manualCharsetInputDiv.classList.toggle('hidden', e.target.value !== 'manual');
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        manualCharsInput.addEventListener('input', () => {
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        reverseCharRampCheckbox.addEventListener('change', () => {
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        customizeCharRampButton.addEventListener('click', () => {
+            const selected = charSetSelect.value;
+            if (selected !== 'manual') {
+                manualCharsInput.value = Array.from(charSets[selected] || charSets.standard).reverse().join('');
+            }
+            charSetSelect.value = 'manual';
+            manualCharsetInputDiv.classList.remove('hidden');
+            manualCharsInput.focus();
+            updateCharacterRampPreview();
             processAndGenerateASCII();
         });
 
