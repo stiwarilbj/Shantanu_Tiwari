@@ -6,7 +6,7 @@ export const groups = [
       ['Top bar → Project Lab', [
         ['Project Lab', 'Returns to the site homepage.'],
         ['Search projects and sections', 'Type a name and open a suggestion. Use the arrow keys to move through results, Enter to open one, and Escape to close the list.'],
-        ['Experiments, Learning, Games, Old Projects', 'Select a section name to open it. Hover or use the keyboard to reach its project links and Filler page. On a narrow screen, open Menu first.'],
+        ['Experiments, Learning, Games, Old Projects', 'Select a section name to open it. Hover or use the keyboard to reach its project links. On a narrow screen, open Menu first.'],
       ]],
       ['Simulator header', [
         ['Blob icon and World', 'Open the simulation field, playback controls, and generation timeline.'],
@@ -73,13 +73,14 @@ export const groups = [
         ['Show refuges', 'Draw an outline around the safe refuge area at the edges of the field. This changes the display only.'],
         ['View options → Fit board and Overhead', 'Fit board resets the camera to show the field. Overhead looks straight down and stops following the selected blob.'],
         ['View options → Full screen', 'Expand the field to fill the screen. Use Exit full screen or Escape to return.'],
-        ['View options → Creatures', 'Open or close Creature Details.'],
+        ['View options → Creatures', 'Open or close Creature Details. Click outside the panel or use Close creature details to dismiss it'],
         ['View options → Graphics', 'Pick Auto, Full, or Efficient to balance detail and drawing speed. Canvas view appears if the board uses its 2D fallback.'],
         ['View options → Dim other species and HUD', 'Dim other species fades the other blobs when you pick a species in Current Generation Stats. HUD shows the field counts, including how many blobs have made it home.'],
       ]],
       ['World → Playback, beneath the board', [
         ['Previous day and Next day', 'Move one generation back or forward when that day is available. Returning to a paused live day keeps its progress.'],
         ['Play, Pause, and Replay day', 'Start or pause live play or a replay. At the end of a replay, the same button restarts that day.'],
+        ['Space shortcut', 'With the World surface focused, press Space to play or pause. Inputs, links, and buttons keep their normal keyboard behavior.'],
         ['Play through generations', 'Keep going into the next day when the current one ends, even when the last replay leads into a live day. Pause also works while the next replay is loading.'],
         ['Add generations', 'At the last scheduled day, use the button above the playback controls to give the same run more days. Select Add and play to start the next unfinished day.'],
         ['Viewing speed', 'Open the clock or multiplier button beside Quick Sim. Pick 1×, 2×, 4×, or 8×, or use the slider for a speed from 0.125× to 8×. This changes playback speed for live days and replays.'],
@@ -95,13 +96,13 @@ export const groups = [
         ['Quick Sim or Progress', 'Complete several generations in the background or check a batch that is already running.'],
       ]],
       ['World → Creature Details', [
-        ['Creature', 'Choose a living blob by ID or select one directly on the field. Close creature details hides the panel.'],
+        ['Creature', 'Choose a living blob by ID or select one directly on the field. Use Close creature details or click outside the panel to dismiss it'],
         ['Copy stats', 'Copies the creature’s ID, species, day, speed, size, and sense range as plain text. If clipboard access fails, copy the text shown in the panel.'],
         ['State, Foraging decision, and remaining energy', 'See what the blob is doing, why it chose that action when a reason is available, and how much energy it has left. Returning blobs also show the distance to refuge.'],
         ['Age, Food credits, Speed, Size, and Sense range', 'Read the creature’s current age, meals earned, and three inherited traits at the displayed moment.'],
         ['Travel rate, Body radius, and Energy cost', 'See its actual movement speed, body radius in field units, and the cost of moving under the current rules.'],
         ['Born and Parent or Parents', 'Show the birth day and the IDs of known parents.'],
-        ['Filter creature events', 'Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers. Select a replay event to jump to its time.'],
+        ['Filter creature events', 'Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers. Select a replay event to pause at its time.'],
       ]],
       ['World → Generations and Current Generation Stats', [
         ['Generation tiles', 'Open a day by selecting its tile. Use the arrow keys to move between tiles and Home or End to reach the first or latest completed day. A day with only a forecast has no recorded replay yet.'],

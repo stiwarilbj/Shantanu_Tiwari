@@ -346,6 +346,7 @@ test('live generations end when settled and Quick Sim stops at the extinction ti
   await speed.click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   const runStatus = page.getByRole('button', { name: 'Run options' })
+  const through = page.getByRole('button', { name: 'Play through generations' })
   await expect(runStatus).toHaveText('Day 1 / 10 · Final')
   await expect(page.getByRole('progressbar', { name: 'Current day elapsed' })).toHaveAttribute('aria-valuemax', '5')
   await page.getByRole('button', { name: 'Next day' }).click()
@@ -355,16 +356,22 @@ test('live generations end when settled and Quick Sim stops at the extinction ti
   await expect(page.getByRole('heading', { name: 'Population extinct' })).toBeVisible()
   await expect(batchStatus(page, 'Saved through')).toHaveText('Day 4')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
+  const follow = page.getByRole('button', { name: 'Follow creature', exact: true })
+  await expect(follow).toBeDisabled()
   const tile = page.getByRole('button', { name: /Extinct on Day 4/ })
   await expect(tile.locator('svg')).toBeVisible()
   await expect(tile.locator('xpath=preceding-sibling::*[1]')).toHaveAttribute('data-day', '4')
   await expect(dayTile(page, 5)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Next day' })).toBeDisabled()
+  await expect(through).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Quick Sim', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'More Generations' })).toHaveCount(0)
 
   await dayTile(page, 3).click()
+  await expect(follow).toBeEnabled()
+  await expect(through).toBeEnabled()
   await tile.click()
+  await expect(follow).toBeDisabled()
   const time = page.getByRole('slider', { name: 'Replay time' })
   await expect(time).toHaveValue('6.7')
   await page.reload()
@@ -431,6 +438,23 @@ test('speed presets accelerate live days and replay @pages', async ({ page }) =>
   await play.click()
   await expect.poll(async () => Number(await time.inputValue()), { timeout:2200 }).toBeGreaterThan(5)
   await expect(time).toHaveAttribute('max', '10')
+})
+
+test('Space toggles playback when the World surface itself has focus @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page, '10', () => fixedDay(page, '10'))
+  const world = page.locator('.world')
+  const play = page.getByRole('button', { name:'Play', exact:true })
+  const pause = page.getByRole('button', { name:'Pause', exact:true })
+
+  await world.focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(play).toBeVisible()
+  await play.focus()
+  await page.keyboard.press('Space')
+  await expect(pause).toBeVisible()
 })
 
 for (const touch of [false, true]) {
@@ -784,6 +808,15 @@ test('outside clicks dismiss World popups while hover and camera drags leave the
   await expect(details).toBeVisible()
   await clickBoard()
   await expect(details).toBeHidden()
+
+  await view.click()
+  await page.getByRole('button', { name: 'Creatures', exact: true }).click()
+  await expect(details).toBeVisible()
+  await layers.click()
+  await expect(details).toBeHidden()
+  await expect(page.getByRole('group', { name: 'Layer controls' })).toBeVisible()
+  await clickBoard()
+  await expect(layers).toHaveAttribute('aria-expanded', 'false')
 
   await quickThrough(page, 1)
   await page.getByRole('button', { name: 'Watch last day' }).click()
@@ -2896,6 +2929,37 @@ test('discarding a settings draft clears its species removal undo', async ({ pag
   await expect(orange).toHaveCount(1)
 })
 
+test('species reorder controls only reorder the draft and disable at list edges', async ({ page }) => {
+  await openSimulator(page)
+  await page.getByRole('button', { name: 'Simulation Settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+  const tabs = settings.locator('.species-tab')
+  const blue = settings.getByRole('button', { name: /^Blue/ })
+  await settings.getByText('Species actions', { exact: true }).click()
+
+  const moveLeft = settings.getByRole('button', { name: 'Move left', exact: true })
+  const moveRight = settings.getByRole('button', { name: 'Move right', exact: true })
+  const speciesCount = await tabs.count()
+  await blue.click()
+  await expect(moveLeft).toBeDisabled()
+  await expect(moveRight).toBeEnabled()
+
+  for (let i = 1; i < speciesCount; i++) await moveRight.click()
+  await expect(tabs.nth(speciesCount - 1)).toContainText('Blue')
+  await expect(moveLeft).toBeEnabled()
+  await expect(moveRight).toBeDisabled()
+  await expect(moveLeft).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await expect(tabs.nth(speciesCount - 2)).toContainText('Blue')
+  for (let i = 2; i < speciesCount; i++) await moveLeft.click()
+  await expect(tabs.first()).toContainText('Blue')
+  await expect(moveLeft).toBeDisabled()
+  await expect(moveRight).toBeEnabled()
+  await expect(moveRight).toBeFocused()
+  await expect(settings).toBeVisible()
+})
+
 test('Undo restores a removed species after adding a replacement @pages', async ({ page }) => {
   await openSimulator(page)
   await page.getByRole('button', { name: 'Simulation Settings' }).click()
@@ -4206,6 +4270,30 @@ test('replay shows food credits without refills and refuge distance while return
   await expect(distance).toHaveCount(0)
 })
 
+test('choosing a Creature Details event pauses the replay at that event @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRefugeFixture(page)
+  await quickThrough(page, 1)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 1')
+  await page.getByRole('button', { name:'Watch last day' }).click()
+  await page.getByRole('button', { name:'View options' }).click()
+  await page.getByRole('button', { name:'Creatures', exact:true }).click()
+
+  const details = page.getByRole('complementary', { name:'Creature details' })
+  await details.getByRole('combobox', { name:'Creature', exact:true }).selectOption('1')
+  const replayTime = page.getByRole('slider', { name:'Replay time' })
+  await replayTime.fill('0.7')
+  const event = details.getByRole('button', { name:/Ate a plant/ }).first()
+  await expect(event).toBeVisible()
+  const eventTime = Number((await event.locator('time').innerText()).replace(' s', ''))
+
+  await page.getByRole('button', { name:'Play', exact:true }).click()
+  await expect(page.getByRole('button', { name:'Pause', exact:true })).toBeVisible()
+  await event.click()
+  await expect(page.getByRole('button', { name:'Play', exact:true })).toBeVisible()
+  await expect.poll(async () => Math.abs(Number(await replayTime.inputValue()) - eventTime)).toBeLessThanOrEqual(0.025)
+})
+
 test('Creature Details copies the selected creature and day as plain text @pages', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await openSimulator(page)
@@ -4855,6 +4943,44 @@ test('a manual step ending the day saves only the completed result', async ({ pa
   await page.reload()
   await expect(dayTile(page, 1)).toHaveCount(1)
   await expect.poll(() => savedManualProgress(page)).toEqual({ tick: null, days: [1] })
+})
+
+test('Step one tick waits for a live playback update and saves the extra step @pages', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args)
+        this.addEventListener('message', event => {
+          if (event.data.type !== 'advanced' || !window.holdLiveAdvance) return
+          event.stopImmediatePropagation()
+          window.releaseLiveAdvance = () => {
+            window.holdLiveAdvance = false
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }))
+          }
+        })
+      }
+    }
+  })
+  await openSimulator(page)
+  await startRun(page, '10', () => fixedDay(page))
+  const elapsed = page.getByRole('progressbar', { name: 'Current day elapsed' })
+  await page.evaluate(() => { window.holdLiveAdvance = true })
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => !!window.releaseLiveAdvance)).toBe(true)
+
+  const liveTime = Number(await elapsed.getAttribute('aria-valuenow'))
+  expect(liveTime).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Paused')
+  await page.evaluate(() => window.releaseLiveAdvance())
+
+  await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow')), { timeout: 5000 }).toBeCloseTo(liveTime + 0.1)
+  await expect.poll(() => savedManualProgress(page)).toEqual({ tick: Math.round(liveTime * 10) + 1, days: [] })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Paused')
+  await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow'))).toBeCloseTo(liveTime + 0.1)
 })
 
 test('playback actions disable advancing at dusk and work again on the next day', async ({ page }) => {

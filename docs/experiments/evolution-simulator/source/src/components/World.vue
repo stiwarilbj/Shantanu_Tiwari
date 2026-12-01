@@ -21,7 +21,7 @@ import TraitAdjustment from './TraitAdjustment.vue'
 const props = defineProps({ active: Boolean, covered: Boolean })
 const lab = useLab()
 const emit = defineEmits(['reroll', 'fullscreen-change'])
-const board = ref(), surface = ref(), fullscreenActive = ref(false), playbackActions = ref()
+const board = ref(), surface = ref(), detailsPanel = ref(), fullscreenActive = ref(false), playbackActions = ref()
 const layersButton = ref(), viewButton = ref(), speedButton = ref()
 const toolButtons = { layers: layersButton, 'layer-options': layersButton, view: viewButton, player: playbackActions, rate: speedButton }
 const tool = ref(null), camera = ref('board'), quality = ref('auto'), details = ref(false)
@@ -115,6 +115,7 @@ const speedRange = computed(() => layers.value.speed ? runSpeedRange(lab.run) : 
 const quickLabel = computed(() => lab.batch && lab.batch.label !== 'Preparing' ? 'Progress' : 'Quick Sim')
 const replayCanSeek = computed(() => lab.replay && !lab.loading)
 const canAdvanceDay = computed(() => !!lab.frame && !lab.dayEnded && !lab.loading && (lab.replay || lab.canEnterLive))
+const canContinueThrough = computed(() => !!lab.batch || lab.canEnterLive || lab.replay && lab.viewing < lab.completed)
 function select(id) {
   lab.selected = id
   lab.following = id != null
@@ -129,12 +130,14 @@ function follow() {
   if (lab.following) { lab.following = false; return }
   const candidate = living.value.find(b => b.id===lab.selected) ?? living.value[0]
   if (candidate) select(candidate.id)
-  else details.value = true
 }
 function toggle(name) { tool.value = tool.value === name ? null : name }
 useOutsideClick(() => props.active && !!tool.value,
   target => surface.value?.contains(target) && target.closest('[data-world-tool]'),
   () => { tool.value = null })
+useOutsideClick(() => props.active && details.value,
+  target => detailsPanel.value?.contains(target),
+  () => { details.value = false })
 function closeTool() {
   const trigger = toolButtons[tool.value]?.value
   tool.value = null
@@ -177,7 +180,7 @@ function shortcuts(event) {
     closeTool()
     return
   }
-  if (/INPUT|BUTTON|SELECT|TEXTAREA|A/.test(event.target.tagName)) return
+  if (event.target instanceof Element && event.target.closest('input,button,select,textarea,a,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) return
   if (event.code === 'Space') { event.preventDefault(); lab.play() }
   if (event.key === 'Escape') details.value=false
 }
@@ -185,6 +188,10 @@ function endDay() {
   if (lab.replay) { lab.stopPlayback(); lab.seek(lab.displayDuration) }
   else lab.simulate(lab.liveDay,'Finish Day')
   tool.value=null
+}
+function seekEvent(time) {
+  lab.stopPlayback()
+  lab.seek(time)
 }
 const speciesButton = ref()
 function eventName(e) {
@@ -253,7 +260,8 @@ defineExpose({ select, overhead })
           :disabled="!lab.canChangeSpecies && !lab.replay" @click="lab.openSpecies()">Species</button>
         <button ref="layersButton" class="icon" data-world-tool aria-label="Layers" :aria-expanded="tool==='layers' || tool==='layer-options'"
           @click="tool = tool==='layers' || tool==='layer-options' ? null : 'layers'"><Layers :size="23"/></button>
-        <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following" :disabled="lab.loading || !lab.frame" @click="follow"><Video :size="23"/></button>
+        <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following"
+          :disabled="lab.loading || !lab.frame || (!living.length && !lab.following)" @click="follow"><Video :size="23"/></button>
         <button ref="viewButton" class="icon view-menu-button" data-world-tool aria-label="View options" :aria-expanded="tool==='view'" @click="toggle('view')"><Ellipsis :size="21"/></button>
       </div>
       <div v-if="tool==='layers'" class="layer-panel pop" role="group" aria-label="Layer controls" data-world-tool>
@@ -320,7 +328,8 @@ defineExpose({ select, overhead })
           </button>
           <button class="icon" aria-label="Next day" :disabled="!lab.canMoveNext || lab.loading" @click="lab.moveDay(1)"><ChevronRight :size="19"/></button>
         </div>
-        <button class="icon through" aria-label="Play through generations" :aria-pressed="lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
+        <button class="icon through" aria-label="Play through generations" :aria-pressed="lab.through"
+          :disabled="!canContinueThrough && !lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
       </div>
       <div class="player-actions">
         <button class="quick" :disabled="!!lab.extinctDay && !lab.batch" @click="lab.modal=lab.batch ? 'quick-progress' : 'quick'"><FastForward :size="15" fill="currentColor"/>{{ quickLabel }}</button>
@@ -344,7 +353,7 @@ defineExpose({ select, overhead })
       </div>
       <div v-if="tool==='player'" class="pop player-menu" data-world-tool>
         <button :disabled="!canAdvanceDay" @click="endDay">{{ lab.replay ? 'Go to end' : 'Finish Day' }}</button>
-        <button :disabled="!canAdvanceDay" @click="lab.stepOnce(); tool=null">Step one tick</button>
+        <button :disabled="!lab.canStep" @click="lab.stepOnce(); tool=null">Step one tick</button>
         <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
         <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
         <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
@@ -352,7 +361,7 @@ defineExpose({ select, overhead })
         <button type="button" @click="lab.modal='library'; tool=null">Load World</button>
         <button :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null"><RotateCcw :size="14" aria-hidden="true"/> Reset World</button>
       </div>
-      <aside v-if="details" class="details" aria-label="Creature details">
+      <aside v-if="details" ref="detailsPanel" class="details" aria-label="Creature details">
         <header><strong>{{ visible ? (species?.name+' · #'+visible.id) : 'Creatures' }}</strong><button class="icon" aria-label="Close creature details" @click="details=false"><X :size="19"/></button></header>
         <label>Creature <select :value="lab.selected ?? ''" @change="select(Number($event.target.value) || null)">
           <option value="">Choose a creature</option>
@@ -386,7 +395,7 @@ defineExpose({ select, overhead })
             <option v-for="[type,label] in [['all','All events'],['plant','Plants'],['prey','Hunts'],['home','Refuge'],['death','Deaths'],['birth','Births'],['traits','Trait adjustments'],['introduced','Introductions'],['transferred','Species transfers']]" :key="type" :value="type">{{ label }}</option>
           </select>
           <p v-if="!visibleEvents.length" class="quiet">No matching events at this point in the day.</p>
-          <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="lab.seek(event.time)">
+          <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="seekEvent(event.time)">
             <time>{{ format(event.time) }} s</time>{{ eventName(event) }}
           </button>
         </template>

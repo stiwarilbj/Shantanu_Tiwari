@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake | Project Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        #archive-app {
+            --bg-color-light: #f0f0f0;
+            --text-color-light: #333;
+            --border-color-light: #ccc;
+            --accent-color-light: #4CAF50;
+            --accent-hover-light: #45a049;
+            --canvas-bg-light: #e0e0e0;
+            --snake-color-light: #333;
+            --food-apple-light: #ff0000;
+            --food-orange-light: #ffa500;
+            --food-eggplant-light: #8a2be2;
+            --wall-color-light: #555;
+            --settings-bg-light: #fff;
+
+            --bg-color-dark: #1a1a1a;
+            --text-color-dark: #f0f0f0;
+            --border-color-dark: #444;
+            --accent-color-dark: #00e676;
+            --accent-hover-dark: #00c853;
+            --canvas-bg-dark: #2a2a2a;
+            --snake-color-dark: #f0f0f0;
+            --food-apple-dark: #ff5252;
+            --food-orange-dark: #ffab40;
+            --food-eggplant-dark: #b388ff;
+            --wall-color-dark: #aaa;
+            --settings-bg-dark: #333;
+        }
+
+        #archive-app {
+            font-family: 'Press Start 2P', cursive;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .game-container {
+            border: 5px solid var(--border-color);
+            position: relative;
+            margin-top: 20px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            background-color: var(--canvas-bg);
+            transition: border-color 0.3s, background-color 0.3s;
+        }
+
+        #archive-app canvas {
+            display: block;
+            background-color: var(--canvas-bg);
+            transition: background-color 0.3s;
+        }
+
+        .controls, .info {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .info span {
+            font-size: 1.2em;
+        }
+
+        #archive-app button {
+            font-family: 'Press Start 2P', cursive;
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            border: 2px solid var(--text-color);
+            box-shadow: 3px 3px 0 var(--text-color);
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.1s;
+            text-transform: uppercase;
+        }
+
+        #archive-app button:hover {
+            background-color: var(--accent-hover);
+        }
+        #archive-app button:active {
+            transform: translate(3px, 3px);
+            box-shadow: none;
+        }
+
+        .game-over-overlay, .start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+            z-index: 10;
+        }
+
+        .start-overlay {
+             background-color: rgba(0, 0, 0, 0.85);
+        }
+
+        .game-over-overlay h2 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .game-over-overlay p {
+            font-size: 1.2em;
+            margin-bottom: 20px;
+        }
+
+        .settings-modal {
+            display: none;
+            position: fixed;
+            z-index: 20;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-content {
+            background-color: var(--settings-bg);
+            margin: auto;
+            padding: 30px;
+            border: 5px solid var(--border-color);
+            width: 80%;
+            max-width: 500px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            color: var(--text-color);
+            transition: background-color 0.3s, border-color 0.3s, color 0.3s;
+        }
+
+        .settings-content h2 {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 1.5em;
+        }
+
+        .settings-group {
+            margin-bottom: 20px;
+        }
+
+        .settings-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+
+        .settings-group select, .settings-group input[type="radio"] {
+            font-family: 'Press Start 2P', cursive;
+            margin-right: 5px;
+        }
+        .settings-group select {
+            padding: 5px;
+            width: 100%;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            border: 2px solid var(--border-color);
+        }
+
+        .radio-group label {
+            display: inline-block;
+            margin-right: 15px;
+            font-size: 0.8em;
+        }
+
+        .close-button {
+            position: absolute;
+            top: 15px;
+            right: 25px;
+            font-size: 2em;
+            font-weight: bold;
+            cursor: pointer;
+            color: var(--text-color);
+        }
+        .close-button:hover{
+            color: var(--accent-color);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #archive-app.light-mode {
+            --bg-color: var(--bg-color-light);
+            --text-color: var(--text-color-light);
+            --border-color: var(--border-color-light);
+            --accent-color: var(--accent-color-light);
+            --accent-hover: var(--accent-hover-light);
+            --canvas-bg: var(--canvas-bg-light);
+            --snake-color: var(--snake-color-light);
+            --food-apple: var(--food-apple-light);
+            --food-orange: var(--food-orange-light);
+            --food-eggplant: var(--food-eggplant-light);
+            --wall-color: var(--wall-color-light);
+            --settings-bg: var(--settings-bg-light);
+        }
+
+        #archive-app.dark-mode {
+            --bg-color: var(--bg-color-dark);
+            --text-color: var(--text-color-dark);
+            --border-color: var(--border-color-dark);
+            --accent-color: var(--accent-color-dark);
+            --accent-hover: var(--accent-hover-dark);
+            --canvas-bg: var(--canvas-bg-dark);
+            --snake-color: var(--snake-color-dark);
+            --food-apple: var(--food-apple-dark);
+            --food-orange: var(--food-orange-dark);
+            --food-eggplant: var(--food-eggplant-dark);
+            --wall-color: var(--wall-color-dark);
+            --settings-bg: var(--settings-bg-dark);
+        }
+    </style>
+    <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
+    <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
+  <!-- Shared navbar assets -->
+  <link rel="stylesheet" href="../../navbar/navbar.css?v=4e18030c73f9c2c0">
+  <link rel="stylesheet" href="../../navbar/dropdown.css?v=19b5080b734c20ea">
+  <link rel="stylesheet" href="../../navbar/search.css?v=2209bdd1ce1efcdd">
+  <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
+  <!-- End shared navbar assets -->
+</head>
+<body class="archive-project-page">
+    <header data-site-navbar>
+      <script>
+    {
+      const header = document.currentScript.parentElement;
+      const compactLayout = window.matchMedia("(width < 35rem), (hover: none)");
+      let menuOpenedOnHover = false;
+      let openCategory;
+      let panelCloseTimer;
+      let panelSwitchTimer;
+      let navbarParsed = false;
+      let setupSearch;
+      let search;
+      let pendingSearch;
+
+      function setExpanded(control, expanded) {
+        control?.setAttribute("aria-expanded", String(expanded));
+      }
+
+      function cancelPanelSwitch() {
+        clearTimeout(panelSwitchTimer);
+        panelSwitchTimer = undefined;
+      }
+
+      function closePanel() {
+        clearTimeout(panelCloseTimer);
+        cancelPanelSwitch();
+        if (!openCategory) return;
+
+        setExpanded(openCategory.link, false);
+        openCategory.panel.hidden = true;
+        openCategory = undefined;
+      }
+
+      function showPanel(link) {
+        if (openCategory?.link === link) return;
+        const item = link.closest(".nav-item");
+        const panel = item.querySelector(".nav-panel");
+        if (!panel) return;
+
+        closeSearch();
+        closePanel();
+        openCategory = { item, link, panel };
+        setExpanded(link, true);
+        panel.hidden = false;
+      }
+
+      function closeMenu() {
+        closePanel();
+        setExpanded(header.querySelector(".menu-toggle"), false);
+        menuOpenedOnHover = false;
+      }
+
+      function syncCategoryLayout() {
+        for (const item of header.querySelectorAll(".nav-item")) {
+          const link = item.querySelector(".category-link");
+          const panel = item.querySelector(".nav-panel");
+          if (!link || !panel) continue;
+          panel.hidden = !compactLayout.matches;
+          if (compactLayout.matches) link.removeAttribute("aria-expanded");
+          else setExpanded(link, false);
+        }
+      }
+
+      function startSearch() {
+        if (!navbarParsed || !setupSearch || !pendingSearch) return;
+
+        const group = pendingSearch.closest(".nav-search");
+        pendingSearch = undefined;
+        const pages = Array.from(header.querySelectorAll("[data-nav-search]"), (link) => ({
+          name: link.textContent.trim(),
+          url: link.href,
+        }));
+        search = setupSearch(group, pages, closeMenu);
+        search.refresh();
+      }
+
+      function requestSearch(event) {
+        if (search || !event.target.matches(".nav-search input")) return;
+
+        closeMenu();
+        pendingSearch = event.target;
+        startSearch();
+      }
+
+      function closeSearch() {
+        const hadPendingQuery = Boolean(pendingSearch?.value.trim());
+        pendingSearch = undefined;
+        return search?.close() || hadPendingQuery;
+      }
+
+      // Delegate interactions before the parser reaches any of the controls.
+      header.addEventListener("click", (event) => {
+        requestSearch(event);
+        const menu = event.target.closest(".menu-toggle");
+        if (!menu) return;
+
+        if (menuOpenedOnHover && event.detail > 0) {
+          menuOpenedOnHover = false;
+        } else if (menu.getAttribute("aria-expanded") === "true") {
+          closeMenu();
+        } else {
+          closeSearch();
+          setExpanded(menu, true);
+        }
+      });
+
+      header.addEventListener("pointerover", (event) => {
+        const group = event.target.closest(".nav-menu");
+        if (group && !group.contains(event.relatedTarget)) clearTimeout(panelCloseTimer);
+
+        const menu = event.target.closest(".menu-toggle");
+        if (!menu || menu.contains(event.relatedTarget) || event.pointerType === "touch" ||
+            menu.getAttribute("aria-expanded") === "true") return;
+
+        closeSearch();
+        menuOpenedOnHover = true;
+        setExpanded(menu, true);
+      });
+
+      header.addEventListener("pointerout", (event) => {
+        const link = event.target.closest(".category-link");
+        if (link && !link.contains(event.relatedTarget)) cancelPanelSwitch();
+
+        const group = event.target.closest(".nav-menu");
+        if (!group || group.contains(event.relatedTarget)) return;
+        if (menuOpenedOnHover && !group.contains(document.activeElement)) closeMenu();
+        if (openCategory && !openCategory.item.querySelector(":focus-visible")) {
+          panelCloseTimer = setTimeout(() => {
+            if (!openCategory?.item.querySelector(":focus-visible")) closePanel();
+          }, 150);
+        }
+      });
+
+      header.addEventListener("pointermove", (event) => {
+        const link = event.target.closest(".category-link");
+        if (!link || event.pointerType === "touch" || compactLayout.matches ||
+            openCategory?.panel.contains(document.activeElement)) return;
+
+        // A gap disappearing under a stationary pointer shouldn't reopen a panel.
+        if (!openCategory) {
+          showPanel(link);
+        } else if (openCategory.link !== link && panelSwitchTimer === undefined) {
+          // Give the pointer time to cross another button on the way to the open panel.
+          panelSwitchTimer = setTimeout(() => {
+            panelSwitchTimer = undefined;
+            if (link.matches(":hover") && !openCategory?.panel.contains(document.activeElement)) showPanel(link);
+          }, 50);
+        }
+      });
+
+      header.addEventListener("focusin", (event) => {
+        requestSearch(event);
+        if (!compactLayout.matches && event.target.matches(".category-link:focus-visible")) showPanel(event.target);
+      });
+
+      header.addEventListener("focusout", (event) => {
+        if (event.target === pendingSearch) pendingSearch = undefined;
+      });
+
+      header.addEventListener("input", requestSearch);
+
+      header.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" || compactLayout.matches || !event.target.matches(".category-link")) return;
+
+        showPanel(event.target);
+        if (!openCategory) return;
+        event.preventDefault();
+        openCategory.panel.querySelector("a")?.focus();
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".nav-search")) closeSearch();
+        if (!header.contains(event.target)) closeMenu();
+      });
+
+      document.addEventListener("focusin", (event) => {
+        if (!event.target.closest(".nav-search")) closeSearch();
+        if (!header.contains(event.target)) {
+          closeMenu();
+        } else if (openCategory && !openCategory.item.contains(event.target)) {
+          closePanel();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.isComposing) return;
+
+        const menu = header.querySelector(".menu-toggle");
+        if (closeSearch()) {
+          event.preventDefault();
+        } else if (openCategory) {
+          if (openCategory.panel.contains(document.activeElement)) openCategory.link.focus();
+          closePanel();
+          event.preventDefault();
+        } else if (menu?.getAttribute("aria-expanded") === "true") {
+          closeMenu();
+          menu.focus();
+          event.preventDefault();
+        }
+      });
+
+      compactLayout.addEventListener("change", () => {
+        closeMenu();
+        syncCategoryLayout();
+      });
+
+      header.addEventListener("navbar-parsed", () => {
+        navbarParsed = true;
+        if (compactLayout.matches) syncCategoryLayout();
+        startSearch();
+
+        const compactPanel = header.querySelector(".nav-links");
+        const reservePanelSpace = new ResizeObserver(() => {
+          const height = compactPanel.getBoundingClientRect().height;
+          header.style.setProperty("--nav-panel-height", `${height}px`);
+        });
+        reservePanelSpace.observe(compactPanel, { box: "border-box" });
+      }, { once: true });
+
+      const searchModuleURL = document.getElementById("navbar-search-module").href;
+      import(searchModuleURL).then(({ setupNavbarSearch }) => {
+        setupSearch = setupNavbarSearch;
+        startSearch();
+      }, () => {
+        pendingSearch = undefined;
+      });
+    }
+      </script>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="wordmark" href="../../">Project Lab</a>
+        <div class="nav-search" role="search" aria-label="Project Lab">
+          <span class="nav-search-field">
+            <input type="search" role="combobox" aria-label="Search projects and sections"
+              aria-autocomplete="list" aria-expanded="false" aria-controls="nav-search-options"
+              placeholder="Search" autocomplete="off" spellcheck="false">
+          </span>
+          <div class="nav-search-results" hidden>
+            <ul id="nav-search-options" role="listbox" aria-label="Search results"></ul>
+            <p class="nav-search-empty" role="status">No matching pages</p>
+          </div>
+        </div>
+        <div class="nav-menu">
+          <button class="menu-toggle" type="button" aria-controls="nav-links" aria-expanded="false">
+            Menu <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <ul class="nav-links" id="nav-links">
+            <li class="nav-item">
+              <a class="category-link" href="../../experiments/" aria-controls="experiments-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Experiments <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="experiments-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../experiments/evolution-simulator/" data-nav-search>Evolution Simulator</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../learning/" aria-controls="learning-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Learning <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="learning-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../learning/places-game/" data-nav-search>Place Naming Game</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../games/" aria-controls="games-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Games <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="games-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../games/minesweeper/" data-nav-search>Minesweeper</a></li>
+                  <li><a href="../../games/snake/" aria-current="page" data-nav-search>Snake</a></li>
+                  <li><a href="../../games/poker/" data-nav-search>Texas Hold’em Poker</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../old-projects/" aria-controls="old-projects-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Old Projects <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="old-projects-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../old-projects/ascii-art-generator/" data-nav-search>ASCII Art Generator</a></li>
+                  <li><a href="../../old-projects/google-docs-style-editor/" data-nav-search>Docs Style Editor</a></li>
+                  <li><a href="../../old-projects/graphing-calculator/" data-nav-search>Graphing Calculator</a></li>
+                  <li><a href="../../old-projects/interactive-electoral-map/" data-nav-search>Electoral Map</a></li>
+                  <li><a href="../../old-projects/interactive-fractal-generator/" data-nav-search>Fractal Generator</a></li>
+                  <li><a href="../../old-projects/significance-tests-and-confidence-intervals/" data-nav-search>Stats Calculator</a></li>
+                  <li><a href="../../old-projects/task-tracker/" data-nav-search>Task Tracker</a></li>
+                  <li><a href="../../old-projects/text-editor-with-terminal/" data-nav-search>Editor &amp; Terminal</a></li>
+                  <li><a href="../../old-projects/ui-color-builder/" data-nav-search>UI Color Builder</a></li>
+                </ul>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </nav>
+      <script>document.currentScript.parentElement.dispatchEvent(new Event("navbar-parsed"));</script>
+    </header>
+    <main id="archive-app" class="dark-mode">
+
+    <h1>Retro Snake</h1>
+
+    <div class="info">
+        <span>Score: <span id="score">0</span></span>
+    </div>
+
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="startOverlay" class="start-overlay">
+             <h2>Welcome to Retro Snake!</h2>
+             <p>Use Arrow Keys or WASD to move.</p>
+             <button id="playButton">Play Game</button>
+             <button id="settingsButton">Settings</button>
+        </div>
+        <div id="gameOverOverlay" class="game-over-overlay hidden">
+            <h2>Game Over!</h2>
+            <p>Your Score: <span id="finalScore">0</span></p>
+            <p>Mode High Score: <span id="finalHighScore">0</span></p>
+            <button id="playAgainButton">Play Again</button>
+            <button id="settingsButtonGameOver">Settings</button>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="settings-modal">
+        <div class="settings-content">
+            <span class="close-button" onclick="closeSettings()">&times;</span>
+            <h2>Settings</h2>
+
+            <div class="settings-group">
+                <label for="boardSize">Board Size:</label>
+                <select id="boardSize">
+                    <option value="small">Small (9x10)</option>
+                    <option value="medium">Medium (12x13)</option>
+                    <option value="large">Large (15x17)</option>
+                </select>
+            </div>
+
+            <div class="settings-group">
+                <label for="foodType">Food Type:</label>
+                <select id="foodType">
+                    <option value="apple">Apples</option>
+                    <option value="orange">Oranges</option>
+                    <option value="eggplant">Eggplants</option>
+                </select>
+            </div>
+
+             <div class="settings-group">
+                <label for="gameMode">Game Mode:</label>
+                <select id="gameMode">
+                    <option value="normal">Normal</option>
+                    <option value="wall">Wall Mode</option>
+                    <option value="cheese">Cheese Mode</option>
+                </select>
+            </div>
+
+             <div class="settings-group">
+                <label for="foodQuantity">Food Quantity:</label>
+                <select id="foodQuantity">
+                    <option value="1">1</option>
+                    <option value="3">3</option>
+                    <option value="5">5</option>
+                </select>
+            </div>
+
+            <div class="settings-group">
+                <label for="snakeSpeed">Snake Speed:</label>
+                <select id="snakeSpeed">
+                    <option value="slow">Slow</option>
+                    <option value="medium">Medium</option>
+                    <option value="fast">Fast</option>
+                </select>
+            </div>
+
+            <div class="settings-group">
+                <label>Theme:</label>
+                <div class="radio-group">
+                     <label>
+                        <input type="radio" name="theme" value="light" id="lightTheme"> Light
+                    </label>
+                    <label>
+                        <input type="radio" name="theme" value="dark" id="darkTheme"> Dark
+                    </label>
+                </div>
+            </div>
+
+            <button onclick="applySettings()">Apply & Close</button>
+        </div>
+    </div>
+
+    <script>
+        const app = document.getElementById('archive-app');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const finalScoreElement = document.getElementById('finalScore');
+        const finalHighScoreElement = document.getElementById('finalHighScore');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const startOverlay = document.getElementById('startOverlay');
+        const playButton = document.getElementById('playButton');
+        const playAgainButton = document.getElementById('playAgainButton');
+        const settingsButton = document.getElementById('settingsButton');
+        const settingsButtonGameOver = document.getElementById('settingsButtonGameOver');
+        const settingsModal = document.getElementById('settingsModal');
+
+        const boardSizeSelect = document.getElementById('boardSize');
+        const foodTypeSelect = document.getElementById('foodType');
+        const gameModeSelect = document.getElementById('gameMode');
+        const foodQuantitySelect = document.getElementById('foodQuantity');
+        const snakeSpeedSelect = document.getElementById('snakeSpeed');
+        const lightThemeRadio = document.getElementById('lightTheme');
+        const darkThemeRadio = document.getElementById('darkTheme');
+
+
+        let settings = {
+            boardSize: 'medium',
+            foodType: 'apple',
+            gameMode: 'normal',
+            foodQuantity: 1,
+            snakeSpeed: 'medium',
+            theme: 'dark'
+        };
+
+
+        const boardSizes = {
+            small: { rows: 9, cols: 10 },
+            medium: { rows: 12, cols: 13 },
+            large: { rows: 15, cols: 17 }
+        };
+
+
+        const speeds = {
+            slow: 160,
+            medium: 130,
+            fast: 100
+        };
+
+
+        let gridCellSize = 25;
+        let rows, cols;
+        let snake;
+        let direction;
+        let nextDirection;
+        let food = [];
+        let score;
+        let highScores = {};
+        let gameLoopTimeout;
+        let isGameOver;
+        let walls = [];
+        let currentSpeed;
+        let isPaused = true;
+        let gameHasStarted = false;
+
+
+        function loadHighScores() {
+            const savedHighScores = localStorage.getItem('snakeHighScores');
+            if (savedHighScores) {
+                highScores = JSON.parse(savedHighScores);
+            } else {
+                highScores = {};
+            }
+        }
+
+        function saveHighScores() {
+            localStorage.setItem('snakeHighScores', JSON.stringify(highScores));
+        }
+
+
+        function loadSettings() {
+            const savedSettings = localStorage.getItem('snakeSettings');
+            if (savedSettings) {
+                settings = JSON.parse(savedSettings);
+            }
+            applyTheme(settings.theme);
+            updateSettingsUI();
+        }
+
+        function saveSettings() {
+            localStorage.setItem('snakeSettings', JSON.stringify(settings));
+        }
+
+
+        function updateSettingsUI() {
+            boardSizeSelect.value = settings.boardSize;
+            foodTypeSelect.value = settings.foodType;
+            gameModeSelect.value = settings.gameMode;
+            foodQuantitySelect.value = settings.foodQuantity;
+            snakeSpeedSelect.value = settings.snakeSpeed;
+            if (settings.theme === 'light') {
+                lightThemeRadio.checked = true;
+            } else {
+                darkThemeRadio.checked = true;
+            }
+        }
+
+
+        function applyTheme(theme) {
+             app.classList.remove('light-mode', 'dark-mode');
+             app.classList.add(theme + '-mode');
+             settings.theme = theme;
+        }
+
+
+        function getHighScoreKey() {
+            return `${settings.boardSize}-${settings.gameMode}-${settings.foodQuantity}-${settings.snakeSpeed}`;
+        }
+
+
+        function initGame() {
+            isGameOver = false;
+            isPaused = true;
+            gameHasStarted = false;
+            gameOverOverlay.classList.add('hidden');
+            startOverlay.classList.add('hidden');
+
+
+            const size = boardSizes[settings.boardSize];
+            rows = size.rows;
+            cols = size.cols;
+
+
+            const container = document.querySelector('.game-container');
+            const maxCanvasWidth = window.innerWidth * 0.9;
+            const maxCanvasHeight = window.innerHeight * 0.7;
+            const cellWidth = Math.floor(maxCanvasWidth / cols);
+            const cellHeight = Math.floor(maxCanvasHeight / rows);
+            gridCellSize = Math.min(cellWidth, cellHeight, 30);
+
+
+            canvas.width = cols * gridCellSize;
+            canvas.height = rows * gridCellSize;
+            container.style.width = canvas.width + 'px';
+            container.style.height = canvas.height + 'px';
+
+
+            const startX = Math.floor(cols / 2);
+            const startY = Math.floor(rows / 2);
+
+            if (settings.gameMode === 'cheese') {
+
+                 snake = [
+                    { x: startX, y: startY, solid: true },
+                    { x: startX -1, y: startY, solid: false },
+                    { x: startX -2, y: startY, solid: true },
+                 ];
+                 direction = { x: 1, y: 0 };
+                 nextDirection = { x: 1, y: 0 };
+            } else {
+
+                 snake = [{ x: startX, y: startY, solid: true }];
+                 direction = { x: 0, y: 0};
+                 nextDirection = { x: 0, y: 0};
+            }
+
+
+            score = 0;
+            walls = [];
+            food = [];
+            scoreElement.textContent = score;
+
+
+            currentSpeed = speeds[settings.snakeSpeed];
+
+
+            generateFood();
+
+            clearTimeout(gameLoopTimeout);
+
+            draw();
+        }
+
+
+        function generateFood() {
+            while (food.length < settings.foodQuantity) {
+                let newFood;
+                do {
+
+                    newFood = {
+                        x: Math.floor(Math.random() * cols),
+                        y: Math.floor(Math.random() * rows)
+                    };
+
+                } while (
+                    snake.some(segment => segment.x === newFood.x && segment.y === newFood.y) ||
+                    food.some(f => f.x === newFood.x && f.y === newFood.y) ||
+                    walls.some(wall => wall.x === newFood.x && wall.y === newFood.y)
+                );
+                food.push(newFood);
+            }
+        }
+
+
+        function generateWall() {
+             if (settings.gameMode !== 'wall' || !snake || snake.length === 0) return;
+
+             let newWall;
+             let attempts = 0;
+             const maxAttempts = rows * cols * 2;
+             const head = snake[0];
+             const currentDir = direction;
+
+             do {
+                 newWall = {
+                     x: Math.floor(Math.random() * cols),
+                     y: Math.floor(Math.random() * rows)
+                 };
+                 attempts++;
+
+
+                 const tooCloseToBody = snake.some(segment => {
+
+                     return Math.abs(newWall.x - segment.x) <= 1 && Math.abs(newWall.y - segment.y) <= 1;
+                 });
+                 if (tooCloseToBody) continue;
+
+
+                 let tooCloseToPath = false;
+
+                 if (currentDir.x !== 0 || currentDir.y !== 0) {
+                     if (currentDir.x === 1 && newWall.y === head.y && newWall.x > head.x && newWall.x < head.x + 4) {
+                         tooCloseToPath = true;
+                     } else if (currentDir.x === -1 && newWall.y === head.y && newWall.x < head.x && newWall.x > head.x - 4) {
+                         tooCloseToPath = true;
+                     } else if (currentDir.y === 1 && newWall.x === head.x && newWall.y > head.y && newWall.y < head.y + 4) {
+                         tooCloseToPath = true;
+                     } else if (currentDir.y === -1 && newWall.x === head.x && newWall.y < head.y && newWall.y > head.y - 4) {
+                         tooCloseToPath = true;
+                     }
+                 }
+                 if (tooCloseToPath) continue;
+
+
+                 const onFood = food.some(f => f.x === newWall.x && f.y === newWall.y);
+                 const onWall = walls.some(wall => wall.x === newWall.x && wall.y === newWall.y);
+
+                 if (onFood || onWall) continue;
+
+
+                 break;
+
+             } while (attempts < maxAttempts);
+
+
+             if (attempts < maxAttempts) {
+                walls.push(newWall);
+             } else {
+                 console.warn("Could not place wall block after max attempts.");
+             }
+        }
+
+
+
+        function draw() {
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = getComputedStyle(app).getPropertyValue('--canvas-bg').trim();
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+
+            ctx.fillStyle = getComputedStyle(app).getPropertyValue('--wall-color').trim();
+            walls.forEach(wall => {
+                ctx.fillRect(wall.x * gridCellSize, wall.y * gridCellSize, gridCellSize, gridCellSize);
+            });
+
+
+            food.forEach(f => {
+                drawFood(f.x, f.y);
+            });
+
+
+            ctx.fillStyle = getComputedStyle(app).getPropertyValue('--snake-color').trim();
+            const segmentSize = gridCellSize * 0.8;
+            const offset = (gridCellSize - segmentSize) / 2;
+
+            snake.forEach((segment, index) => {
+                if (settings.gameMode === 'cheese' && !segment.solid) {
+
+                    ctx.strokeStyle = getComputedStyle(app).getPropertyValue('--snake-color').trim();
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(
+                        segment.x * gridCellSize + offset + 1,
+                        segment.y * gridCellSize + offset + 1,
+                        segmentSize - 2,
+                        segmentSize - 2
+                     );
+                } else {
+
+                     ctx.fillRect(
+                        segment.x * gridCellSize + offset,
+                        segment.y * gridCellSize + offset,
+                        segmentSize,
+                        segmentSize
+                    );
+                }
+            });
+        }
+
+
+        function drawFood(x, y) {
+            const foodColorVar = `--food-${settings.foodType}`;
+            ctx.fillStyle = getComputedStyle(app).getPropertyValue(foodColorVar).trim();
+            const foodSize = gridCellSize * 0.7;
+            const offset = (gridCellSize - foodSize) / 2;
+
+            ctx.beginPath();
+            if (settings.foodType === 'apple') {
+
+                 ctx.arc(x * gridCellSize + gridCellSize / 2, y * gridCellSize + gridCellSize / 2, foodSize / 2, 0, Math.PI * 2);
+                 ctx.fill();
+
+                 ctx.fillStyle = '#654321';
+                 ctx.fillRect(x * gridCellSize + gridCellSize/2 - 1, y * gridCellSize + offset - 2, 2, 3);
+            } else if (settings.foodType === 'orange') {
+
+                 ctx.arc(x * gridCellSize + gridCellSize / 2, y * gridCellSize + gridCellSize / 2, foodSize / 2, 0, Math.PI * 2);
+                 ctx.fill();
+
+                 ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                 for(let i=0; i< 3; i++) {
+                     ctx.beginPath();
+                     ctx.arc(x * gridCellSize + gridCellSize / 2 + (Math.random()-0.5)*foodSize*0.5,
+                             y * gridCellSize + gridCellSize / 2 + (Math.random()-0.5)*foodSize*0.5, 1, 0, Math.PI*2);
+                     ctx.fill();
+                 }
+            } else {
+
+                const eggplantWidth = foodSize * 0.8;
+                const eggplantHeight = foodSize;
+                ctx.ellipse(x * gridCellSize + gridCellSize / 2, y * gridCellSize + gridCellSize / 2 + 2, eggplantWidth / 2, eggplantHeight / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                 ctx.fillStyle = '#008000';
+                 ctx.beginPath();
+                 ctx.moveTo(x * gridCellSize + gridCellSize/2, y * gridCellSize + offset);
+                 ctx.lineTo(x * gridCellSize + gridCellSize/2 - 3, y * gridCellSize + offset + 4);
+                 ctx.lineTo(x * gridCellSize + gridCellSize/2 + 3, y * gridCellSize + offset + 4);
+                 ctx.closePath();
+                 ctx.fill();
+            }
+        }
+
+
+        function moveSnake() {
+            if (isPaused || isGameOver) return;
+
+
+            if (direction.x !== 0 || direction.y !== 0) {
+                 direction = nextDirection;
+            } else if (nextDirection.x !== 0 || nextDirection.y !== 0) {
+
+                 direction = nextDirection;
+            } else {
+
+                return;
+            }
+
+
+
+            const head = { ...snake[0] };
+            head.x += direction.x;
+            head.y += direction.y;
+
+
+            if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows) {
+                gameOver();
+                return;
+            }
+
+
+            if (settings.gameMode === 'wall' && walls.some(wall => wall.x === head.x && wall.y === head.y)) {
+                gameOver();
+                return;
+            }
+
+
+            for (let i = 1; i < snake.length; i++) {
+                 const isSolidSegment = settings.gameMode !== 'cheese' || snake[i].solid;
+                if (isSolidSegment && head.x === snake[i].x && head.y === snake[i].y) {
+                    gameOver();
+                    return;
+                }
+            }
+
+
+            let newHeadSolid = true;
+            if (settings.gameMode === 'cheese') {
+                newHeadSolid = !snake[0].solid;
+            }
+
+            snake.unshift({ x: head.x, y: head.y, solid: newHeadSolid });
+
+
+            let ateFoodIndex = -1;
+            for (let i = 0; i < food.length; i++) {
+                if (head.x === food[i].x && head.y === food[i].y) {
+                    ateFoodIndex = i;
+                    break;
+                }
+            }
+
+            if (ateFoodIndex > -1) {
+
+                score++;
+                scoreElement.textContent = score;
+                food.splice(ateFoodIndex, 1);
+                generateFood();
+                if (settings.gameMode === 'wall') {
+                    generateWall();
+                }
+
+            } else {
+
+                snake.pop();
+            }
+
+
+             if (settings.gameMode === 'cheese') {
+
+                 for (let i = snake.length - 1; i > 0; i--) {
+                     snake[i].solid = snake[i-1].solid;
+                 }
+
+             }
+        }
+
+
+        function gameOver() {
+            isGameOver = true;
+            gameHasStarted = false;
+            clearTimeout(gameLoopTimeout);
+            finalScoreElement.textContent = score;
+
+
+            const highScoreKey = getHighScoreKey();
+            const currentHighScore = highScores[highScoreKey] || 0;
+
+            if (score > currentHighScore) {
+                highScores[highScoreKey] = score;
+                saveHighScores();
+                finalHighScoreElement.textContent = score;
+            } else {
+                 finalHighScoreElement.textContent = currentHighScore;
+            }
+
+            gameOverOverlay.classList.remove('hidden');
+        }
+
+
+        function gameLoop() {
+            if (isGameOver || isPaused) return;
+
+            moveSnake();
+            if (!isGameOver) {
+               draw();
+               gameLoopTimeout = setTimeout(gameLoop, currentSpeed);
+            }
+        }
+
+
+        function changeDirection(event) {
+            if (event.defaultPrevented || event.target.closest('header[data-site-navbar], input, textarea, select, [contenteditable]')) return;
+            const key = event.key;
+            let requestedDir = null;
+
+
+            if ((key === 'ArrowUp' || key.toLowerCase() === 'w')) {
+                requestedDir = { x: 0, y: -1 };
+            } else if ((key === 'ArrowDown' || key.toLowerCase() === 's')) {
+                 requestedDir = { x: 0, y: 1 };
+            } else if ((key === 'ArrowLeft' || key.toLowerCase() === 'a')) {
+                 requestedDir = { x: -1, y: 0 };
+            } else if ((key === 'ArrowRight' || key.toLowerCase() === 'd')) {
+                 requestedDir = { x: 1, y: 0 };
+            }
+
+            if (requestedDir) {
+
+                if (!gameHasStarted && !isGameOver && startOverlay.classList.contains('hidden')) {
+
+                    if (Math.abs(requestedDir.x) !== Math.abs(direction.x) || Math.abs(requestedDir.y) !== Math.abs(direction.y)) {
+                        gameHasStarted = true;
+                        isPaused = false;
+                        nextDirection = requestedDir;
+
+                        gameLoop();
+                        return;
+                    }
+                }
+
+                else if (gameHasStarted && !isPaused) {
+
+
+                     if ((direction.x !== 0 || direction.y !== 0) &&
+                         (Math.abs(requestedDir.x) !== Math.abs(direction.x) || Math.abs(requestedDir.y) !== Math.abs(direction.y)))
+                     {
+                        nextDirection = requestedDir;
+                    } else if (direction.x === 0 && direction.y === 0) {
+
+                        nextDirection = requestedDir;
+                    }
+                }
+            }
+        }
+
+
+
+        function openSettings() {
+
+            if (gameHasStarted && !isGameOver) {
+               isPaused = true;
+               clearTimeout(gameLoopTimeout);
+            }
+            updateSettingsUI();
+            settingsModal.style.display = 'flex';
+        }
+
+
+        function closeSettings() {
+            settingsModal.style.display = 'none';
+
+            if (gameHasStarted && !isGameOver) {
+                isPaused = false;
+                gameLoop();
+            }
+        }
+
+
+        function applySettings() {
+
+            settings.boardSize = boardSizeSelect.value;
+            settings.foodType = foodTypeSelect.value;
+            settings.gameMode = gameModeSelect.value;
+            settings.foodQuantity = parseInt(foodQuantitySelect.value, 10);
+            settings.snakeSpeed = snakeSpeedSelect.value;
+            const selectedTheme = document.querySelector('input[name="theme"]:checked').value;
+
+            applyTheme(selectedTheme);
+            saveSettings();
+
+            closeSettings();
+
+
+             if (startOverlay.classList.contains('hidden') && !gameHasStarted) {
+
+                 initGame();
+             } else if (!startOverlay.classList.contains('hidden')) {
+
+                 const initialSize = boardSizes[settings.boardSize];
+                 const initialContainer = document.querySelector('.game-container');
+                 canvas.width = initialSize.cols * gridCellSize;
+                 canvas.height = initialSize.rows * gridCellSize;
+                 initialContainer.style.width = canvas.width + 'px';
+                 initialContainer.style.height = canvas.height + 'px';
+                 ctx.fillStyle = getComputedStyle(app).getPropertyValue('--canvas-bg').trim();
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+             }
+        }
+
+
+        document.addEventListener('keydown', changeDirection);
+        playButton.addEventListener('click', initGame);
+        playAgainButton.addEventListener('click', initGame);
+        settingsButton.addEventListener('click', openSettings);
+        settingsButtonGameOver.addEventListener('click', openSettings);
+
+
+
+        loadSettings();
+        loadHighScores();
+
+
+        const initialSize = boardSizes[settings.boardSize];
+        const initialContainer = document.querySelector('.game-container');
+
+        const initialMaxCanvasWidth = window.innerWidth * 0.9;
+        const initialMaxCanvasHeight = window.innerHeight * 0.7;
+        const initialCellWidth = Math.floor(initialMaxCanvasWidth / initialSize.cols);
+        const initialCellHeight = Math.floor(initialMaxCanvasHeight / initialSize.rows);
+        gridCellSize = Math.min(initialCellWidth, initialCellHeight, 30);
+
+        canvas.width = initialSize.cols * gridCellSize;
+        canvas.height = initialSize.rows * gridCellSize;
+        initialContainer.style.width = canvas.width + 'px';
+        initialContainer.style.height = canvas.height + 'px';
+        ctx.fillStyle = getComputedStyle(app).getPropertyValue('--canvas-bg').trim();
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+
+    </script>
+    </main>
+</body>
+</html>

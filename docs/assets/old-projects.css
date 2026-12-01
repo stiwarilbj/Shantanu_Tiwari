@@ -1,0 +1,86 @@
+.section-old-projects {
+  position: relative;
+  isolation: isolate;
+  background: var(--section-light), var(--section-gradient);
+  color: #1b2947;
+}
+
+.section-old-projects::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  block-size: min(100%, 100svh);
+  background: var(--section-light), var(--section-image) var(--section-focus) / cover no-repeat;
+  mask-image: linear-gradient(black 65%, transparent);
+  pointer-events: none;
+  content: "";
+}
+
+.section-old-projects::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  block-size: clamp(25rem, 48vw, 45rem);
+  background: url("old-projects-bottom.webp?v=38a08d61f7d5a063") center bottom / cover no-repeat;
+  mask-image: linear-gradient(transparent, black 30%);
+  pointer-events: none;
+  content: "";
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .section-old-projects::before {
+    background-position: center, var(--section-narrow-focus);
+  }
+
+  .section-old-projects::after {
+    background-position: 58% bottom;
+  }
+}
+
+.archive-projects {
+  --archive-columns: 3;
+  margin-block-start: clamp(2.75rem, 6vw, 5.5rem);
+  align-items: stretch;
+}
+
+.archive-projects .project-preview {
+  flex: 0 0 calc((100% + var(--tile-gap)) / var(--archive-columns) - var(--tile-gap));
+  background: linear-gradient(145deg, rgb(250 253 255 / 91%), rgb(227 235 255 / 82%));
+  box-shadow: 0 12px 32px rgb(48 64 126 / 13%), inset 0 1px 0 white;
+}
+
+.archive-projects .project-preview:hover {
+  box-shadow: 0 12px 32px rgb(48 64 126 / 22%), inset 0 1px 0 white;
+}
+
+.archive-projects .tile-description {
+  color: #354564;
+}
+
+.archive-projects .tile-arrow,
+.archive-projects .project-preview-details summary {
+  background-color: #edf3ff;
+  color: #254785;
+}
+
+.archive-projects .project-preview-details summary:hover {
+  background-color: #e0eafe;
+}
+
+.archive-projects .project-preview-details p {
+  border-color: #b3c4e5;
+  background-color: #f3f6ff;
+  color: #354564;
+}
+
+@media (width < 60rem) {
+  .archive-projects {
+    --archive-columns: 2;
+  }
+}
+
+@media (width < 37rem) {
+  .archive-projects {
+    --archive-columns: 1;
+  }
+}

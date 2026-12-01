@@ -18,8 +18,52 @@ Race the clock or practice at your own pace by naming places with or without the
 
 ## [Games](https://stiwarilbj.github.io/Shantanu_Tiwari/games/)
 
-Games will appear here as they're added.
+### [Minesweeper](https://stiwarilbj.github.io/Shantanu_Tiwari/games/minesweeper/)
+
+Clear a minefield by using the numbers to spot nearby mines. Pick a difficulty, flag likely spots, and try to beat your best time.
+
+### [Snake](https://stiwarilbj.github.io/Shantanu_Tiwari/games/snake/)
+
+Steer a growing snake with the arrow keys or WASD and collect food without hitting anything. Change the board size, speed, theme, or food count to make a round your own.
+
+### [Texas Hold’em Poker](https://stiwarilbj.github.io/Shantanu_Tiwari/games/poker/)
+
+Play Texas Hold’em against computer opponents and choose when to check, call, raise, or fold. Set the table size and return to a saved game when you want to continue.
 
 ## [Old Projects](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/)
 
-This is where older builds will go.
+### [ASCII Art Generator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/ascii-art-generator/)
+
+Upload a photo and adjust the width, contrast, or character set to bring out the details. Copy the finished text or download it as a PNG.
+
+### [Google Docs Style Editor](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/google-docs-style-editor/)
+
+Add a heading or paragraph, then click it to set its font, color, and spacing. The preview and CSS update as you work, and the editor saves your changes in this browser.
+
+### [Graphing Calculator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/graphing-calculator/)
+
+Enter a function like y=x^2 or a vertical line like x=5. Plot several equations at once, then select one to find its value at a given x.
+
+### [Interactive Electoral Map](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/interactive-electoral-map/)
+
+Click any state to cycle through its possible outcomes. The totals move with each pick, so you can see which combinations get a candidate to 270.
+
+### [Interactive Fractal Generator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/interactive-fractal-generator/)
+
+Switch between Mandelbrot, Julia, and other fractals. Change the zoom, center, and colors, then download the view as a PNG.
+
+### [Significance Tests and Confidence Intervals](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/significance-tests-and-confidence-intervals/)
+
+Pick a test or interval for means or proportions, then enter the sample numbers. Choose a significance or confidence level and read the result alongside the calculation.
+
+### [Task Tracker](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/task-tracker/)
+
+Tag tasks, set due dates, and add events that repeat. Your list saves in this browser, and you can download or import it as a JSON file.
+
+### [Text Editor with Terminal](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/text-editor-with-terminal/)
+
+Create folders or upload files, switch between tabs, and use the built-in terminal to move around. Run HTML beside the editor or in a new tab, then download your work.
+
+### [UI Color Builder](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/ui-color-builder/)
+
+Change the hue and saturation to see buttons, text, and backgrounds update. Switch between light and dark, then copy or download the color values as CSS.

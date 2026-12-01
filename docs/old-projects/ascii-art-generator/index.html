@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII Art Generator | Project Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        #archive-app {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse 42rem 28rem at 2% 3%, rgb(115 181 239 / 18%), transparent 72%),
+                radial-gradient(ellipse 36rem 31rem at 98% 92%, rgb(98 198 207 / 13%), transparent 74%),
+                linear-gradient(140deg, #f7faff 0%, #eef5fb 52%, #eaf3fa 100%);
+        }
+        #archive-app .page-title {
+            margin-bottom: 0.45rem;
+            color: #203b58;
+            font-size: clamp(1.8rem, 3vw, 2.25rem);
+            font-weight: 750;
+            letter-spacing: -0.045em;
+            line-height: 1.08;
+        }
+        #archive-app .page-kicker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin: 0 0 0.45rem;
+            color: #4b789f;
+            font-size: 0.68rem;
+            font-weight: 750;
+            letter-spacing: 0.14em;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+        #archive-app .page-kicker::before {
+            width: 0.42rem;
+            height: 0.42rem;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4598da, #50b8ad);
+            box-shadow: 0 0 0 3px rgba(79, 161, 202, 0.12);
+            content: "";
+        }
+        #archive-app .page-intro {
+            margin: 0 auto 1.1rem;
+            max-width: 42rem;
+            color: #5a718a;
+            font-size: 0.95rem;
+            line-height: 1.55;
+            text-align: center;
+        }
+        .dark #archive-app {
+            background:
+                radial-gradient(ellipse 42rem 28rem at 2% 3%, rgb(55 116 180 / 16%), transparent 72%),
+                radial-gradient(ellipse 36rem 31rem at 98% 92%, rgb(40 135 149 / 12%), transparent 74%),
+                linear-gradient(140deg, #121e2d 0%, #101b2a 52%, #111e2b 100%);
+        }
+        #archive-app input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+            border-radius: 9999px;
+            cursor: pointer;
+        }
+        #archive-app input[type="range"]:hover {
+            opacity: 1;
+        }
+        #archive-app input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #4a5568;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        #archive-app input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #4a5568;
+            cursor: pointer;
+            border-radius: 50%;
+            border: none;
+        }
+        .dark input[type="range"] {
+            background: #4a5568;
+        }
+        .dark input[type="range"]::-webkit-slider-thumb {
+            background: #e2e8f0;
+        }
+        .dark input[type="range"]::-moz-range-thumb {
+            background: #e2e8f0;
+        }
+        #archive-app input[type="file"] {
+            display: block;
+            width: 100%;
+            padding: 0.35rem;
+            color: #536b84;
+            border: 1px solid #d5e2ef;
+            border-radius: 0.75rem;
+            background: #f8fbff;
+            font-size: 0.78rem;
+        }
+        #archive-app input[type="file"]::file-selector-button {
+            padding: 0.55rem 0.9rem;
+            margin-right: 0.5rem;
+            background: linear-gradient(135deg, #3d8fd2, #347fc2);
+            color: white;
+            border: 1px solid #3277b3;
+            border-radius: 0.6rem;
+            cursor: pointer;
+            font-weight: 650;
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.2s;
+        }
+        #archive-app input[type="file"]::file-selector-button:hover {
+            background-color: #3182ce;
+            box-shadow: 0 4px 10px rgba(39, 101, 159, 0.2);
+            transform: translateY(-1px);
+        }
+        #archive-app .source-preview-frame {
+            display: grid;
+            min-height: 10rem;
+            max-height: 12rem;
+            place-items: center;
+            overflow: hidden;
+            border: 1px solid #d7e4f1;
+            border-radius: 0.85rem;
+            background: linear-gradient(145deg, #f7faff, #eaf2fa);
+        }
+        #archive-app #preview {
+            display: block;
+            width: 100%;
+            max-height: 12rem;
+            object-fit: contain;
+            border-radius: 0.65rem;
+        }
+        #archive-app .source-preview-frame.is-empty #preview {
+            display: none;
+        }
+        #archive-app .source-empty-state {
+            display: grid;
+            justify-items: center;
+            gap: 0.45rem;
+            padding: 1rem;
+            color: #57718b;
+            text-align: center;
+        }
+        #archive-app .source-empty-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0.58rem;
+            border: 1px solid #d0e0ef;
+            border-radius: 0.8rem;
+            background: #fff;
+            color: #4c8fc3;
+            box-shadow: 0 4px 10px rgba(42, 77, 120, 0.07);
+        }
+        #archive-app .source-empty-title {
+            color: #35536f;
+            font-size: 0.86rem;
+            font-weight: 700;
+        }
+        #archive-app .source-empty-copy {
+            color: #75899d;
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+        .dark input[type="file"]::file-selector-button {
+            background-color: #63b3ed;
+            color: #1a202c;
+        }
+        .dark input[type="file"]::file-selector-button:hover {
+            background-color: #4299e1;
+        }
+        #asciiOutput {
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre;
+            overflow: auto;
+            line-height: 1;
+            letter-spacing: 0;
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.8rem;
+            padding: 1.1rem;
+            min-height: 0;
+            color: #2d3748;
+            flex-grow: 1;
+        }
+        #archive-app #asciiOutput.is-empty {
+            display: grid;
+            place-items: center;
+            color: #637b96;
+            font-family: inherit;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            text-align: center;
+            white-space: normal;
+        }
+        #archive-app .ascii-empty-state {
+            display: grid;
+            justify-items: center;
+            gap: 0.6rem;
+            max-width: 21rem;
+            white-space: normal;
+        }
+        #archive-app .ascii-empty-mark {
+            display: grid;
+            width: 3rem;
+            height: 3rem;
+            place-items: center;
+            border: 1px solid #cfe0f0;
+            border-radius: 0.9rem;
+            background: linear-gradient(145deg, #fff, #eaf4fc);
+            color: #3e81b8;
+            font: 750 1.05rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+            box-shadow: 0 5px 14px rgba(44, 91, 137, 0.08);
+        }
+        #archive-app .ascii-empty-title {
+            color: #35536f;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        #archive-app .ascii-empty-copy {
+            color: #71859a;
+            font-size: 0.82rem;
+            line-height: 1.5;
+        }
+        .dark #asciiOutput {
+            background-color: #1a202c;
+            border-color: #4a5568;
+            color: #e2e8f0;
+        }
+        #archive-app label, button, select, input[type="checkbox"], input[type="radio"] {
+            transition: all 0.2s ease-in-out;
+        }
+        #archive-app ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #edf2f7;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #a0aec0;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #718096;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #2d3748;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #718096;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #a0aec0;
+        }
+        #archive-app input[type="number"].slider-value-input {
+            width: 5rem;
+            padding: 0.25rem 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.375rem;
+            text-align: right;
+            font-size: 0.875rem;
+            margin-left: 0.5rem;
+            background-color: #fff;
+        }
+        .dark input[type="number"].slider-value-input {
+            background-color: #374151;
+            border-color: #4b5563;
+            color: #e5e7eb;
+        }
+        #archive-app input[type=number]::-webkit-inner-spin-button,
+        #archive-app input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        #archive-app input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        #archive-app .settings-panel {
+            background: linear-gradient(150deg, #ffffff 0%, #f9fbff 58%, #f2f7ff 100%);
+            border: 1px solid #dce7f5;
+            border-radius: 1rem;
+            box-shadow: 0 10px 28px rgba(42, 77, 120, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            scrollbar-gutter: stable;
+        }
+        #archive-app .settings-panel > .settings-section {
+            border-color: #dce6f2;
+        }
+        #archive-app .settings-panel .settings-section h2 {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            color: #31577e;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+        #archive-app .settings-panel .settings-section h2::before {
+            content: "";
+            width: 3px;
+            height: 1.05em;
+            flex: 0 0 3px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #4b9be8, #53b8b1);
+        }
+        #archive-app .settings-panel select {
+            appearance: none;
+            min-height: 2.65rem;
+            padding: 0.55rem 2.65rem 0.55rem 0.8rem;
+            border: 1px solid #b8cce2;
+            border-radius: 0.65rem;
+            background-color: rgba(255, 255, 255, 0.96);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%23536f8e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.85rem center;
+            background-size: 1rem;
+            box-shadow: 0 1px 2px rgba(31, 58, 91, 0.06);
+            cursor: pointer;
+            transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+        }
+        #archive-app .settings-panel input[type="text"] {
+            border: 1px solid #b8cce2;
+            border-radius: 0.65rem;
+            background-color: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 1px 2px rgba(31, 58, 91, 0.06);
+        }
+        #archive-app .settings-panel select:hover:not(:disabled) {
+            border-color: #6e9dcb;
+            background-color: #ffffff;
+            box-shadow: 0 2px 7px rgba(53, 112, 170, 0.13);
+        }
+        #archive-app .settings-panel select:disabled {
+            cursor: not-allowed;
+            opacity: 0.62;
+        }
+        #archive-app .settings-panel input[type="number"].slider-value-input {
+            border-color: #cbd9e9;
+            border-radius: 0.65rem;
+            box-shadow: 0 1px 2px rgba(31, 58, 91, 0.05);
+        }
+        #archive-app .settings-panel select:focus-visible,
+        #archive-app .settings-panel input[type="text"]:focus-visible,
+        #archive-app .settings-panel input[type="number"]:focus-visible {
+            outline: none;
+            border-color: #4c91d0;
+            box-shadow: 0 0 0 3px rgba(76, 145, 208, 0.18);
+        }
+        #archive-app .settings-panel input[type="checkbox"] {
+            accent-color: #367fbd;
+            width: 1.05rem;
+            height: 1.05rem;
+            cursor: pointer;
+        }
+        #archive-app .settings-panel label[for] {
+            cursor: pointer;
+        }
+        #archive-app .output-panel {
+            border: 1px solid #dce7f5;
+            border-radius: 1rem;
+            background: linear-gradient(150deg, #ffffff 0%, #fbfdff 100%);
+            box-shadow: 0 10px 28px rgba(42, 77, 120, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        #archive-app .output-panel h2 {
+            color: #263d56;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+        #archive-app .output-heading {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 0.8rem;
+            padding-bottom: 0.8rem;
+            border-bottom: 1px solid #e3ebf4;
+        }
+        #archive-app .output-heading-copy {
+            display: grid;
+            gap: 0.2rem;
+        }
+        #archive-app .output-kicker {
+            margin: 0;
+            color: #7290ad;
+            font-size: 0.63rem;
+            font-weight: 750;
+            letter-spacing: 0.12em;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+        #archive-app .output-local-badge {
+            display: inline-flex;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.38rem 0.62rem;
+            border: 1px solid #d3e9e2;
+            border-radius: 999px;
+            background: #f0faf6;
+            color: #3d7664;
+            font-size: 0.7rem;
+            font-weight: 650;
+            line-height: 1.2;
+        }
+        #archive-app .output-local-badge::before {
+            width: 0.4rem;
+            height: 0.4rem;
+            border-radius: 50%;
+            background: #45a77c;
+            box-shadow: 0 0 0 3px rgba(69, 167, 124, 0.12);
+            content: "";
+        }
+        #archive-app .character-ramp-help {
+            color: #637b96;
+            font-size: 0.78rem;
+            line-height: 1.45;
+        }
+        #archive-app .character-ramp-preview {
+            overflow: hidden;
+            border: 1px solid #d5e3f2;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(232, 243, 255, 0.9));
+            padding: 0.65rem;
+        }
+        #archive-app .character-ramp-track {
+            display: flex;
+            gap: 0.25rem;
+            overflow-x: auto;
+            padding: 0.15rem 0 0.35rem;
+            scrollbar-width: thin;
+        }
+        #archive-app .character-ramp-chip {
+            display: grid;
+            flex: 0 0 1.65rem;
+            height: 1.8rem;
+            place-items: center;
+            border: 1px solid #c7d8e9;
+            border-radius: 0.4rem;
+            background: #fff;
+            color: #24384e;
+            font: 700 0.95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        #archive-app .character-ramp-chip.is-space {
+            background: repeating-linear-gradient(135deg, #f3f7fb, #f3f7fb 4px, #e1eaf4 4px, #e1eaf4 8px);
+            color: #536d87;
+            font-size: 0.52rem;
+            letter-spacing: 0.02em;
+        }
+        #archive-app .character-ramp-customize {
+            border: 1px solid #a9c5e2;
+            border-radius: 0.55rem;
+            background: #edf5fd;
+            color: #245b91;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: 650;
+            padding: 0.48rem 0.7rem;
+            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+        }
+        #archive-app .character-ramp-customize:hover {
+            transform: translateY(-1px);
+            border-color: #79a7d3;
+            background: #e1effd;
+        }
+        #archive-app .character-ramp-error {
+            color: #b42318;
+            font-size: 0.78rem;
+        }
+        #archive-app .settings-panel input[type="range"] {
+            height: 6px;
+            background: #d7e3f0;
+            opacity: 1;
+        }
+        #archive-app .settings-panel input[type="range"]::-webkit-slider-thumb {
+            background: #4389c7;
+            box-shadow: 0 1px 4px rgba(25, 57, 91, 0.24);
+        }
+        #archive-app .settings-panel input[type="range"]::-moz-range-thumb {
+            background: #4389c7;
+            box-shadow: 0 1px 4px rgba(25, 57, 91, 0.24);
+        }
+        #archive-app #resetSettings {
+            color: #31577e;
+            background: #edf4fc;
+            border: 1px solid #d0deed;
+            border-radius: 0.75rem;
+        }
+        #archive-app #resetSettings:hover {
+            background: #e2eefb;
+        }
+        #archive-app #resetSettings {
+            cursor: pointer;
+        }
+        #archive-app :is(button, input, select, summary):focus-visible {
+            outline: 3px solid rgba(76, 145, 208, 0.36);
+            outline-offset: 2px;
+        }
+        #archive-app :is(#copyButton, #downloadButton, #resetSettings) {
+            border-radius: 0.7rem;
+            font-weight: 650;
+            letter-spacing: -0.01em;
+            transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        }
+        #archive-app :is(#copyButton, #downloadButton):hover {
+            box-shadow: 0 5px 12px rgba(33, 72, 118, 0.16);
+            transform: translateY(-1px);
+        }
+        #archive-app #copyButton {
+            border: 1px solid #c7d9ec;
+            background: #edf5fd;
+            color: #315d86;
+            box-shadow: none;
+        }
+        #archive-app #copyButton:hover {
+            border-color: #a9c7e5;
+            background: #e2effb;
+        }
+        #archive-app #downloadButton {
+            border: 1px solid #3478b4;
+            background: linear-gradient(135deg, #3d8fd2, #347fc2);
+        }
+        #archive-app :is(#copyButton, #downloadButton):disabled {
+            cursor: not-allowed;
+            opacity: 0.52;
+            box-shadow: none;
+            transform: none;
+        }
+        #archive-app #resetSettings {
+            color: #506a84;
+            background: rgba(255, 255, 255, 0.62);
+            border: 1px solid #d7e3ef;
+        }
+        #archive-app #resetSettings:hover {
+            color: #31577e;
+            background: #fff;
+        }
+        #archive-app .advanced-settings {
+            overflow: hidden;
+            border: 1px solid #cdddf0;
+            border-radius: 0.85rem;
+            background: rgba(233, 243, 255, 0.55);
+        }
+        #archive-app .advanced-settings > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            min-height: 3.5rem;
+            padding: 0.75rem 0.9rem;
+            color: #31577e;
+            cursor: pointer;
+            list-style: none;
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+        #archive-app .advanced-settings > summary::-webkit-details-marker {
+            display: none;
+        }
+        #archive-app .advanced-settings > summary:hover {
+            background: rgba(220, 235, 252, 0.72);
+        }
+        #archive-app .advanced-settings > summary:focus-visible {
+            outline: 3px solid rgba(76, 145, 208, 0.35);
+            outline-offset: -3px;
+        }
+        #archive-app .advanced-summary-copy {
+            display: grid;
+            gap: 0.15rem;
+        }
+        #archive-app .advanced-summary-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        #archive-app .advanced-summary-hint {
+            color: #637b96;
+            font-size: 0.76rem;
+            line-height: 1.3;
+        }
+        #archive-app .advanced-chevron {
+            width: 0.62rem;
+            height: 0.62rem;
+            flex: 0 0 0.62rem;
+            margin-right: 0.2rem;
+            border-right: 2px solid #527ca6;
+            border-bottom: 2px solid #527ca6;
+            transform: rotate(45deg) translateY(-2px);
+            transition: transform 0.18s ease;
+        }
+        #archive-app .advanced-settings[open] > summary {
+            border-bottom: 1px solid #d2e0ef;
+            background: rgba(222, 237, 254, 0.72);
+        }
+        #archive-app .advanced-settings[open] > summary .advanced-chevron {
+            transform: rotate(225deg) translate(-2px, -1px);
+        }
+        #archive-app .advanced-settings-content {
+            padding: 0.9rem;
+        }
+        .dark #archive-app .settings-panel {
+            background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
+            border-color: #35465c;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
+        .dark #archive-app .page-title,
+        .dark #archive-app .output-panel h2 {
+            color: #e1efff;
+        }
+        .dark #archive-app .page-kicker {
+            color: #9abddd;
+        }
+        .dark #archive-app .page-intro {
+            color: #a9bfd6;
+        }
+        .dark #archive-app .settings-panel label,
+        .dark #archive-app .settings-panel .text-gray-700,
+        .dark #archive-app .settings-panel .text-gray-900,
+        .dark #archive-app .settings-panel .text-gray-500 {
+            color: #d3e0ef;
+        }
+        .dark #archive-app input[type="file"] {
+            color: #b8cce1;
+            border-color: #465b73;
+            background: #19283a;
+        }
+        .dark #archive-app .source-preview-frame {
+            border-color: #405873;
+            background: linear-gradient(145deg, #1c2c40, #172638);
+        }
+        .dark #archive-app .source-preview-frame.is-empty {
+            border-color: #49617b;
+        }
+        .dark #archive-app .source-empty-state {
+            color: #afc4da;
+        }
+        .dark #archive-app .source-empty-icon {
+            border-color: #435c77;
+            background: #263a50;
+            color: #a5d0f5;
+        }
+        .dark #archive-app .source-empty-title {
+            color: #d7e7f8;
+        }
+        .dark #archive-app .source-empty-copy {
+            color: #9eb4cc;
+        }
+        .dark #archive-app .output-panel {
+            border-color: #35465c;
+            background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
+        .dark #archive-app .output-heading {
+            border-bottom-color: #35465c;
+        }
+        .dark #archive-app .output-kicker {
+            color: #91aac5;
+        }
+        .dark #archive-app .output-local-badge {
+            border-color: #34564f;
+            background: #1c3934;
+            color: #a8d8c6;
+        }
+        .dark #archive-app #asciiOutput.is-empty {
+            color: #a9bfd6;
+        }
+        .dark #archive-app .ascii-empty-mark {
+            border-color: #435c77;
+            background: linear-gradient(145deg, #263a50, #1a2c40);
+            color: #a5d0f5;
+        }
+        .dark #archive-app .ascii-empty-title {
+            color: #d7e7f8;
+        }
+        .dark #archive-app .ascii-empty-copy {
+            color: #9eb4cc;
+        }
+        .dark #archive-app #copyButton {
+            border-color: #476483;
+            background: #253a51;
+            color: #d5e8fb;
+        }
+        .dark #archive-app #copyButton:hover {
+            border-color: #648bb2;
+            background: #2e4863;
+        }
+        .dark #archive-app .settings-panel > .settings-section {
+            border-color: #39495d;
+        }
+        .dark #archive-app .settings-panel .settings-section h2 {
+            color: #c1ddfa;
+        }
+        .dark #archive-app .settings-panel select,
+        .dark #archive-app .settings-panel input[type="text"],
+        .dark #archive-app .settings-panel input[type="number"].slider-value-input {
+            color: #e5eef9;
+            background-color: #172334;
+            border-color: #536b87;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
+        }
+        .dark #archive-app .settings-panel select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 7.5 5 5 5-5' stroke='%23b8cce4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        }
+        .dark #archive-app .settings-panel select:hover:not(:disabled) {
+            border-color: #8cb8e7;
+            background-color: #1c2c41;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        .dark #archive-app .settings-panel input[type="range"] {
+            background: #40516a;
+        }
+        .dark #archive-app #resetSettings {
+            color: #d9eaff;
+            background: #263950;
+            border-color: #405a77;
+        }
+        .dark #archive-app #resetSettings:hover {
+            background: #304865;
+        }
+        .dark #archive-app .advanced-settings {
+            border-color: #3c5069;
+            background: rgba(24, 38, 55, 0.58);
+        }
+        .dark #archive-app .advanced-settings > summary {
+            color: #c1ddfa;
+        }
+        .dark #archive-app .advanced-settings > summary:hover,
+        .dark #archive-app .advanced-settings[open] > summary {
+            background: rgba(47, 70, 98, 0.62);
+        }
+        .dark #archive-app .advanced-settings[open] > summary {
+            border-bottom-color: #3c5069;
+        }
+        .dark #archive-app .advanced-summary-hint {
+            color: #9eb4cc;
+        }
+        .dark #archive-app .advanced-chevron {
+            border-color: #a6c6e7;
+        }
+        .dark #archive-app #resetSettings {
+            color: #c3d6e9;
+            background: rgba(35, 54, 76, 0.8);
+            border-color: #425a74;
+        }
+        .dark #archive-app #resetSettings:hover {
+            color: #e1efff;
+            background: #2b435e;
+        }
+        .dark #archive-app .character-ramp-help {
+            color: #9eb4cc;
+        }
+        .dark #archive-app .character-ramp-preview {
+            border-color: #405873;
+            background: linear-gradient(135deg, rgba(27, 43, 62, 0.94), rgba(24, 54, 78, 0.9));
+        }
+        .dark #archive-app .character-ramp-chip {
+            border-color: #526b86;
+            background: #172334;
+            color: #e4effb;
+        }
+        .dark #archive-app .character-ramp-chip.is-space {
+            background: repeating-linear-gradient(135deg, #25384d, #25384d 4px, #31475f 4px, #31475f 8px);
+            color: #d5e3f2;
+        }
+        .dark #archive-app .character-ramp-customize {
+            border-color: #4c6e91;
+            background: #253d58;
+            color: #c5e0fc;
+        }
+        .dark #archive-app .character-ramp-customize:hover {
+            border-color: #739dc5;
+            background: #304c6b;
+        }
+        .dark #archive-app .character-ramp-error {
+            color: #ff9b91;
+        }
+        @media (max-width: 26rem) {
+            #archive-app .output-heading {
+                align-items: flex-start;
+            }
+            #archive-app .output-local-badge {
+                padding: 0.32rem 0.48rem;
+                font-size: 0.64rem;
+            }
+            #archive-app .ascii-empty-state {
+                max-width: 17rem;
+            }
+        }
+
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
+    <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
+  <!-- Shared navbar assets -->
+  <link rel="stylesheet" href="../../navbar/navbar.css?v=4e18030c73f9c2c0">
+  <link rel="stylesheet" href="../../navbar/dropdown.css?v=19b5080b734c20ea">
+  <link rel="stylesheet" href="../../navbar/search.css?v=2209bdd1ce1efcdd">
+  <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
+  <!-- End shared navbar assets -->
+</head>
+<body class="archive-project-page">
+    <header data-site-navbar>
+      <script>
+    {
+      const header = document.currentScript.parentElement;
+      const compactLayout = window.matchMedia("(width < 35rem), (hover: none)");
+      let menuOpenedOnHover = false;
+      let openCategory;
+      let panelCloseTimer;
+      let panelSwitchTimer;
+      let navbarParsed = false;
+      let setupSearch;
+      let search;
+      let pendingSearch;
+
+      function setExpanded(control, expanded) {
+        control?.setAttribute("aria-expanded", String(expanded));
+      }
+
+      function cancelPanelSwitch() {
+        clearTimeout(panelSwitchTimer);
+        panelSwitchTimer = undefined;
+      }
+
+      function closePanel() {
+        clearTimeout(panelCloseTimer);
+        cancelPanelSwitch();
+        if (!openCategory) return;
+
+        setExpanded(openCategory.link, false);
+        openCategory.panel.hidden = true;
+        openCategory = undefined;
+      }
+
+      function showPanel(link) {
+        if (openCategory?.link === link) return;
+        const item = link.closest(".nav-item");
+        const panel = item.querySelector(".nav-panel");
+        if (!panel) return;
+
+        closeSearch();
+        closePanel();
+        openCategory = { item, link, panel };
+        setExpanded(link, true);
+        panel.hidden = false;
+      }
+
+      function closeMenu() {
+        closePanel();
+        setExpanded(header.querySelector(".menu-toggle"), false);
+        menuOpenedOnHover = false;
+      }
+
+      function syncCategoryLayout() {
+        for (const item of header.querySelectorAll(".nav-item")) {
+          const link = item.querySelector(".category-link");
+          const panel = item.querySelector(".nav-panel");
+          if (!link || !panel) continue;
+          panel.hidden = !compactLayout.matches;
+          if (compactLayout.matches) link.removeAttribute("aria-expanded");
+          else setExpanded(link, false);
+        }
+      }
+
+      function startSearch() {
+        if (!navbarParsed || !setupSearch || !pendingSearch) return;
+
+        const group = pendingSearch.closest(".nav-search");
+        pendingSearch = undefined;
+        const pages = Array.from(header.querySelectorAll("[data-nav-search]"), (link) => ({
+          name: link.textContent.trim(),
+          url: link.href,
+        }));
+        search = setupSearch(group, pages, closeMenu);
+        search.refresh();
+      }
+
+      function requestSearch(event) {
+        if (search || !event.target.matches(".nav-search input")) return;
+
+        closeMenu();
+        pendingSearch = event.target;
+        startSearch();
+      }
+
+      function closeSearch() {
+        const hadPendingQuery = Boolean(pendingSearch?.value.trim());
+        pendingSearch = undefined;
+        return search?.close() || hadPendingQuery;
+      }
+
+      // Delegate interactions before the parser reaches any of the controls.
+      header.addEventListener("click", (event) => {
+        requestSearch(event);
+        const menu = event.target.closest(".menu-toggle");
+        if (!menu) return;
+
+        if (menuOpenedOnHover && event.detail > 0) {
+          menuOpenedOnHover = false;
+        } else if (menu.getAttribute("aria-expanded") === "true") {
+          closeMenu();
+        } else {
+          closeSearch();
+          setExpanded(menu, true);
+        }
+      });
+
+      header.addEventListener("pointerover", (event) => {
+        const group = event.target.closest(".nav-menu");
+        if (group && !group.contains(event.relatedTarget)) clearTimeout(panelCloseTimer);
+
+        const menu = event.target.closest(".menu-toggle");
+        if (!menu || menu.contains(event.relatedTarget) || event.pointerType === "touch" ||
+            menu.getAttribute("aria-expanded") === "true") return;
+
+        closeSearch();
+        menuOpenedOnHover = true;
+        setExpanded(menu, true);
+      });
+
+      header.addEventListener("pointerout", (event) => {
+        const link = event.target.closest(".category-link");
+        if (link && !link.contains(event.relatedTarget)) cancelPanelSwitch();
+
+        const group = event.target.closest(".nav-menu");
+        if (!group || group.contains(event.relatedTarget)) return;
+        if (menuOpenedOnHover && !group.contains(document.activeElement)) closeMenu();
+        if (openCategory && !openCategory.item.querySelector(":focus-visible")) {
+          panelCloseTimer = setTimeout(() => {
+            if (!openCategory?.item.querySelector(":focus-visible")) closePanel();
+          }, 150);
+        }
+      });
+
+      header.addEventListener("pointermove", (event) => {
+        const link = event.target.closest(".category-link");
+        if (!link || event.pointerType === "touch" || compactLayout.matches ||
+            openCategory?.panel.contains(document.activeElement)) return;
+
+        // A gap disappearing under a stationary pointer shouldn't reopen a panel.
+        if (!openCategory) {
+          showPanel(link);
+        } else if (openCategory.link !== link && panelSwitchTimer === undefined) {
+          // Give the pointer time to cross another button on the way to the open panel.
+          panelSwitchTimer = setTimeout(() => {
+            panelSwitchTimer = undefined;
+            if (link.matches(":hover") && !openCategory?.panel.contains(document.activeElement)) showPanel(link);
+          }, 50);
+        }
+      });
+
+      header.addEventListener("focusin", (event) => {
+        requestSearch(event);
+        if (!compactLayout.matches && event.target.matches(".category-link:focus-visible")) showPanel(event.target);
+      });
+
+      header.addEventListener("focusout", (event) => {
+        if (event.target === pendingSearch) pendingSearch = undefined;
+      });
+
+      header.addEventListener("input", requestSearch);
+
+      header.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowDown" || compactLayout.matches || !event.target.matches(".category-link")) return;
+
+        showPanel(event.target);
+        if (!openCategory) return;
+        event.preventDefault();
+        openCategory.panel.querySelector("a")?.focus();
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".nav-search")) closeSearch();
+        if (!header.contains(event.target)) closeMenu();
+      });
+
+      document.addEventListener("focusin", (event) => {
+        if (!event.target.closest(".nav-search")) closeSearch();
+        if (!header.contains(event.target)) {
+          closeMenu();
+        } else if (openCategory && !openCategory.item.contains(event.target)) {
+          closePanel();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.isComposing) return;
+
+        const menu = header.querySelector(".menu-toggle");
+        if (closeSearch()) {
+          event.preventDefault();
+        } else if (openCategory) {
+          if (openCategory.panel.contains(document.activeElement)) openCategory.link.focus();
+          closePanel();
+          event.preventDefault();
+        } else if (menu?.getAttribute("aria-expanded") === "true") {
+          closeMenu();
+          menu.focus();
+          event.preventDefault();
+        }
+      });
+
+      compactLayout.addEventListener("change", () => {
+        closeMenu();
+        syncCategoryLayout();
+      });
+
+      header.addEventListener("navbar-parsed", () => {
+        navbarParsed = true;
+        if (compactLayout.matches) syncCategoryLayout();
+        startSearch();
+
+        const compactPanel = header.querySelector(".nav-links");
+        const reservePanelSpace = new ResizeObserver(() => {
+          const height = compactPanel.getBoundingClientRect().height;
+          header.style.setProperty("--nav-panel-height", `${height}px`);
+        });
+        reservePanelSpace.observe(compactPanel, { box: "border-box" });
+      }, { once: true });
+
+      const searchModuleURL = document.getElementById("navbar-search-module").href;
+      import(searchModuleURL).then(({ setupNavbarSearch }) => {
+        setupSearch = setupNavbarSearch;
+        startSearch();
+      }, () => {
+        pendingSearch = undefined;
+      });
+    }
+      </script>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="wordmark" href="../../">Project Lab</a>
+        <div class="nav-search" role="search" aria-label="Project Lab">
+          <span class="nav-search-field">
+            <input type="search" role="combobox" aria-label="Search projects and sections"
+              aria-autocomplete="list" aria-expanded="false" aria-controls="nav-search-options"
+              placeholder="Search" autocomplete="off" spellcheck="false">
+          </span>
+          <div class="nav-search-results" hidden>
+            <ul id="nav-search-options" role="listbox" aria-label="Search results"></ul>
+            <p class="nav-search-empty" role="status">No matching pages</p>
+          </div>
+        </div>
+        <div class="nav-menu">
+          <button class="menu-toggle" type="button" aria-controls="nav-links" aria-expanded="false">
+            Menu <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <ul class="nav-links" id="nav-links">
+            <li class="nav-item">
+              <a class="category-link" href="../../experiments/" aria-controls="experiments-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Experiments <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="experiments-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../experiments/evolution-simulator/" data-nav-search>Evolution Simulator</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../learning/" aria-controls="learning-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Learning <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="learning-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../learning/places-game/" data-nav-search>Place Naming Game</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../games/" aria-controls="games-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Games <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="games-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../games/minesweeper/" data-nav-search>Minesweeper</a></li>
+                  <li><a href="../../games/snake/" data-nav-search>Snake</a></li>
+                  <li><a href="../../games/poker/" data-nav-search>Texas Hold’em Poker</a></li>
+                </ul>
+              </div>
+            </li>
+            <li class="nav-item">
+              <a class="category-link" href="../../old-projects/" aria-controls="old-projects-panel" aria-expanded="false" data-nav-search>
+                <span class="category-label">Old Projects <span class="chevron" aria-hidden="true"></span></span>
+              </a>
+              <div class="nav-panel" id="old-projects-panel" hidden>
+                <ul class="nav-panel-links">
+                  <li><a href="../../old-projects/ascii-art-generator/" aria-current="page" data-nav-search>ASCII Art Generator</a></li>
+                  <li><a href="../../old-projects/google-docs-style-editor/" data-nav-search>Docs Style Editor</a></li>
+                  <li><a href="../../old-projects/graphing-calculator/" data-nav-search>Graphing Calculator</a></li>
+                  <li><a href="../../old-projects/interactive-electoral-map/" data-nav-search>Electoral Map</a></li>
+                  <li><a href="../../old-projects/interactive-fractal-generator/" data-nav-search>Fractal Generator</a></li>
+                  <li><a href="../../old-projects/significance-tests-and-confidence-intervals/" data-nav-search>Stats Calculator</a></li>
+                  <li><a href="../../old-projects/task-tracker/" data-nav-search>Task Tracker</a></li>
+                  <li><a href="../../old-projects/text-editor-with-terminal/" data-nav-search>Editor &amp; Terminal</a></li>
+                  <li><a href="../../old-projects/ui-color-builder/" data-nav-search>UI Color Builder</a></li>
+                </ul>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </nav>
+      <script>document.currentScript.parentElement.dispatchEvent(new Event("navbar-parsed"));</script>
+    </header>
+    <main id="archive-app" class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
+
+    <div class="container mx-auto p-4 md:p-8 flex flex-col md:h-[calc(100dvh-var(--nav-height))]">
+        <p class="page-kicker flex-shrink-0">Image to ASCII</p>
+        <h1 class="page-title flex-shrink-0 text-center">ASCII Art Generator</h1>
+        <p class="page-intro flex-shrink-0">Convert an image to ASCII art. Copy the text or download it as a PNG.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6 flex-grow min-h-0">
+
+            <div class="settings-panel min-w-0 md:col-span-2 p-4 md:p-5 rounded-lg shadow-md space-y-4 overflow-y-auto">
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3">
+                    <h2 class="text-lg font-semibold mb-2">Appearance</h2>
+                    <div class="space-y-2">
+                        <label for="theme" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Interface theme</label>
+                        <select id="theme" name="theme" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                            <option value="light">Light</option>
+                            <option value="dark">Dark</option>
+                        </select>
+                        <div class="flex items-center mt-2">
+                            <input id="ignoreWhite" name="ignoreWhite" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
+                            <label for="ignoreWhite" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Keep white areas blank</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3">
+                    <h2 class="text-lg font-semibold mb-2">Source image</h2>
+                    <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Image file</label>
+                    <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
+                           class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
+                    >
+                    <div id="sourcePreviewFrame" class="source-preview-frame is-empty mt-3">
+                        <img id="preview" alt="Source image preview">
+                        <div class="source-empty-state" aria-hidden="true">
+                            <svg class="source-empty-icon" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.7" fill="currentColor"/><path d="m5 17 4.8-4.8a1.7 1.7 0 0 1 2.4 0l1.1 1.1 1.5-1.5a1.7 1.7 0 0 1 2.4 0L20 15.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span class="source-empty-title">No image selected</span>
+                            <span class="source-empty-copy">Choose a file to preview it here.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
+                    <h2 class="text-lg font-semibold mb-2">Image adjustments</h2>
+                    <div>
+                        <label for="outputWidth" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Output width (characters)</span>
+                            <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" value="100" class="slider-value-input">
+                        </label>
+                        <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" value="100" class="mt-1 w-full">
+                    </div>
+                     <div>
+                         <label for="brightness" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Brightness</span>
+                            <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
+                        </label>
+                        <input type="range" id="brightness" name="brightness" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
+                    </div>
+                    <div>
+                        <label for="contrast" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Contrast</span>
+                            <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
+                        </label>
+                        <input type="range" id="contrast" name="contrast" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
+                    </div>
+                    <div>
+                         <label for="blur" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Blur (px)</span>
+                            <input type="number" id="blurInput" name="blurInput" min="0" max="3" step="0.1" value="0" class="slider-value-input">
+                        </label>
+                        <input type="range" id="blur" name="blur" min="0" max="3" value="0" step="0.1" class="mt-1 w-full">
+                    </div>
+                    <div class="flex items-center">
+                        <input id="invertColors" name="invertColors" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
+                        <label for="invertColors" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Invert tones</label>
+                    </div>
+                </div>
+
+                <details class="advanced-settings">
+                    <summary>
+                        <span class="advanced-summary-copy">
+                            <span class="advanced-summary-title">Advanced settings</span>
+                            <span class="advanced-summary-hint">Dithering, character mapping, edge detection, and preview controls</span>
+                        </span>
+                        <span class="advanced-chevron" aria-hidden="true"></span>
+                    </summary>
+                    <div class="advanced-settings-content space-y-4">
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Dithering</h2>
+                    <div class="flex items-center">
+                        <input id="enableDithering" name="enableDithering" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
+                        <label for="enableDithering" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Add dithering for smoother tone steps</label>
+                    </div>
+                    <div>
+                        <label for="ditherAlgorithm" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Dithering method</label>
+                        <select id="ditherAlgorithm" name="ditherAlgorithm" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md disabled:opacity-50" disabled>
+                            <option value="floyd">Floyd–Steinberg</option>
+                            <option value="atkinson">Atkinson</option>
+                            <option value="noise">Noise</option>
+                            <option value="ordered">Ordered (4x4 Bayer)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Character style</h2>
+                    <p class="character-ramp-help">Choose a ready-made shading style or create a character ramp. Darker pixels use the characters on the left; brighter pixels use the characters on the right.</p>
+                    <div>
+                            <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset</label>
+                        <select id="charSet" name="charSet" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                            <option value="detailed">Detailed ASCII</option>
+                            <option value="standard">Standard ASCII</option>
+                            <option value="blocks">Block shading</option>
+                            <option value="binary">Binary</option>
+                            <option value="hex">Hexadecimal</option>
+                            <option value="manual">Custom ramp</option>
+                        </select>
+                    </div>
+                    <p id="charSetDescription" class="character-ramp-help" aria-live="polite"></p>
+                    <div class="character-ramp-preview">
+                        <div class="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                            <span>Dark pixels</span>
+                            <span id="charRampCount" class="font-normal" aria-live="polite"></span>
+                            <span>Light pixels</span>
+                        </div>
+                        <div id="charRampPreview" class="character-ramp-track" role="group" aria-label="Character brightness ramp, darkest to lightest"></div>
+                    </div>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input id="reverseCharRamp" name="reverseCharRamp" type="checkbox" class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <span><span class="font-medium">Reverse brightness mapping</span><span class="character-ramp-help block">Use light characters for dark pixels and dark characters for bright pixels.</span></span>
+                    </label>
+                    <div id="manualCharsetInput" class="hidden space-y-2 rounded-lg border border-blue-100 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-900/30">
+                        <label for="manualChars" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Your characters, darkest to lightest:</label>
+                        <input type="text" id="manualChars" name="manualChars" aria-describedby="manualCharsHelp manualCharsError" class="mt-1 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
+                        <p id="manualCharsHelp" class="character-ramp-help">Type or paste a sequence. Spaces are allowed, and repeated characters give that tone more weight.</p>
+                        <p id="manualCharsError" class="character-ramp-error hidden" aria-live="polite">Add at least two characters to make a usable ramp.</p>
+                    </div>
+                    <button type="button" id="customizeCharRamp" class="character-ramp-customize">Customize this preset</button>
+                </div>
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
+                    <h2 class="text-lg font-semibold mb-2">Edge detection</h2>
+                     <div>
+                        <label for="edgeDetection" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Edge treatment</label>
+                        <select id="edgeDetection" name="edgeDetection" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                            <option value="none">Off</option>
+                            <option value="sobel">Sobel edge map</option>
+                            </select>
+                    </div>
+                    <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
+                        <label for="sobelThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Sobel threshold</span>
+                            <input type="number" id="sobelThresholdInput" name="sobelThresholdInput" min="0" max="255" value="50" class="slider-value-input">
+                        </label>
+                        <input type="range" id="sobelThreshold" name="sobelThreshold" min="0" max="255" value="50" class="w-full">
+                    </div>
+                    <div id="dogOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
+                         <label for="dogThreshold" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>DoG threshold</span>
+                             <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
+                        </label>
+                        <input type="range" id="dogThreshold" name="dogThreshold" min="0" max="255" value="20" class="w-full">
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Note: Currently applies threshold to Sobel magnitude (placeholder for full DoG).</p>
+                    </div>
+                </div>
+
+                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
+                     <h2 class="text-lg font-semibold mb-2">Preview settings</h2>
+                    <div>
+                        <label for="zoom" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
+                            <span>Preview zoom</span>
+                             <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="100" class="slider-value-input">
+                        </label>
+                        <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
+                    </div>
+                    <div>
+                        <label for="characterProportions" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Output proportions</label>
+                        <select id="characterProportions" name="characterProportions" class="mt-1 block w-full pl-3 pr-10 py-2 text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md">
+                            <option value="0.45">Compact — fewer rows</option>
+                            <option value="0.6" selected>Balanced — recommended</option>
+                            <option value="0.8">Tall — more rows</option>
+                        </select>
+                        <p class="character-ramp-help mt-1">Adjusts the output height while keeping its width unchanged.</p>
+                    </div>
+                    <div class="space-y-2 rounded-lg border border-blue-100 bg-white/60 p-3 dark:border-slate-600 dark:bg-slate-900/25">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-200">Image orientation</h3>
+                            <p class="character-ramp-help">Flip the generated art without changing your original image.</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                            <input id="mirrorHorizontal" name="mirrorHorizontal" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <span>Mirror left to right</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                            <input id="flipVertical" name="flipVertical" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <span>Flip top to bottom</span>
+                        </label>
+                    </div>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input id="trimLineSpaces" name="trimLineSpaces" type="checkbox" class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <span><span class="font-medium">Trim trailing spaces</span><span class="character-ramp-help block">Remove blank space at each line’s right edge before copying or downloading.</span></span>
+                    </label>
+                </div>
+
+                    </div>
+                </details>
+
+                <div>
+                    <button id="resetSettings" class="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-500 dark:hover:bg-red-600 dark:focus:ring-offset-gray-800">
+                        Reset settings
+                    </button>
+                </div>
+                </div>
+
+            <div class="output-panel min-w-0 md:col-span-3 p-4 md:p-5 flex flex-col min-h-0">
+                 <div class="output-heading">
+                    <div class="output-heading-copy">
+                        <p class="output-kicker">Preview</p>
+                        <h2>ASCII art</h2>
+                    </div>
+                    <span class="output-local-badge">Processed on this device</span>
+                 </div>
+                 <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow">
+                    <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Choose an image to get started</span><span class="ascii-empty-copy">Your ASCII preview will appear here. Adjust the settings to refine it.</span></span></pre>
+                 </div>
+                 <div class="mt-4 flex flex-col sm:flex-row justify-center gap-3 flex-shrink-0">
+                     <button id="copyButton" disabled class="inline-flex items-center justify-center gap-2 py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-offset-gray-800 flex-1">
+                         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="h-4 w-4"><rect x="6.5" y="6.5" width="9" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M12.5 4.5v-1A1.5 1.5 0 0 0 11 2H4.5A1.5 1.5 0 0 0 3 3.5v9A1.5 1.5 0 0 0 4.5 14h1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                         <span>Copy ASCII art</span>
+                     </button>
+                     <button id="downloadButton" disabled class="inline-flex items-center justify-center gap-2 py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-offset-gray-800 flex-1">
+                         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="h-4 w-4"><path d="M10 2.75v9.5m0 0 3.5-3.5M10 12.25l-3.5-3.5M3.5 13v2.75A1.75 1.75 0 0 0 5.25 17.5h9.5a1.75 1.75 0 0 0 1.75-1.75V13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                         <span>Download as PNG</span>
+                     </button>
+                 </div>
+                 <div id="copyMessage" class="text-center text-sm text-green-600 dark:text-green-400 mt-2 h-4 flex-shrink-0"></div> </div>
+
+        </div>
+    </div>
+
+    <canvas id="hiddenCanvas" style="display: none;"></canvas>
+
+    <script>
+        const themeSelector = document.getElementById('theme');
+        const ignoreWhiteCheckbox = document.getElementById('ignoreWhite');
+        const fileUpload = document.getElementById('fileUpload');
+        const previewImage = document.getElementById('preview');
+        const sourcePreviewFrame = document.getElementById('sourcePreviewFrame');
+        const outputWidthSlider = document.getElementById('outputWidth');
+        const brightnessSlider = document.getElementById('brightness');
+        const contrastSlider = document.getElementById('contrast');
+        const blurSlider = document.getElementById('blur');
+        const zoomSlider = document.getElementById('zoom');
+        const sobelThresholdSlider = document.getElementById('sobelThreshold');
+        const dogThresholdSlider = document.getElementById('dogThreshold');
+        const outputWidthInput = document.getElementById('outputWidthInput');
+        const brightnessInput = document.getElementById('brightnessInput');
+        const contrastInput = document.getElementById('contrastInput');
+        const blurInput = document.getElementById('blurInput');
+        const zoomInput = document.getElementById('zoomInput');
+        const sobelThresholdInput = document.getElementById('sobelThresholdInput');
+        const dogThresholdInput = document.getElementById('dogThresholdInput');
+        const invertColorsCheckbox = document.getElementById('invertColors');
+        const enableDitheringCheckbox = document.getElementById('enableDithering');
+        const ditherAlgorithmSelect = document.getElementById('ditherAlgorithm');
+        const charSetSelect = document.getElementById('charSet');
+        const manualCharsetInputDiv = document.getElementById('manualCharsetInput');
+        const manualCharsInput = document.getElementById('manualChars');
+        const manualCharsError = document.getElementById('manualCharsError');
+        const reverseCharRampCheckbox = document.getElementById('reverseCharRamp');
+        const charSetDescription = document.getElementById('charSetDescription');
+        const charRampPreview = document.getElementById('charRampPreview');
+        const charRampCount = document.getElementById('charRampCount');
+        const customizeCharRampButton = document.getElementById('customizeCharRamp');
+        const characterProportionsSelect = document.getElementById('characterProportions');
+        const mirrorHorizontalCheckbox = document.getElementById('mirrorHorizontal');
+        const flipVerticalCheckbox = document.getElementById('flipVertical');
+        const trimLineSpacesCheckbox = document.getElementById('trimLineSpaces');
+        const edgeDetectionSelect = document.getElementById('edgeDetection');
+        const sobelOptionsDiv = document.getElementById('sobelOptions');
+        const dogOptionsDiv = document.getElementById('dogOptions');
+        const resetSettingsButton = document.getElementById('resetSettings');
+        const asciiOutputPre = document.getElementById('asciiOutput');
+        const copyButton = document.getElementById('copyButton');
+        const downloadButton = document.getElementById('downloadButton');
+        const copyMessage = document.getElementById('copyMessage');
+        const hiddenCanvas = document.getElementById('hiddenCanvas');
+        const ctx = hiddenCanvas.getContext('2d', { willReadFrequently: true });
+        const emptyAsciiPreviewHTML = asciiOutputPre.innerHTML;
+
+        function setAsciiOutputText(text, generated = false) {
+            asciiOutputPre.textContent = text;
+            asciiOutputPre.classList.remove('is-empty');
+            copyButton.disabled = !generated;
+            downloadButton.disabled = !generated;
+        }
+
+        function restoreEmptyAsciiPreview() {
+            asciiOutputPre.innerHTML = emptyAsciiPreviewHTML;
+            asciiOutputPre.classList.add('is-empty');
+            copyButton.disabled = true;
+            downloadButton.disabled = true;
+        }
+
+        const charSets = {
+            detailed:  "`.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
+            standard: " .:-=+*#%@",
+            blocks:   " ░▒▓█",
+            binary:   " 1",
+            hex:      " 0123456789ABCDEF",
+            manual:   "@%#*+=-:. "
+        };
+        const charSetDescriptions = {
+            detailed: "A broad ASCII ramp gives photos more tonal steps and fine texture.",
+            standard: "A familiar, compact ASCII ramp for a clean balance of detail and readability.",
+            blocks: "Block characters create bold, poster-like shading.",
+            binary: "Two tones make a crisp, high-contrast result.",
+            hex: "Hexadecimal characters create a technical, number-based texture.",
+            manual: "Your custom sequence sets exactly which symbols represent each brightness level."
+        };
+
+        let currentImage = null;
+        const defaultSettings = {
+            theme: 'light',
+            ignoreWhite: true,
+            outputWidth: 100,
+            brightness: 0,
+            contrast: 0,
+            blur: 0,
+            invertColors: false,
+            enableDithering: false,
+            ditherAlgorithm: 'floyd',
+            charSet: 'detailed',
+            manualChars: charSets.manual,
+            reverseCharRamp: false,
+            characterProportions: 0.6,
+            mirrorHorizontal: false,
+            flipVertical: false,
+            trimLineSpaces: false,
+            edgeDetection: 'none',
+            sobelThreshold: 50,
+            dogThreshold: 20,
+            zoom: 100
+        };
+
+        const bayerMatrix4x4 = [
+            [ 0,  8,  2, 10],
+            [12,  4, 14,  6],
+            [ 3, 11,  1,  9],
+            [15,  7, 13,  5]
+        ];
+        const bayerSize = 4;
+        const bayerFactor = 1 / (bayerSize * bayerSize);
+        const bayerThresholdScale = 30;
+
+        const sobelKernelX = [
+            [-1, 0, 1],
+            [-2, 0, 2],
+            [-1, 0, 1]
+        ];
+        const sobelKernelY = [
+            [-1, -2, -1],
+            [ 0,  0,  0],
+            [ 1,  2,  1]
+        ];
+
+        function applyTheme(theme) {
+            if (theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            themeSelector.value = theme;
+        }
+
+        function syncSliderAndInput(slider, input, isFloat = false) {
+            slider.addEventListener('input', () => {
+                input.value = slider.value;
+                if (slider === zoomSlider) {
+                     applyZoom(parseInt(slider.value, 10));
+                }
+                 if (slider === sobelThresholdSlider || slider === dogThresholdSlider) {
+                    processAndGenerateASCII();
+                }
+            });
+
+            input.addEventListener('change', () => {
+                let value = isFloat ? parseFloat(input.value) : parseInt(input.value, 10);
+                const min = parseFloat(slider.min);
+                const max = parseFloat(slider.max);
+
+                if (isNaN(value)) {
+                    value = isFloat ? parseFloat(slider.value) : parseInt(slider.value, 10);
+                } else {
+                    value = Math.max(min, Math.min(max, value));
+                }
+
+                if (slider === brightnessSlider || slider === contrastSlider) {
+                    value = Math.round(value / 10) * 10;
+                }
+
+                input.value = value;
+                slider.value = value;
+
+                if (slider === zoomSlider) {
+                    applyZoom(value);
+                } else {
+                    processAndGenerateASCII();
+                }
+            });
+        }
+
+        function getSettings() {
+            return {
+                theme: themeSelector.value,
+                ignoreWhite: ignoreWhiteCheckbox.checked,
+                outputWidth: parseInt(outputWidthSlider.value, 10),
+                brightness: parseInt(brightnessSlider.value, 10),
+                contrast: parseInt(contrastSlider.value, 10),
+                blur: parseFloat(blurSlider.value),
+                invertColors: invertColorsCheckbox.checked,
+                enableDithering: enableDitheringCheckbox.checked,
+                ditherAlgorithm: ditherAlgorithmSelect.value,
+                charSet: charSetSelect.value,
+                manualChars: manualCharsInput.value,
+                reverseCharRamp: reverseCharRampCheckbox.checked,
+                characterProportions: parseFloat(characterProportionsSelect.value),
+                mirrorHorizontal: mirrorHorizontalCheckbox.checked,
+                flipVertical: flipVerticalCheckbox.checked,
+                trimLineSpaces: trimLineSpacesCheckbox.checked,
+                edgeDetection: edgeDetectionSelect.value,
+                sobelThreshold: parseInt(sobelThresholdSlider.value, 10),
+                dogThreshold: parseInt(dogThresholdSlider.value, 10),
+                zoom: parseInt(zoomSlider.value, 10)
+            };
+        }
+
+        function resetControlsToDefaults() {
+            applyTheme(defaultSettings.theme);
+            ignoreWhiteCheckbox.checked = defaultSettings.ignoreWhite;
+
+            outputWidthSlider.value = defaultSettings.outputWidth;
+            outputWidthInput.value = defaultSettings.outputWidth;
+            brightnessSlider.value = defaultSettings.brightness;
+            brightnessInput.value = defaultSettings.brightness;
+            contrastSlider.value = defaultSettings.contrast;
+            contrastInput.value = defaultSettings.contrast;
+            blurSlider.value = defaultSettings.blur;
+            blurInput.value = defaultSettings.blur;
+            zoomSlider.value = defaultSettings.zoom;
+            zoomInput.value = defaultSettings.zoom;
+            sobelThresholdSlider.value = defaultSettings.sobelThreshold;
+            sobelThresholdInput.value = defaultSettings.sobelThreshold;
+            dogThresholdSlider.value = defaultSettings.dogThreshold;
+            dogThresholdInput.value = defaultSettings.dogThreshold;
+
+            invertColorsCheckbox.checked = defaultSettings.invertColors;
+            enableDitheringCheckbox.checked = defaultSettings.enableDithering;
+            ditherAlgorithmSelect.value = defaultSettings.ditherAlgorithm;
+            ditherAlgorithmSelect.disabled = !defaultSettings.enableDithering;
+            charSetSelect.value = defaultSettings.charSet;
+            manualCharsInput.value = defaultSettings.manualChars;
+            reverseCharRampCheckbox.checked = defaultSettings.reverseCharRamp;
+            characterProportionsSelect.value = defaultSettings.characterProportions;
+            mirrorHorizontalCheckbox.checked = defaultSettings.mirrorHorizontal;
+            flipVerticalCheckbox.checked = defaultSettings.flipVertical;
+            trimLineSpacesCheckbox.checked = defaultSettings.trimLineSpaces;
+            manualCharsetInputDiv.classList.toggle('hidden', defaultSettings.charSet !== 'manual');
+            updateCharacterRampPreview();
+
+            edgeDetectionSelect.value = defaultSettings.edgeDetection;
+            edgeDetectionSelect.disabled = false;
+            sobelOptionsDiv.classList.add('hidden');
+            dogOptionsDiv.classList.add('hidden');
+
+            applyZoom(defaultSettings.zoom);
+
+            if (!currentImage) {
+                previewImage.removeAttribute('src');
+                sourcePreviewFrame.classList.add('is-empty');
+                restoreEmptyAsciiPreview();
+            }
+            fileUpload.value = '';
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    sourcePreviewFrame.classList.remove('is-empty');
+                    currentImage = new Image();
+                    currentImage.onload = () => {
+                        processAndGenerateASCII();
+                    };
+                    currentImage.onerror = () => {
+                        alert("Error loading image. Please try a different file.");
+                        currentImage = null;
+                        resetControlsToDefaults();
+                    };
+                    currentImage.src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            } else if (file) {
+                alert("Please upload a valid image file (e.g., JPG, PNG, GIF).");
+                event.target.value = null;
+            }
+        }
+
+        function drawImageToCanvasAndGetData(img, targetWidth, targetHeight, blurPx = 0, mirrorHorizontal = false, flipVertical = false) {
+             if (targetWidth <= 0 || targetHeight <= 0 || isNaN(targetWidth) || isNaN(targetHeight)) {
+                console.error("Invalid dimensions for canvas:", targetWidth, targetHeight);
+                setAsciiOutputText("Error: Invalid output dimensions specified.");
+                return null;
+            }
+            hiddenCanvas.width = targetWidth;
+            hiddenCanvas.height = targetHeight;
+            ctx.clearRect(0, 0, targetWidth, targetHeight);
+
+            ctx.save();
+            try {
+                ctx.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+                ctx.translate(mirrorHorizontal ? targetWidth : 0, flipVertical ? targetHeight : 0);
+                ctx.scale(mirrorHorizontal ? -1 : 1, flipVertical ? -1 : 1);
+                ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+            } catch (e) {
+                console.error("Error drawing image to canvas:", e);
+                setAsciiOutputText("Error: Failed to process image.");
+                return null;
+            } finally {
+                ctx.restore();
+            }
+
+            try {
+                return ctx.getImageData(0, 0, targetWidth, targetHeight);
+            } catch (e) {
+                console.error("Error getting image data:", e);
+                if (e.name === 'SecurityError') {
+                     setAsciiOutputText("Error: Cannot process cross-origin image without CORS headers.");
+                } else {
+                     setAsciiOutputText("Error: Failed to read image data (maybe too large or invalid format?).");
+                }
+                return null;
+            }
+        }
+
+        function applyBrightnessContrast(imageData, brightness, contrast) {
+            const data = imageData.data;
+            const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i] + brightness;
+                let g = data[i + 1] + brightness;
+                let b = data[i + 2] + brightness;
+
+                r = factor * (r - 128) + 128;
+                g = factor * (g - 128) + 128;
+                b = factor * (b - 128) + 128;
+
+                data[i] = Math.max(0, Math.min(255, r));
+                data[i + 1] = Math.max(0, Math.min(255, g));
+                data[i + 2] = Math.max(0, Math.min(255, b));
+            }
+            return imageData;
+        }
+
+        function applyInvert(imageData) {
+            const data = imageData.data;
+            for (let i = 0; i < data.length; i += 4) {
+                data[i] = 255 - data[i];
+                data[i + 1] = 255 - data[i + 1];
+                data[i + 2] = 255 - data[i + 2];
+            }
+            return imageData;
+        }
+
+        function getGrayscaleValue(r, g, b) {
+            return 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+
+        function applyConvolution(imageData, kernel) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const srcData = imageData.data;
+            const outputData = new Float32Array(width * height);
+            const kernelSize = kernel.length;
+            const kernelRadius = Math.floor(kernelSize / 2);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let sum = 0;
+                    for (let ky = 0; ky < kernelSize; ky++) {
+                        for (let kx = 0; kx < kernelSize; kx++) {
+                            const pixelY = Math.min(height - 1, Math.max(0, y + ky - kernelRadius));
+                            const pixelX = Math.min(width - 1, Math.max(0, x + kx - kernelRadius));
+                            const srcIndex = (pixelY * width + pixelX) * 4;
+                            const gray = getGrayscaleValue(srcData[srcIndex], srcData[srcIndex + 1], srcData[srcIndex + 2]);
+                            sum += gray * kernel[ky][kx];
+                        }
+                    }
+                    outputData[y * width + x] = sum;
+                }
+            }
+            return outputData;
+        }
+
+        function applySobel(imageData, threshold) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const gxData = applyConvolution(imageData, sobelKernelX);
+            const gyData = applyConvolution(imageData, sobelKernelY);
+            const magnitudeData = new Uint8ClampedArray(width * height * 4);
+            let maxMagnitude = 0;
+            const magnitudes = new Float32Array(width * height);
+
+            for (let i = 0; i < width * height; i++) {
+                const magnitude = Math.sqrt(gxData[i] ** 2 + gyData[i] ** 2);
+                magnitudes[i] = magnitude;
+                if (magnitude > maxMagnitude) {
+                    maxMagnitude = magnitude;
+                }
+            }
+
+            const normalizationFactor = maxMagnitude > 0 ? 255 / maxMagnitude : 0;
+            for (let i = 0; i < width * height; i++) {
+                let normalizedMagnitude = magnitudes[i] * normalizationFactor;
+                const finalValue = normalizedMagnitude >= threshold ? 255 : 0;
+                const dataIndex = i * 4;
+                magnitudeData[dataIndex] = finalValue;
+                magnitudeData[dataIndex + 1] = finalValue;
+                magnitudeData[dataIndex + 2] = finalValue;
+                magnitudeData[dataIndex + 3] = 255;
+            }
+            return new ImageData(magnitudeData, width, height);
+        }
+
+        function applyDoG_Placeholder(imageData, threshold) {
+             console.warn("Using placeholder DoG implementation (Sobel magnitude + DoG threshold).");
+             return applySobel(imageData, threshold);
+        }
+
+        function findClosestCharIndex(gray, rampLength) {
+            gray = Math.max(0, Math.min(255, gray));
+            const index = Math.floor((gray / 256) * rampLength);
+            return Math.max(0, Math.min(rampLength - 1, index));
+        }
+
+        function getGrayValueForCharIndex(index, rampLength) {
+            return (index + 0.5) * (255 / rampLength);
+        }
+
+        function buildCharacterRamp(settings) {
+            const source = settings.charSet === 'manual'
+                ? settings.manualChars
+                : (charSets[settings.charSet] || charSets.standard);
+            const ramp = Array.from(source || '');
+            if (settings.charSet !== 'manual') ramp.reverse();
+            if (settings.reverseCharRamp) ramp.reverse();
+            return ramp;
+        }
+
+        function updateCharacterRampPreview() {
+            const settings = getSettings();
+            const ramp = buildCharacterRamp(settings);
+            const isCustom = settings.charSet === 'manual';
+            const isValid = !isCustom || ramp.length >= 2;
+
+            manualCharsetInputDiv.classList.toggle('hidden', !isCustom);
+            manualCharsInput.setAttribute('aria-invalid', String(!isValid));
+            manualCharsError.classList.toggle('hidden', isValid);
+            customizeCharRampButton.textContent = isCustom ? 'Edit custom characters' : 'Customize this preset';
+            charSetDescription.textContent = charSetDescriptions[settings.charSet] || charSetDescriptions.standard;
+            charRampCount.textContent = `${ramp.length} ${ramp.length === 1 ? 'character' : 'characters'}${settings.reverseCharRamp ? ' · reversed' : ''}`;
+
+            charRampPreview.replaceChildren();
+            for (const character of ramp) {
+                const chip = document.createElement('span');
+                const isSpace = character === ' ';
+                chip.className = `character-ramp-chip${isSpace ? ' is-space' : ''}`;
+                chip.textContent = isSpace ? 'SP' : character;
+                chip.title = isSpace ? 'Space character' : character;
+                chip.setAttribute('aria-hidden', 'true');
+                charRampPreview.appendChild(chip);
+            }
+            charRampPreview.setAttribute('aria-label', `Character ramp from darkest pixel to brightest pixel: ${ramp.map(character => character === ' ' ? 'space' : character).join(' ')}`);
+        }
+
+        function mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex = charRamp.length - 1) {
+            const rampLength = charRamp.length;
+            const whiteThreshold = 250;
+            gray = Math.max(0, Math.min(255, gray));
+
+            const closestIndex = findClosestCharIndex(gray, rampLength);
+
+            if (ignoreWhite && closestIndex === whiteIndex && gray >= whiteThreshold) {
+                 return ' ';
+            }
+            return charRamp[closestIndex];
+        }
+
+        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex) {
+            const width = imageData.width;
+            const height = imageData.height;
+            const data = imageData.data;
+            const rampLength = charRamp.length;
+            let asciiString = "";
+
+            const grayValues = new Array(height);
+            for (let y = 0; y < height; y++) {
+                grayValues[y] = new Array(width);
+                for (let x = 0; x < width; x++) {
+                    const i = (y * width + x) * 4;
+                    grayValues[y][x] = getGrayscaleValue(data[i], data[i + 1], data[i + 2]);
+                }
+            }
+
+            const addError = (x, y, error) => {
+                if (x >= 0 && x < width && y >= 0 && y < height) {
+                    grayValues[y][x] = Math.max(0, Math.min(255, grayValues[y][x] + error));
+                }
+            };
+
+            for (let y = 0; y < height; y++) {
+                let rowString = "";
+                for (let x = 0; x < width; x++) {
+                    const oldGray = grayValues[y][x];
+                    let finalChar = '';
+
+                    if (algorithm === 'floyd' || algorithm === 'atkinson') {
+                        const closestIndex = findClosestCharIndex(oldGray, rampLength);
+                        const newGray = getGrayValueForCharIndex(closestIndex, rampLength);
+                        const error = oldGray - newGray;
+
+                        if (ignoreWhite && closestIndex === whiteIndex && oldGray >= 250) {
+                             finalChar = ' ';
+                        } else {
+                             finalChar = charRamp[closestIndex];
+                        }
+
+                        if (algorithm === 'floyd') {
+                            addError(x + 1, y,     error * 7 / 16);
+                            addError(x - 1, y + 1, error * 3 / 16);
+                            addError(x,     y + 1, error * 5 / 16);
+                            addError(x + 1, y + 1, error * 1 / 16);
+                        } else {
+                            addError(x + 1, y,     error * 1 / 8);
+                            addError(x + 2, y,     error * 1 / 8);
+                            addError(x - 1, y + 1, error * 1 / 8);
+                            addError(x,     y + 1, error * 1 / 8);
+                            addError(x + 1, y + 1, error * 1 / 8);
+                            addError(x,     y + 2, error * 1 / 8);
+                        }
+                    } else if (algorithm === 'noise') {
+                        const noiseFactor = 30;
+                        const noisyGray = oldGray + (Math.random() - 0.5) * noiseFactor;
+                        finalChar = mapGrayToChar(noisyGray, charRamp, ignoreWhite, whiteIndex);
+                    } else if (algorithm === 'ordered') {
+                        const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
+                        const thresholdedGray = oldGray + threshold;
+                        finalChar = mapGrayToChar(thresholdedGray, charRamp, ignoreWhite, whiteIndex);
+                    } else {
+                         finalChar = mapGrayToChar(oldGray, charRamp, ignoreWhite, whiteIndex);
+                    }
+                    rowString += finalChar;
+                }
+                asciiString += rowString + "\n";
+            }
+            return asciiString;
+        }
+
+        function applyZoom(zoomPercentage) {
+             const scale = zoomPercentage / 100;
+             const baseFontSize = 10;
+             const baseLineHeight = 1.0;
+
+             asciiOutputPre.style.fontSize = `${baseFontSize * scale}px`;
+             asciiOutputPre.style.lineHeight = `${Math.max(0.5, baseLineHeight * scale)}`;
+
+             if (scale < 0.5) {
+                 asciiOutputPre.style.letterSpacing = "-1px";
+             } else {
+                 asciiOutputPre.style.letterSpacing = "0";
+             }
+        }
+
+        function processAndGenerateASCII() {
+            clearTimeout(window.asciiRegenTimeout);
+            window.asciiRegenTimeout = setTimeout(() => {
+                if (!currentImage || !currentImage.complete || currentImage.naturalWidth === 0) {
+                    console.warn("Image not ready or invalid for processing.");
+                    return;
+                }
+
+                const settings = getSettings();
+                const charRamp = buildCharacterRamp(settings);
+                if (charRamp.length < 2) {
+                    updateCharacterRampPreview();
+                    setAsciiOutputText('Add at least two characters to use a custom ramp.');
+                    return;
+                }
+                const whiteIndex = charRamp.length - 1;
+
+                const targetWidth = settings.outputWidth;
+                const imageAspectRatio = currentImage.naturalWidth / currentImage.naturalHeight;
+                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * settings.characterProportions));
+
+                let imageData = drawImageToCanvasAndGetData(currentImage, targetWidth, targetHeight, settings.blur, settings.mirrorHorizontal, settings.flipVertical);
+                if (!imageData) {
+                    return;
+                }
+
+                if (settings.brightness !== 0 || settings.contrast !== 0) {
+                     imageData = applyBrightnessContrast(imageData, settings.brightness, settings.contrast);
+                }
+
+                if (settings.invertColors) {
+                    imageData = applyInvert(imageData);
+                }
+
+                let isEdgeDetected = false;
+                if (settings.edgeDetection === 'sobel') {
+                    imageData = applySobel(imageData, settings.sobelThreshold);
+                    isEdgeDetected = true;
+                } else if (settings.edgeDetection === 'dog') {
+                    imageData = applyDoG_Placeholder(imageData, settings.dogThreshold);
+                    isEdgeDetected = true;
+                }
+
+                let asciiString = "";
+                if (settings.enableDithering && !isEdgeDetected) {
+                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex);
+                } else {
+                    const data = imageData.data;
+                    for (let y = 0; y < targetHeight; y++) {
+                        let rowString = "";
+                        for (let x = 0; x < targetWidth; x++) {
+                            const i = (y * targetWidth + x) * 4;
+                            const gray = data[i];
+                            rowString += mapGrayToChar(gray, charRamp, settings.ignoreWhite, whiteIndex);
+                        }
+                        asciiString += rowString + "\n";
+                    }
+                }
+
+                if (settings.trimLineSpaces) {
+                    asciiString = asciiString.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
+                }
+
+                setAsciiOutputText(asciiString, true);
+                applyZoom(settings.zoom);
+
+            }, 150);
+        }
+
+        function copyToClipboard() {
+            const textToCopy = asciiOutputPre.textContent;
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textToCopy)
+                    .then(() => {
+                        copyMessage.textContent = 'Copied!';
+                        setTimeout(() => copyMessage.textContent = '', 2000);
+                    })
+                    .catch(err => {
+                        console.error('Failed to copy using Clipboard API: ', err);
+                        copyMessage.textContent = 'Copy failed!';
+                         setTimeout(() => copyMessage.textContent = '', 2000);
+                    });
+            } else {
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                textArea.style.position = "fixed";
+                textArea.style.top = "0";
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    const successful = document.execCommand('copy');
+                    copyMessage.textContent = successful ? 'Copied!' : 'Copy failed!';
+                    setTimeout(() => copyMessage.textContent = '', 2000);
+                } catch (err) {
+                    console.error('Fallback copy failed: ', err);
+                    copyMessage.textContent = 'Copy failed!';
+                    setTimeout(() => copyMessage.textContent = '', 2000);
+                }
+                document.body.removeChild(textArea);
+            }
+        }
+
+        function downloadAsciiAsPng() {
+            const asciiText = asciiOutputPre.textContent;
+            if (!asciiText || asciiText.trim() === '' || asciiOutputPre.classList.contains('is-empty')) {
+                alert("Please generate some ASCII art first before downloading.");
+                return;
+            }
+
+            const lines = asciiText.split('\n');
+            const numLines = lines.length;
+            let maxLineLength = 0;
+            lines.forEach(line => {
+                if (line.length > maxLineLength) {
+                    maxLineLength = line.length;
+                }
+            });
+
+            if (numLines === 0 || maxLineLength === 0) {
+                 alert("Cannot download empty ASCII art.");
+                 return;
+            }
+
+            const pngFontSize = 10;
+            const pngLineHeight = 12;
+            const charWidthEstimate = pngFontSize * 0.6;
+            const padding = 20;
+            const canvasWidth = Math.ceil(maxLineLength * charWidthEstimate) + padding * 2;
+            const canvasHeight = numLines * pngLineHeight + padding * 2;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvasWidth;
+            tempCanvas.height = canvasHeight;
+            const tempCtx = tempCanvas.getContext('2d');
+
+            const styles = window.getComputedStyle(asciiOutputPre);
+            const bgColor = styles.backgroundColor;
+            const textColor = styles.color;
+            const fontFamily = styles.fontFamily;
+
+            tempCtx.fillStyle = bgColor || '#ffffff';
+            tempCtx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            tempCtx.font = `${pngFontSize}px ${fontFamily}`;
+            tempCtx.fillStyle = textColor || '#000000';
+            tempCtx.textBaseline = 'top';
+
+            for (let i = 0; i < numLines; i++) {
+                tempCtx.fillText(lines[i], padding, padding + i * pngLineHeight);
+            }
+
+            try {
+                const dataUrl = tempCanvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = 'ascii-art.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } catch (e) {
+                console.error("Error generating PNG:", e);
+                alert("Failed to generate PNG for download.");
+            }
+        }
+
+
+        themeSelector.addEventListener('change', (e) => applyTheme(e.target.value));
+        fileUpload.addEventListener('change', handleFileUpload);
+
+        syncSliderAndInput(outputWidthSlider, outputWidthInput);
+        syncSliderAndInput(brightnessSlider, brightnessInput);
+        syncSliderAndInput(contrastSlider, contrastInput);
+        syncSliderAndInput(blurSlider, blurInput, true);
+        syncSliderAndInput(zoomSlider, zoomInput);
+        syncSliderAndInput(sobelThresholdSlider, sobelThresholdInput);
+        syncSliderAndInput(dogThresholdSlider, dogThresholdInput);
+
+        [
+            outputWidthSlider, brightnessSlider, contrastSlider, blurSlider,
+            ignoreWhiteCheckbox, invertColorsCheckbox, enableDitheringCheckbox,
+            ditherAlgorithmSelect, edgeDetectionSelect
+        ].forEach(control => {
+            const eventType = (control.type === 'range' && control !== sobelThresholdSlider && control !== dogThresholdSlider && control !== zoomSlider) ? 'change' : 'change';
+             if (control !== zoomSlider) {
+                 control.addEventListener(eventType, processAndGenerateASCII);
+             }
+        });
+
+        enableDitheringCheckbox.addEventListener('change', (e) => {
+            ditherAlgorithmSelect.disabled = !e.target.checked;
+            processAndGenerateASCII();
+        });
+
+        charSetSelect.addEventListener('change', (e) => {
+            manualCharsetInputDiv.classList.toggle('hidden', e.target.value !== 'manual');
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        manualCharsInput.addEventListener('input', () => {
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        reverseCharRampCheckbox.addEventListener('change', () => {
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        [characterProportionsSelect, mirrorHorizontalCheckbox, flipVerticalCheckbox, trimLineSpacesCheckbox]
+            .forEach(control => control.addEventListener('change', processAndGenerateASCII));
+
+        customizeCharRampButton.addEventListener('click', () => {
+            const selected = charSetSelect.value;
+            if (selected !== 'manual') {
+                manualCharsInput.value = Array.from(charSets[selected] || charSets.standard).reverse().join('');
+            }
+            charSetSelect.value = 'manual';
+            manualCharsetInputDiv.classList.remove('hidden');
+            manualCharsInput.focus();
+            updateCharacterRampPreview();
+            processAndGenerateASCII();
+        });
+
+        edgeDetectionSelect.addEventListener('change', (e) => {
+            const selectedEdge = e.target.value;
+            sobelOptionsDiv.classList.toggle('hidden', selectedEdge !== 'sobel');
+            dogOptionsDiv.classList.toggle('hidden', selectedEdge !== 'dog');
+            processAndGenerateASCII();
+        });
+
+        resetSettingsButton.addEventListener('click', () => {
+            location.reload();
+        });
+
+        copyButton.addEventListener('click', copyToClipboard);
+        downloadButton.addEventListener('click', downloadAsciiAsPng);
+
+        applyTheme(defaultSettings.theme);
+        resetControlsToDefaults();
+
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+             applyTheme(event.matches ? 'dark' : 'light');
+        });
+
+    </script>
+    </main>
+</body>
+</html>

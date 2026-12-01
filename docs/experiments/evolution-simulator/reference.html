@@ -10,8 +10,8 @@
     <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="stylesheet" crossorigin href="./assets/reference-D0Wwn1Js.css">
     <!-- Shared navbar assets -->
-    <link rel="stylesheet" href="../../navbar/navbar.css?v=158f75e00b18e271">
-    <link rel="stylesheet" href="../../navbar/dropdown.css?v=e1e2b4476bc4c970">
+    <link rel="stylesheet" href="../../navbar/navbar.css?v=4e18030c73f9c2c0">
+    <link rel="stylesheet" href="../../navbar/dropdown.css?v=19b5080b734c20ea">
     <link rel="stylesheet" href="../../navbar/search.css?v=2209bdd1ce1efcdd">
     <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
     <!-- End shared navbar assets -->
@@ -270,7 +270,6 @@
               <div class="nav-panel" id="experiments-panel" hidden>
                 <ul class="nav-panel-links">
                   <li><a href="../../experiments/evolution-simulator/" data-nav-search>Evolution Simulator</a></li>
-                  <li><a href="../../experiments/filler/" aria-label="Filler for Experiments">Filler</a></li>
                 </ul>
               </div>
             </li>
@@ -281,7 +280,6 @@
               <div class="nav-panel" id="learning-panel" hidden>
                 <ul class="nav-panel-links">
                   <li><a href="../../learning/places-game/" data-nav-search>Place Naming Game</a></li>
-                  <li><a href="../../learning/filler/" aria-label="Filler for Learning">Filler</a></li>
                 </ul>
               </div>
             </li>
@@ -291,7 +289,9 @@
               </a>
               <div class="nav-panel" id="games-panel" hidden>
                 <ul class="nav-panel-links">
-                  <li><a href="../../games/filler/" aria-label="Filler for Games">Filler</a></li>
+                  <li><a href="../../games/minesweeper/" data-nav-search>Minesweeper</a></li>
+                  <li><a href="../../games/snake/" data-nav-search>Snake</a></li>
+                  <li><a href="../../games/poker/" data-nav-search>Texas Hold’em Poker</a></li>
                 </ul>
               </div>
             </li>
@@ -301,7 +301,15 @@
               </a>
               <div class="nav-panel" id="old-projects-panel" hidden>
                 <ul class="nav-panel-links">
-                  <li><a href="../../old-projects/filler/" aria-label="Filler for Old Projects">Filler</a></li>
+                  <li><a href="../../old-projects/ascii-art-generator/" data-nav-search>ASCII Art Generator</a></li>
+                  <li><a href="../../old-projects/google-docs-style-editor/" data-nav-search>Docs Style Editor</a></li>
+                  <li><a href="../../old-projects/graphing-calculator/" data-nav-search>Graphing Calculator</a></li>
+                  <li><a href="../../old-projects/interactive-electoral-map/" data-nav-search>Electoral Map</a></li>
+                  <li><a href="../../old-projects/interactive-fractal-generator/" data-nav-search>Fractal Generator</a></li>
+                  <li><a href="../../old-projects/significance-tests-and-confidence-intervals/" data-nav-search>Stats Calculator</a></li>
+                  <li><a href="../../old-projects/task-tracker/" data-nav-search>Task Tracker</a></li>
+                  <li><a href="../../old-projects/text-editor-with-terminal/" data-nav-search>Editor &amp; Terminal</a></li>
+                  <li><a href="../../old-projects/ui-color-builder/" data-nav-search>UI Color Builder</a></li>
                 </ul>
               </div>
             </li>
@@ -365,7 +373,7 @@ Use the arrow keys to move through results, Enter to open one, and Escape to clo
             <div class="reference-entry">
               <dt>Experiments, Learning, Games, Old Projects</dt>
               <dd>Select a section name to open it
-Hover or use the keyboard to reach its project links and Filler page
+Hover or use the keyboard to reach its project links
 On a narrow screen, open Menu first</dd>
             </div>
           </dl>
@@ -631,7 +639,8 @@ Use Exit full screen or Escape to return</dd>
             </div>
             <div class="reference-entry">
               <dt>View options → Creatures</dt>
-              <dd>Open or close Creature Details</dd>
+              <dd>Open or close Creature Details
+Click outside the panel or use Close creature details to dismiss it</dd>
             </div>
             <div class="reference-entry">
               <dt>View options → Graphics</dt>
@@ -657,6 +666,11 @@ Returning to a paused live day keeps its progress</dd>
               <dt>Play, Pause, and Replay day</dt>
               <dd>Start or pause live play or a replay
 At the end of a replay, the same button restarts that day</dd>
+            </div>
+            <div class="reference-entry">
+              <dt>Space shortcut</dt>
+              <dd>With the World surface focused, press Space to play or pause
+Inputs, links, and buttons keep their normal keyboard behavior</dd>
             </div>
             <div class="reference-entry">
               <dt>Play through generations</dt>
@@ -729,7 +743,7 @@ The existing simulation stays in the Run Library</dd>
             <div class="reference-entry">
               <dt>Creature</dt>
               <dd>Choose a living blob by ID or select one directly on the field
-Close creature details hides the panel</dd>
+Use Close creature details or click outside the panel to dismiss it</dd>
             </div>
             <div class="reference-entry">
               <dt>Copy stats</dt>
@@ -756,7 +770,7 @@ Returning blobs also show the distance to refuge</dd>
             <div class="reference-entry">
               <dt>Filter creature events</dt>
               <dd>Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers
-Select a replay event to jump to its time</dd>
+Select a replay event to pause at its time</dd>
             </div>
           </dl>
         </section>

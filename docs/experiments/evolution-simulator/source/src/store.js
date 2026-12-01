@@ -96,6 +96,7 @@ export const useLab = defineStore('lab', () => {
   const batch = shallowRef(null), saved = ref(0), error = ref('')
   const workerReady = ref(false), connecting = ref(false), workerError = ref('')
   const pending = ref(false), adjustingTraits = ref(false), traitAdjustmentError = ref('')
+  const queuedStepDay = ref(null)
   const speciesResult = shallowRef(null)
   const selected = ref(null), following = ref(false)
   const settings = ref(false), draft = ref(null), modal = ref(null), targetDay = ref(null), branchFrom = ref(null)
@@ -121,6 +122,9 @@ export const useLab = defineStore('lab', () => {
     (run.value?.setup.days ?? Infinity) < MAX_RUN_DAYS)
   const canChangeSpecies = computed(() => canEnterLive.value && !replay.value && !loading.value &&
     frame.value?.day > completed.value && !dayEnded.value)
+  const canStep = computed(() => queuedStepDay.value == null && (replay.value
+    ? !!frame.value && !dayEnded.value && !loading.value
+    : canChangeSpecies.value && !adjustingTraits.value))
   const recordedChangesAhead = computed(() => canChangeSpecies.value && historyAhead(run.value, frame.value))
   const canAdjustSpecies = computed(() => canChangeSpecies.value && !playing.value && !pending.value &&
     !adjustingTraits.value && !recordedChangesAhead.value && frame.value === liveFrame.value)
@@ -278,6 +282,7 @@ export const useLab = defineStore('lab', () => {
     writer = undefined
     finishConnection?.(false)
     workerReady.value = false
+    queuedStepDay.value = null
     if (adjustingTraits.value) {
       clearTimeout(adjustmentTimer)
       adjustingTraits.value = false
@@ -351,7 +356,14 @@ export const useLab = defineStore('lab', () => {
   }
 
   function receive(data) {
-    if (data.type === 'advanced') pending.value = false
+    if (data.type === 'advanced') {
+      pending.value = false
+      const stepDay = queuedStepDay.value
+      queuedStepDay.value = null
+      if (stepDay != null && frame.value?.day === stepDay && !replay.value && !playing.value && canStep.value) {
+        advanceOneTick()
+      }
+    }
     if (data.type === 'trait-adjustment' || data.type === 'species-action') {
       clearTimeout(adjustmentTimer)
       if (data.error) {
@@ -711,6 +723,7 @@ export const useLab = defineStore('lab', () => {
   function stopPlayback({ checkpoint = true } = {}) {
     if (playThroughRequest === request) cancelReplay()
     waitingDay.value = null
+    queuedStepDay.value = null
     if (checkpoint && playing.value && !replay.value && writer && !batch.value) writer.postMessage({ type: 'checkpoint' })
     playing.value = false
     remainder = 0
@@ -769,6 +782,7 @@ export const useLab = defineStore('lab', () => {
   function play() {
     if (!canPlay.value) return
     if (playbackActive.value) { stopPlayback(); return }
+    queuedStepDay.value = null
     if (replay.value && cursor >= displayDuration.value) seek(0)
     else if (!replay.value && dayEnded.value) {
       if (extinctDay.value || completed.value >= run.value.setup.days) { void openDay(completed.value, 0, true); return }
@@ -779,12 +793,16 @@ export const useLab = defineStore('lab', () => {
   }
 
   function stepOnce() {
+    if (!canStep.value) return
     stopPlayback()
     if (replay.value) seek(cursor + (track?.stepSeconds ?? DT))
-    else if (canEnterLive.value && !loading.value && !pending.value && !adjustingTraits.value && frame.value && !dayEnded.value) {
-      pending.value = true
-      writer.postMessage({ type: 'advance', ticks: 1, savePartial: true })
-    }
+    else if (pending.value) queuedStepDay.value = frame.value.day
+    else advanceOneTick()
+  }
+
+  function advanceOneTick() {
+    pending.value = true
+    writer.postMessage({ type: 'advance', ticks: 1, savePartial: true })
   }
 
   function openTraitAdjustment() {
@@ -1125,7 +1143,7 @@ export const useLab = defineStore('lab', () => {
   }
 
   return { run, library, libraryLoading, libraryError, loadRun, frame, viewing, liveFrame, liveDay, replay, playing,
-    playbackActive, canPlay, waitingDay, rate, playbackSpeed, through, scope, loading, batch, saved,
+    playbackActive, canPlay, canStep, waitingDay, rate, playbackSpeed, through, scope, loading, batch, saved,
     canChangeSpecies, canAdjustSpecies, recordedChangesAhead, openSpecies, changeSpecies, speciesResult,
     canOpenTraitAdjustment, canAdjustTraits, openTraitAdjustment, adjustTraits, adjustingTraits, traitAdjustmentError,
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,

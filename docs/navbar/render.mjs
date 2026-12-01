@@ -4,8 +4,22 @@ import { createAssetVersions } from "../assets/versions.mjs";
 export const sections = [
   ["experiments", "Experiments", [["evolution-simulator", "Evolution Simulator"]]],
   ["learning", "Learning", [["places-game", "Place Naming Game"]]],
-  ["games", "Games"],
-  ["old-projects", "Old Projects"],
+  ["games", "Games", [
+    ["minesweeper", "Minesweeper"],
+    ["snake", "Snake"],
+    ["poker", "Texas Hold’em Poker"],
+  ]],
+  ["old-projects", "Old Projects", [
+    ["ascii-art-generator", "ASCII Art Generator"],
+    ["google-docs-style-editor", "Docs Style Editor"],
+    ["graphing-calculator", "Graphing Calculator"],
+    ["interactive-electoral-map", "Electoral Map"],
+    ["interactive-fractal-generator", "Fractal Generator"],
+    ["significance-tests-and-confidence-intervals", "Stats Calculator"],
+    ["task-tracker", "Task Tracker"],
+    ["text-editor-with-terminal", "Editor & Terminal"],
+    ["ui-color-builder", "UI Color Builder"],
+  ]],
 ];
 
 const navbarHeader = /^([ \t]*)<header data-site-navbar>[\s\S]*?<\/header>/m;
@@ -38,7 +52,6 @@ export function renderNavbar(html, pageFile, versions = createAssetVersions()) {
           </a>
           <div class="nav-panel" id="${slug}-panel" hidden>
             <ul class="nav-panel-links">${projectLinks}
-              <li><a ${href(`${slug}/filler/`)} aria-label="Filler for ${escapeHtml(name)}">Filler</a></li>
             </ul>
           </div>
         </li>`;
