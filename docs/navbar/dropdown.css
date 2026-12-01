@@ -59,8 +59,9 @@
   min-inline-size: 0;
   min-block-size: 3.75rem;
   padding: var(--dropdown-link-block-padding) var(--dropdown-link-inline-padding);
-  justify-content: flex-start;
-  text-align: start;
+  justify-content: center;
+  text-align: center;
+  text-wrap: balance;
   font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
   overflow-wrap: anywhere;
 }
@@ -81,10 +82,8 @@
   }
 
   .site-nav .nav-panel-links a {
-    justify-content: flex-start;
     min-block-size: 3.875rem;
     padding-block: 1rem;
-    text-align: start;
   }
 
   :where(.site-nav) .nav-links:has(.category-link[aria-expanded="true"]:hover) {

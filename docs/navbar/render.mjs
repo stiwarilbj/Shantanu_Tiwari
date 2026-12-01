@@ -2,23 +2,23 @@ import { readFileSync } from "node:fs";
 import { createAssetVersions } from "../assets/versions.mjs";
 
 export const sections = [
-  ["experiments", "Experiments", [["evolution-simulator", "Evolution Simulator"]]],
-  ["learning", "Learning", [["places-game", "Place Naming Game"]]],
+  ["experiments", "Experiments", [["evolution-simulator", "Evolution Lab"]]],
+  ["learning", "Learning", [["places-game", "Place Name Game"]]],
   ["games", "Games", [
     ["minesweeper", "Minesweeper"],
-    ["snake", "Snake"],
-    ["poker", "Texas Hold’em Poker"],
+    ["snake", "Snake Game"],
+    ["poker", "Hold’em Poker"],
   ]],
   ["old-projects", "Old Projects", [
-    ["ascii-art-generator", "ASCII Art Generator"],
-    ["google-docs-style-editor", "Docs Style Editor"],
-    ["graphing-calculator", "Graphing Calculator"],
+    ["ascii-art-generator", "ASCII Art Tool"],
+    ["google-docs-style-editor", "Docs Style Tool"],
+    ["graphing-calculator", "Graphing Tool"],
     ["interactive-electoral-map", "Electoral Map"],
-    ["interactive-fractal-generator", "Fractal Generator"],
+    ["interactive-fractal-generator", "Fractal Explorer"],
     ["significance-tests-and-confidence-intervals", "Stats Calculator"],
     ["task-tracker", "Task Tracker"],
-    ["text-editor-with-terminal", "Editor & Terminal"],
-    ["ui-color-builder", "UI Color Builder"],
+    ["text-editor-with-terminal", "Terminal Editor"],
+    ["ui-color-builder", "Color Builder"],
   ]],
 ];
 
