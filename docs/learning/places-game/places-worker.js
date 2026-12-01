@@ -96,7 +96,7 @@ async function runRequest(type, payload, id, cancelled) {
             const { places, groups } = index;
             if (savedGuesses) {
                 const guesses = savedGuesses.flatMap(({ city, country }) => {
-                    const countryKey = needsCountry || allowsMissingAccents(spelling) ? nameKey(country, spelling) : '';
+                    const countryKey = needsCountry || allowsMissingAccents(spelling) ? countryIndexKey(country, spelling) : '';
                     const group = groups.get(countryKey);
                     const place = places[group?.byName.get(nameKey(city, spelling))];
                     return place === undefined ? [] : [{ city: cityName(place), country: placeCountry(place).name }];
@@ -107,7 +107,7 @@ async function runRequest(type, payload, id, cancelled) {
         }
         case 'guess': {
             if (round?.id !== roundId) throw new Error('Round index is unavailable');
-            const result = round.spelling === 'standard' ? checkGuess(round, guess, id) : checkSpellingGuess(round, guess, id);
+            const result = checkSpellingGuess(round, guess, id);
             if (result.place === undefined) return includeFeedback ? result : null;
             const place = displayPlace(result.place);
             return includeFeedback ? { ...result, place } : place;
@@ -146,7 +146,7 @@ function displayPlace(place) {
 
 function findClue(places, { needsCountry, guessed, spelling }) {
     const excluded = new Set(guessed);
-    const identitySpelling = spelling === 'accent-friendly' ? spelling : 'standard';
+    const identitySpelling = spelling === 'strict' ? 'strict' : 'standard';
     const first = Math.floor(Math.random() * places.length);
     for (let offset = 0; offset < places.length; offset++) {
         const place = places[(first + offset) % places.length];
@@ -295,16 +295,25 @@ function getSetupPlaces(filters) {
 
 function nameKey(name, spelling) {
     const lower = name.toLowerCase();
-    return spelling === 'standard' ? lower : lower.normalize();
+    return spelling === 'strict' ? lower : lower.normalize();
 }
 
 function cityNameKey(place, spelling) {
     const lower = placeCountry(place).lowerCities[place & CITY_INDEX_MASK];
-    return spelling === 'standard' ? lower : composedCityKeys.get(place) ?? lower;
+    return spelling === 'strict' ? lower : composedCityKeys.get(place) ?? lower;
 }
 
 function countryNameKey(country, spelling) {
-    return spelling === 'standard' ? country.lower : country.composed ?? country.lower;
+    return spelling === 'strict' ? country.lower : country.composed ?? country.lower;
+}
+
+function countryIndexKey(country, spelling) {
+    const key = typeof country === 'string' ? nameKey(country, spelling) : countryNameKey(country, spelling);
+    return allowsMissingAccents(spelling) ? foldName(key) : key;
+}
+
+function typoNameKey(name, spelling) {
+    return spelling === 'standard' ? foldName(name) : name;
 }
 
 function foldName(name) {
@@ -328,7 +337,7 @@ function foldedCountryKey(country) {
 }
 
 function allowsMissingAccents(spelling) {
-    return spelling === 'accent-friendly' || spelling === 'relaxed';
+    return spelling !== 'strict';
 }
 
 async function indexRound(places, needsCountry, spelling, cancelled) {
@@ -337,7 +346,7 @@ async function indexRound(places, needsCountry, spelling, cancelled) {
     const useTypoLookup = spelling === 'standard' || spelling === 'relaxed';
     const foldedNames = useAccentLookup ? new Map() : null;
     await visitInBatches(places, (place, index) => {
-        const country = needsCountry || useAccentLookup ? countryNameKey(placeCountry(place), spelling) : '';
+        const country = needsCountry || useAccentLookup ? countryIndexKey(placeCountry(place), spelling) : '';
         let group = groups.get(country);
         if (!group) {
             group = { byName: new Map(), byLength: new Map() };
@@ -348,8 +357,9 @@ async function indexRound(places, needsCountry, spelling, cancelled) {
 
         group.byName.set(city, index);
         if (useTypoLookup) {
-            if (!group.byLength.has(city.length)) group.byLength.set(city.length, []);
-            group.byLength.get(city.length).push(city);
+            const typoName = typoNameKey(city, spelling);
+            if (!group.byLength.has(typoName.length)) group.byLength.set(typoName.length, []);
+            group.byLength.get(typoName.length).push(index);
         }
         if (useAccentLookup) {
             const key = foldedCityKey(place, city);
@@ -428,43 +438,6 @@ function standardPairs(parts) {
     ]);
 }
 
-function checkGuess(round, guess, requestId) {
-    const { places, groups, needsCountry } = round;
-    const lowerGuess = guess.toLowerCase();
-    const parts = needsCountry ? lowerGuess.split(',').map(part => part.trim()) : [lowerGuess];
-    if (needsCountry && parts.length < 2) return { reason: 'country' };
-
-    const candidatePairs = needsCountry ? standardPairs(parts) : [[lowerGuess, '']];
-
-    // When multiple splits match, keep the first answer in dictionary order.
-    let firstIndex = Infinity;
-    for (const [guessedCity, guessedCountry] of candidatePairs) {
-        const index = groups.get(guessedCountry)?.byName.get(guessedCity);
-        if (index !== undefined) firstIndex = Math.min(firstIndex, index);
-    }
-    if (firstIndex !== Infinity) return { place: places[firstIndex], match: 'exact' };
-
-    for (const [guessedCity, guessedCountry] of candidatePairs) {
-        const eligible = [];
-        for (const [country, group] of groups) {
-            if (country === guessedCountry || isCloseMatch(country, guessedCountry)) eligible.push(group);
-        }
-        for (const index of matchingTypos(round, guessedCity, eligible, requestId)) {
-            firstIndex = Math.min(firstIndex, index);
-        }
-    }
-    if (firstIndex !== Infinity) return { place: places[firstIndex], match: 'corrected' };
-
-    if (needsCountry) {
-        if (!parts.at(-1)) return { reason: 'country' };
-        // An exact city in a different country is a useful hint after both matching passes fail.
-        for (const group of groups.values()) {
-            if (candidatePairs.some(([city]) => group.byName.has(city))) return { reason: 'country' };
-        }
-    }
-    return { reason: 'not-found' };
-}
-
 function typoIndexKey(round, length) {
     return `${round.cacheKey}:${length}`;
 }
@@ -516,7 +489,7 @@ function typoBucket(hash) {
 
 function* placesOfLength(groups, length) {
     for (const group of groups.values()) {
-        for (const city of group.byLength.get(length) ?? []) yield group.byName.get(city);
+        for (const position of group.byLength.get(length) ?? []) yield position;
     }
 }
 
@@ -530,7 +503,7 @@ async function buildTypoLength(owner, length, protectedKeys, cancelled) {
     if (!reserveTypoBytes(baseBytes, protectedKeys)) return false;
     const offsets = new Uint32Array(TYPO_BUCKETS + 1);
     const positions = new Uint32Array(count);
-    const cityAt = position => cityNameKey(owner.places[position], owner.spelling);
+    const cityAt = position => typoNameKey(cityNameKey(owner.places[position], owner.spelling), owner.spelling);
     await visitInBatches(placesOfLength(owner.groups, length), (position, entry) => {
         positions[entry] = position;
         for (const hash of typoHashes(cityAt(position))) offsets[hash + 1]++;
@@ -590,6 +563,7 @@ function scheduleTypoBuild(owner, length, requestId) {
 
 function* matchingTypos(round, guess, eligible, requestId) {
     if (!eligible.length) return;
+    guess = typoNameKey(guess, round.spelling);
 
     const buckets = [];
     let scanSize = 0;
@@ -617,18 +591,19 @@ function* matchingTypos(round, guess, eligible, requestId) {
                     const position = table.positions[table.postings[i]];
                     const place = round.places[position];
                     if (allowed) {
-                        const country = countryNameKey(placeCountry(place), round.spelling);
+                        const country = countryIndexKey(placeCountry(place), round.spelling);
                         if (!allowed.has(round.groups.get(country))) continue;
                     }
-                    const city = cityNameKey(place, round.spelling);
-                    if (city === guess || isCloseMatch(city, guess)) yield position;
+                    const city = typoNameKey(cityNameKey(place, round.spelling), round.spelling);
+                    if ((city === guess && round.spelling !== 'standard') || isCloseMatch(city, guess)) yield position;
                 }
             }
         } else {
             for (const group of eligible) {
-                for (const city of group.byLength.get(length) ?? []) {
-                    if (city !== guess && !isCloseMatch(city, guess)) continue;
-                    yield group.byName.get(city);
+                for (const position of group.byLength.get(length) ?? []) {
+                    const city = typoNameKey(cityNameKey(round.places[position], round.spelling), round.spelling);
+                    if (!(city === guess && round.spelling !== 'standard') && !isCloseMatch(city, guess)) continue;
+                    yield position;
                     // Standard needs the earliest match in each country and length.
                     if (round.spelling === 'standard') break;
                 }
@@ -740,7 +715,7 @@ function findAccentAnswer({ places, foldedNames, needsCountry, spelling }, attem
             if (match) {
                 if (match.index === index) continue;
                 if (relaxed || needsCountry || match.name !== name) return { reason: 'ambiguous' };
-                // A city shared by several countries scores once in Accent-friendly place-only rounds.
+                // A city shared by several countries scores once in Standard place-only rounds.
                 if (match.index < index) continue;
             }
             const restoredAccent = city !== name ||
@@ -754,21 +729,22 @@ function findAccentAnswer({ places, foldedNames, needsCountry, spelling }, attem
     return result;
 }
 
-// Keep Standard's one-edit allowance in Relaxed when it identifies one place.
-function findRelaxedTypo(round, attempts, requestId) {
-    const { groups, places } = round;
+// Standard ignores accents while counting its one-edit allowance; Relaxed adds aliases.
+function findTypoMatch(round, attempts, requestId) {
+    const { groups, places, spelling } = round;
     let match;
     for (const [city, country] of attempts) {
-        const alias = countryAliases.get(foldName(country));
+        const countryKey = countryIndexKey(country, spelling);
+        const alias = spelling === 'relaxed' ? countryAliases.get(foldName(country)) : undefined;
         const eligible = [];
         for (const [countryName, group] of groups) {
             if (country && (alias ? countryName !== alias :
-                countryName !== country && !isCloseMatch(countryName, country))) continue;
+                countryName !== countryKey && !isCloseMatch(countryName, countryKey))) continue;
             eligible.push(group);
         }
         for (const index of matchingTypos(round, city, eligible, requestId)) {
-            if (match !== undefined && match !== index) return { reason: 'ambiguous' };
-            match = index;
+            if (spelling !== 'standard' && match !== undefined && match !== index) return { reason: 'ambiguous' };
+            match = match === undefined ? index : Math.min(match, index);
         }
     }
     if (match !== undefined) return { place: places[match], match: 'corrected' };
@@ -778,7 +754,7 @@ function findRelaxedTypo(round, attempts, requestId) {
 function checkSpellingGuess(round, guess, requestId) {
     const { groups, places, foldedNames, needsCountry, spelling } = round;
     const city = nameKey(guess.trim(), spelling);
-    const pairs = splitNames(city);
+    const pairs = spelling === 'standard' ? standardPairs(city.split(',').map(part => part.trim())) : splitNames(city);
     if (needsCountry && !pairs.length) return { reason: 'country' };
 
     if (!needsCountry) {
@@ -790,7 +766,7 @@ function checkSpellingGuess(round, guess, requestId) {
     if (needsCountry || foldedNames) {
         let exactPair = Infinity;
         for (const [city, country] of pairs) {
-            const index = groups.get(country)?.byName.get(city);
+            const index = groups.get(countryIndexKey(country, spelling))?.byName.get(city);
             if (index !== undefined) exactPair = Math.min(exactPair, index);
         }
         if (exactPair !== Infinity) return { place: places[exactPair], match: 'exact' };
@@ -800,8 +776,8 @@ function checkSpellingGuess(round, guess, requestId) {
         const attempts = needsCountry ? pairs : [[city, ''], ...pairs];
         const accent = findAccentAnswer(round, attempts);
         if (accent) return accent;
-        if (spelling === 'relaxed') {
-            const typo = findRelaxedTypo(round, attempts, requestId);
+        if (spelling === 'standard' || spelling === 'relaxed') {
+            const typo = findTypoMatch(round, attempts, requestId);
             if (typo) return typo;
         }
     }

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Place Naming Game</title>
-    <script src="places-game.js?v=477cc4fa5747be7a" defer></script>
+    <script src="places-game.js?v=7e46d5f91da8bb6e" defer></script>
     <link href="vendor/game-vendor.min.css?v=46e0caafdf839f31" rel="stylesheet">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
     <style>
@@ -859,8 +859,8 @@
                     <li>Pick a 1–5 minute time limit or <strong>Untimed practice</strong>, then set any letter or country filters. Select <strong>Load places</strong> if prompted, then select <strong>Start Game</strong>. In practice, select <strong>Finish Practice</strong> when you're ready to review your guesses.</li>
                     <li>In <strong>Place and Country</strong> mode, enter both names with a comma, like “Paris, France”. Spaces around the comma are fine.</li>
                     <li>In <strong>Place Only</strong> mode, enter a place name that matches your filters.</li>
-                    <li>Each correct answer earns one point. <strong>Standard</strong> allows one typo or swapped neighboring letters per name. <strong>Strict</strong> requires exact spelling, with any capitalization.</li>
-                    <li><strong>Accent-friendly</strong> fills in missing accents when the answer is clear. Type “Sao Luis, Brazil” to see “Counted as São Luís, Brazil”. <strong>Relaxed</strong> also accepts missing accents, along with typos and familiar country names like USA, UK, and Czechia. If more than one place matches, try the exact spelling or add the country.</li>
+                    <li>Each correct answer earns one point. <strong>Standard</strong> accepts missing accents without using its allowance for one typo or swapped neighboring letters in each name. For example, “Sao Luis, Brazil” counts as “São Luís, Brazil”. <strong>Strict</strong> requires exact spelling, with any capitalization.</li>
+                    <li><strong>Relaxed</strong> also accepts missing accents, typos, and familiar country names like USA, UK, and Czechia. If more than one place matches, try the exact spelling or add the country.</li>
                     <li><strong>Search</strong> by first or last letter, country, or name length. Separate terms with commas. <strong>Include</strong> checks for every term in the place or country, and <strong>Don't Include</strong> skips any match.</li>
                     <li><strong>Display Places</strong> shows up to eight examples using your filters. In Preferences, switch to <strong>Clues only</strong> for a hint without the name, or <strong>After the round</strong> to unlock Search and examples when you finish.</li>
                     <li>To take a break, select <strong>Pause</strong>, then <strong>Resume Game</strong> when you're ready. Use Preferences to choose what happens when you switch away.</li>
@@ -948,7 +948,6 @@
                         <select id="spellingSelect" class="form-select">
                             <option value="standard" selected>Standard</option>
                             <option value="strict">Strict</option>
-                            <option value="accent-friendly">Accent-friendly</option>
                             <option value="relaxed">Relaxed</option>
                         </select>
                     </div>

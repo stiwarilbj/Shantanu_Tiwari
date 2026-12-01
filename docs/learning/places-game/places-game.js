@@ -20,7 +20,8 @@ function createPlacesStorage(countries) {
             start: letter(start),
             end: letter(end),
             minutes: ['1', '2', '3', '5', 'practice'].includes(minutes) ? minutes : '1',
-            spelling: ['strict', 'accent-friendly', 'relaxed'].includes(spelling) ? spelling : 'standard',
+            spelling: spelling === 'accent-friendly' ? 'standard' :
+                ['strict', 'relaxed'].includes(spelling) ? spelling : 'standard',
             hints: ['clues', 'after'].includes(hints) ? hints : 'examples'
         };
     }
@@ -29,7 +30,8 @@ function createPlacesStorage(countries) {
         if (!isObject(value)) return null;
         const valid = settings(value);
         const validRequired = ['country', 'start', 'end', 'minutes'].every(key => valid[key] === value[key]);
-        const validSpelling = value.spelling === undefined || valid.spelling === value.spelling;
+        const validSpelling = value.spelling === undefined || valid.spelling === value.spelling ||
+            (value.spelling === 'accent-friendly' && valid.spelling === 'standard');
         return validRequired && validSpelling ? valid : null;
     }
 
@@ -356,7 +358,7 @@ function dictionaryReady(country) {
 function getPlacesWorker() {
     if (placesWorker) return placesWorker;
 
-    const worker = new Worker('places-worker.js?v=12');
+    const worker = new Worker('places-worker.js?v=13');
     placesWorker = worker;
     worker.addEventListener('message', ({ data }) => {
         if (placesWorker !== worker) return;
@@ -1357,7 +1359,7 @@ function clearGuessedPlaces() {
 }
 
 function appendGuessedPlace(place, { needsCountry, setup: { spelling } }) {
-    const answerName = name => spelling === 'accent-friendly' ? name.toLowerCase().normalize() : name.toLowerCase();
+    const answerName = name => spelling === 'strict' ? name.toLowerCase() : name.toLowerCase().normalize();
     const city = answerName(place.city);
     const key = needsCountry ? JSON.stringify([city, answerName(place.country)]) : city;
     if (acceptedAnswers.has(key)) return false;
@@ -1392,7 +1394,8 @@ function loadSharedSetup() {
     const setup = {};
     for (const [key, { input, label }] of Object.entries(roundFields)) {
         const values = params.getAll(key);
-        const value = values[0];
+        const rawValue = values[0];
+        const value = key === 'spelling' && rawValue === 'accent-friendly' ? 'standard' : rawValue;
         if (values.length === 1 && value && Array.from(input.options).some(option => option.value === value)) {
             setup[key] = value;
             continue;
