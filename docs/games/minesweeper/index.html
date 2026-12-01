@@ -664,6 +664,14 @@
             #archive-app[data-difficulty="medium"] {
                 --ms-cell-size: clamp(20px, min(3.9vh, 2.9vw), 34px);
             }
+
+            #archive-app[data-difficulty="hard"] {
+                --ms-cell-size: clamp(24px, min(3.4vw, calc((100dvh - 24rem) / 18)), 34px);
+            }
+
+            .game-controls {
+                justify-content: space-between;
+            }
         }
 
         .modal-overlay {
@@ -1292,7 +1300,7 @@
             }
 
             #archive-app {
-                --ms-cell-size: clamp(7px, min(5.5vw, calc((100vw - 7rem) / 17), calc((100dvh - 20rem) / 15)), 20px);
+                --ms-cell-size: clamp(7px, min(5.5vw, calc((100vw - 14rem) / 17), calc((100dvh - 12rem) / 15)), 20px);
             }
 
             .game-controls {
@@ -1340,10 +1348,6 @@
         }
 
         @media (max-width: 27rem) and (max-height: 25rem) {
-            #archive-app {
-                --ms-cell-size: clamp(7px, min(5.5vw, calc((100vw - 8rem) / 17), calc((100dvh - 20rem) / 15)), 20px);
-            }
-
             .board-hint {
                 display: none;
             }
