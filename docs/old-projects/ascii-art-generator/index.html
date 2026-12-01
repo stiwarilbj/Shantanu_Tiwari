@@ -927,6 +927,33 @@
                         </label>
                         <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
                     </div>
+                    <div>
+                        <label for="characterProportions" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Output proportions:</label>
+                        <select id="characterProportions" name="characterProportions" class="mt-1 block w-full pl-3 pr-10 py-2 text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md">
+                            <option value="0.45">Compact — fewer rows</option>
+                            <option value="0.6" selected>Balanced — recommended</option>
+                            <option value="0.8">Tall — more rows</option>
+                        </select>
+                        <p class="character-ramp-help mt-1">Adjusts the output height while keeping its width unchanged.</p>
+                    </div>
+                    <div class="space-y-2 rounded-lg border border-blue-100 bg-white/60 p-3 dark:border-slate-600 dark:bg-slate-900/25">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-200">Image orientation</h3>
+                            <p class="character-ramp-help">Flip the generated art without changing your original image.</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                            <input id="mirrorHorizontal" name="mirrorHorizontal" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <span>Mirror left to right</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                            <input id="flipVertical" name="flipVertical" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            <span>Flip top to bottom</span>
+                        </label>
+                    </div>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input id="trimLineSpaces" name="trimLineSpaces" type="checkbox" class="mt-0.5 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <span><span class="font-medium">Trim trailing spaces</span><span class="character-ramp-help block">Remove blank space at each line’s right edge before copying or downloading.</span></span>
+                    </label>
                 </div>
 
                     </div>
@@ -989,6 +1016,10 @@
         const charRampPreview = document.getElementById('charRampPreview');
         const charRampCount = document.getElementById('charRampCount');
         const customizeCharRampButton = document.getElementById('customizeCharRamp');
+        const characterProportionsSelect = document.getElementById('characterProportions');
+        const mirrorHorizontalCheckbox = document.getElementById('mirrorHorizontal');
+        const flipVerticalCheckbox = document.getElementById('flipVertical');
+        const trimLineSpacesCheckbox = document.getElementById('trimLineSpaces');
         const edgeDetectionSelect = document.getElementById('edgeDetection');
         const sobelOptionsDiv = document.getElementById('sobelOptions');
         const dogOptionsDiv = document.getElementById('dogOptions');
@@ -1031,6 +1062,10 @@
             charSet: 'detailed',
             manualChars: charSets.manual,
             reverseCharRamp: false,
+            characterProportions: 0.6,
+            mirrorHorizontal: false,
+            flipVertical: false,
+            trimLineSpaces: false,
             edgeDetection: 'none',
             sobelThreshold: 50,
             dogThreshold: 20,
@@ -1114,6 +1149,10 @@
                 charSet: charSetSelect.value,
                 manualChars: manualCharsInput.value,
                 reverseCharRamp: reverseCharRampCheckbox.checked,
+                characterProportions: parseFloat(characterProportionsSelect.value),
+                mirrorHorizontal: mirrorHorizontalCheckbox.checked,
+                flipVertical: flipVerticalCheckbox.checked,
+                trimLineSpaces: trimLineSpacesCheckbox.checked,
                 edgeDetection: edgeDetectionSelect.value,
                 sobelThreshold: parseInt(sobelThresholdSlider.value, 10),
                 dogThreshold: parseInt(dogThresholdSlider.value, 10),
@@ -1147,6 +1186,10 @@
             charSetSelect.value = defaultSettings.charSet;
             manualCharsInput.value = defaultSettings.manualChars;
             reverseCharRampCheckbox.checked = defaultSettings.reverseCharRamp;
+            characterProportionsSelect.value = defaultSettings.characterProportions;
+            mirrorHorizontalCheckbox.checked = defaultSettings.mirrorHorizontal;
+            flipVerticalCheckbox.checked = defaultSettings.flipVertical;
+            trimLineSpacesCheckbox.checked = defaultSettings.trimLineSpaces;
             manualCharsetInputDiv.classList.toggle('hidden', defaultSettings.charSet !== 'manual');
             updateCharacterRampPreview();
 
@@ -1188,7 +1231,7 @@
             }
         }
 
-        function drawImageToCanvasAndGetData(img, targetWidth, targetHeight, blurPx = 0) {
+        function drawImageToCanvasAndGetData(img, targetWidth, targetHeight, blurPx = 0, mirrorHorizontal = false, flipVertical = false) {
              if (targetWidth <= 0 || targetHeight <= 0 || isNaN(targetWidth) || isNaN(targetHeight)) {
                 console.error("Invalid dimensions for canvas:", targetWidth, targetHeight);
                 asciiOutputPre.textContent = "Error: Invalid output dimensions specified.";
@@ -1198,20 +1241,19 @@
             hiddenCanvas.height = targetHeight;
             ctx.clearRect(0, 0, targetWidth, targetHeight);
 
-            if (blurPx > 0) {
-                ctx.filter = `blur(${blurPx}px)`;
-            } else {
-                ctx.filter = 'none';
-            }
-
+            ctx.save();
             try {
+                ctx.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+                ctx.translate(mirrorHorizontal ? targetWidth : 0, flipVertical ? targetHeight : 0);
+                ctx.scale(mirrorHorizontal ? -1 : 1, flipVertical ? -1 : 1);
                 ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
             } catch (e) {
                 console.error("Error drawing image to canvas:", e);
                 asciiOutputPre.textContent = "Error: Failed to process image.";
                 return null;
+            } finally {
+                ctx.restore();
             }
-            ctx.filter = 'none';
 
             try {
                 return ctx.getImageData(0, 0, targetWidth, targetHeight);
@@ -1481,12 +1523,11 @@
                 }
                 const whiteIndex = charRamp.length - 1;
 
-                const charAspectRatio = 0.6;
                 const targetWidth = settings.outputWidth;
                 const imageAspectRatio = currentImage.naturalWidth / currentImage.naturalHeight;
-                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * charAspectRatio));
+                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * settings.characterProportions));
 
-                let imageData = drawImageToCanvasAndGetData(currentImage, targetWidth, targetHeight, settings.blur);
+                let imageData = drawImageToCanvasAndGetData(currentImage, targetWidth, targetHeight, settings.blur, settings.mirrorHorizontal, settings.flipVertical);
                 if (!imageData) {
                     return;
                 }
@@ -1522,6 +1563,10 @@
                         }
                         asciiString += rowString + "\n";
                     }
+                }
+
+                if (settings.trimLineSpaces) {
+                    asciiString = asciiString.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
                 }
 
                 asciiOutputPre.textContent = asciiString;
@@ -1673,6 +1718,9 @@
             updateCharacterRampPreview();
             processAndGenerateASCII();
         });
+
+        [characterProportionsSelect, mirrorHorizontalCheckbox, flipVerticalCheckbox, trimLineSpacesCheckbox]
+            .forEach(control => control.addEventListener('change', processAndGenerateASCII));
 
         customizeCharRampButton.addEventListener('click', () => {
             const selected = charSetSelect.value;
