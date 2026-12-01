@@ -241,6 +241,68 @@
         #archive-app #resetSettings {
             cursor: pointer;
         }
+        #archive-app .advanced-settings {
+            overflow: hidden;
+            border: 1px solid #cdddf0;
+            border-radius: 0.85rem;
+            background: rgba(233, 243, 255, 0.55);
+        }
+        #archive-app .advanced-settings > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            min-height: 3.5rem;
+            padding: 0.75rem 0.9rem;
+            color: #31577e;
+            cursor: pointer;
+            list-style: none;
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+        #archive-app .advanced-settings > summary::-webkit-details-marker {
+            display: none;
+        }
+        #archive-app .advanced-settings > summary:hover {
+            background: rgba(220, 235, 252, 0.72);
+        }
+        #archive-app .advanced-settings > summary:focus-visible {
+            outline: 3px solid rgba(76, 145, 208, 0.35);
+            outline-offset: -3px;
+        }
+        #archive-app .advanced-summary-copy {
+            display: grid;
+            gap: 0.15rem;
+        }
+        #archive-app .advanced-summary-title {
+            font-size: 0.98rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        #archive-app .advanced-summary-hint {
+            color: #637b96;
+            font-size: 0.76rem;
+            line-height: 1.3;
+        }
+        #archive-app .advanced-chevron {
+            width: 0.62rem;
+            height: 0.62rem;
+            flex: 0 0 0.62rem;
+            margin-right: 0.2rem;
+            border-right: 2px solid #527ca6;
+            border-bottom: 2px solid #527ca6;
+            transform: rotate(45deg) translateY(-2px);
+            transition: transform 0.18s ease;
+        }
+        #archive-app .advanced-settings[open] > summary {
+            border-bottom: 1px solid #d2e0ef;
+            background: rgba(222, 237, 254, 0.72);
+        }
+        #archive-app .advanced-settings[open] > summary .advanced-chevron {
+            transform: rotate(225deg) translate(-2px, -1px);
+        }
+        #archive-app .advanced-settings-content {
+            padding: 0.9rem;
+        }
         .dark #archive-app .settings-panel {
             background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
             border-color: #35465c;
@@ -278,6 +340,26 @@
         }
         .dark #archive-app #resetSettings:hover {
             background: #304865;
+        }
+        .dark #archive-app .advanced-settings {
+            border-color: #3c5069;
+            background: rgba(24, 38, 55, 0.58);
+        }
+        .dark #archive-app .advanced-settings > summary {
+            color: #c1ddfa;
+        }
+        .dark #archive-app .advanced-settings > summary:hover,
+        .dark #archive-app .advanced-settings[open] > summary {
+            background: rgba(47, 70, 98, 0.62);
+        }
+        .dark #archive-app .advanced-settings[open] > summary {
+            border-bottom-color: #3c5069;
+        }
+        .dark #archive-app .advanced-summary-hint {
+            color: #9eb4cc;
+        }
+        .dark #archive-app .advanced-chevron {
+            border-color: #a6c6e7;
         }
 
     </style>
@@ -663,6 +745,16 @@
                     </div>
                 </div>
 
+                <details class="advanced-settings">
+                    <summary>
+                        <span class="advanced-summary-copy">
+                            <span class="advanced-summary-title">Advanced Settings</span>
+                            <span class="advanced-summary-hint">Dithering, character sets, edge detection, and zoom</span>
+                        </span>
+                        <span class="advanced-chevron" aria-hidden="true"></span>
+                    </summary>
+                    <div class="advanced-settings-content space-y-4">
+
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
                     <h2 class="text-lg font-semibold mb-2">Dithering Options</h2>
                     <div class="flex items-center">
@@ -734,6 +826,9 @@
                         <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
                     </div>
                 </div>
+
+                    </div>
+                </details>
 
                 <div>
                     <button id="resetSettings" class="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-500 dark:hover:bg-red-600 dark:focus:ring-offset-gray-800">
