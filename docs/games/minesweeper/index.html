@@ -2014,6 +2014,8 @@
         }
 
         .board-panel {
+            flex: 1 1 0%;
+            min-inline-size: 0;
             justify-content: flex-start;
             gap: 0.65rem;
             padding: clamp(0.7rem, 1.25vw, 1.1rem);
@@ -2044,6 +2046,7 @@
 
         #grid {
             gap: var(--ms-cell-gap, 3px);
+            padding: 0;
         }
 
         .cell {
@@ -2110,7 +2113,7 @@
             }
 
             .game-workspace {
-                grid-template-columns: minmax(8.5rem, 0.39fr) minmax(0, 0.61fr);
+                grid-template-columns: minmax(8.5rem, 40%) minmax(0, 1fr);
                 gap: 0.35rem;
             }
 
@@ -2680,6 +2683,128 @@
                 display: none;
             }
         }
+
+        @media (max-width: 35rem) and (max-height: 25rem) {
+            .game-workspace {
+                grid-template-columns: minmax(7.25rem, 38%) minmax(0, 1fr);
+            }
+
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            #grid-scroll {
+                padding: 0;
+            }
+        }
+
+        @media (max-width: 48rem) and (max-height: 12rem) {
+            .game-sidebar {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: auto minmax(0, 1fr);
+                gap: 0.05rem;
+            }
+
+            .leaderboard-display {
+                grid-column: 1 / -1;
+                grid-row: 1;
+                padding: 0.05rem;
+            }
+
+            .leaderboard-heading {
+                display: none;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.02rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 0;
+                align-items: center;
+                flex-direction: row;
+                justify-content: center;
+                gap: 0.03rem;
+                padding: 0;
+                font-size: 0.3rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.3rem;
+            }
+
+            .start-screen {
+                grid-column: 1;
+                grid-row: 2;
+                justify-content: center;
+                gap: 0.03rem;
+                padding: 0.04rem;
+            }
+
+            .start-intro,
+            .game-controls-heading {
+                display: none;
+            }
+
+            .difficulty-options {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.02rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 0;
+                gap: 0.03rem;
+                padding: 0 0.03rem;
+                border-radius: 0.15rem;
+            }
+
+            .difficulty-name {
+                font-size: 0.3rem;
+            }
+
+            .game-controls {
+                grid-column: 2;
+                grid-row: 2;
+                gap: 0.03rem;
+                padding: 0.04rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.02rem;
+            }
+
+            .stat-card {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0;
+                padding: 0;
+            }
+
+            .stat-label,
+            .stat-value {
+                font-size: 0.28rem;
+                line-height: 1;
+            }
+
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.02rem;
+            }
+
+            .game-action {
+                min-block-size: 0;
+                padding: 0.02rem;
+                font-size: 0.24rem;
+                line-height: 1;
+            }
+
+            .action-icon {
+                display: none;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
@@ -3216,11 +3341,13 @@
             const verticalPadding = parseFloat(frameStyle.paddingBlockStart) + parseFloat(frameStyle.paddingBlockEnd);
             const usableWidth = Math.max(0, gridScrollElement.clientWidth - horizontalPadding);
             const usableHeight = Math.max(0, gridScrollElement.clientHeight - verticalPadding);
-            const size = Math.max(1, Math.min(42, Math.floor(Math.min(
-                usableWidth / (cols + Math.max(0, cols - 1) * 0.1),
-                usableHeight / (rows + Math.max(0, rows - 1) * 0.1)
-            ))));
-            const gap = Math.min(4, Math.max(0, Math.round(size * 0.1)));
+            let size = Math.max(1, Math.min(42, Math.floor(Math.min(usableWidth / cols, usableHeight / rows))));
+            let gap = 0;
+            while (size > 1) {
+                gap = Math.min(4, Math.max(0, Math.round(size * 0.1)));
+                if (size * cols + gap * (cols - 1) <= usableWidth && size * rows + gap * (rows - 1) <= usableHeight) break;
+                size--;
+            }
             app.style.setProperty('--ms-cell-size', `${size}px`);
             app.style.setProperty('--ms-cell-gap', `${gap}px`);
             app.style.setProperty('--ms-cell-font-size', `${Math.max(3, Math.round(size * 0.58))}px`);
