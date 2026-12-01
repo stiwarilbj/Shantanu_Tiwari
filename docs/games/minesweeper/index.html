@@ -1435,6 +1435,332 @@
             }
         }
 
+        @media (max-height: 20rem) {
+            #archive-app {
+                padding-block: 0.15rem;
+            }
+
+            .game-heading {
+                display: none;
+            }
+
+            .start-screen {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-areas: "difficulties";
+                gap: 0.25rem;
+                padding: 0.35rem;
+            }
+
+            .start-intro,
+            .leaderboard-display {
+                display: none;
+            }
+
+            .difficulty-options {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.25rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 0;
+                align-items: center;
+                flex-direction: column;
+                justify-content: center;
+                gap: 0.1rem;
+                padding: 0.25rem 0.15rem;
+                text-align: center;
+            }
+
+            .difficulty-topline {
+                display: none;
+            }
+
+            .difficulty-copy {
+                text-align: center;
+            }
+
+            .difficulty-name {
+                font-size: 0.7rem;
+            }
+
+            .difficulty-meta {
+                margin-block-start: 0.1rem;
+                font-size: 0.48rem;
+                line-height: 1.1;
+            }
+
+            .game-layout:not(.hidden) {
+                gap: 0.2rem;
+            }
+
+            .game-controls,
+            .board-panel {
+                padding: 0.3rem;
+                border-radius: 1rem;
+            }
+
+            .game-controls {
+                gap: 0.25rem;
+            }
+
+            .game-controls-heading .panel-eyebrow,
+            .board-heading .panel-eyebrow,
+            .board-hint,
+            .board-tip {
+                display: none;
+            }
+
+            .game-controls-heading h2,
+            .board-heading h2 {
+                margin: 0;
+                font-size: 0.82rem;
+            }
+
+            .board-panel {
+                gap: 0.2rem;
+            }
+
+            #grid-scroll {
+                padding: 0.15rem;
+            }
+
+            #grid {
+                gap: 0.12rem;
+            }
+
+            .cell {
+                border-radius: 1.5px;
+                font-size: 5px;
+                box-shadow:
+                    0 1px 1px rgb(41 73 103 / 10%),
+                    inset 0 1px 0 rgb(255 255 255 / 96%);
+            }
+        }
+
+        @media (min-width: 42.01rem) and (max-height: 20rem) {
+            #archive-app {
+                --ms-cell-size: clamp(4px, min(3.2vw, calc((100dvh - 8.5rem) / 15), calc((100vw - 26rem) / 17)), 18px);
+            }
+        }
+
+        @media (min-width: 27.01rem) and (max-height: 20rem) {
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.2rem;
+            }
+
+            .game-action {
+                min-block-size: 1.8rem;
+                padding: 0.22rem 0.3rem;
+                font-size: 0.64rem;
+            }
+        }
+
+        @media (max-width: 42rem) and (max-height: 20rem) {
+            #archive-app {
+                --ms-cell-size: clamp(6px, min(5.5vw, calc((100vw - 14rem) / 17), calc((100dvh - 9rem) / 15)), 18px);
+            }
+
+            .game-controls {
+                gap: 0.2rem;
+                padding: 0.25rem;
+            }
+
+            .game-controls-heading {
+                align-items: center;
+                flex-direction: row;
+                justify-content: flex-end;
+            }
+
+            .game-controls-heading h2 {
+                display: none;
+            }
+
+            .run-status {
+                padding: 0.12rem 0.25rem;
+                font-size: 0.52rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.12rem;
+            }
+
+            .stat-card {
+                gap: 0.2rem;
+                padding: 0.12rem 0.2rem;
+            }
+
+            .stat-label {
+                font-size: 0.55rem;
+            }
+
+            .stat-value {
+                font-size: 0.72rem;
+            }
+
+            .game-actions {
+                gap: 0.12rem;
+            }
+
+            .game-action {
+                min-block-size: 1.25rem;
+                gap: 0.15rem;
+                padding: 0.08rem 0.18rem;
+                font-size: 0.5rem;
+            }
+
+            .action-icon {
+                inline-size: 0.65rem;
+                block-size: 0.65rem;
+            }
+
+            #grid {
+                gap: 0.05rem;
+            }
+        }
+
+        @media (max-height: 12rem) {
+            #archive-app {
+                --ms-cell-size: clamp(3.5px, min(5.5vw, calc((100vw - 14rem) / 17), calc((100dvh - 6rem) / 15)), 7px);
+                padding-block: 0.08rem;
+            }
+
+            .game-controls {
+                gap: 0.15rem;
+                padding: 0.2rem;
+            }
+
+            .game-controls-heading h2,
+            .board-heading {
+                display: none;
+            }
+
+            .run-status {
+                padding: 0.1rem 0.2rem;
+                font-size: 0.48rem;
+            }
+
+            .stat-grid {
+                gap: 0.1rem;
+            }
+
+            .stat-card {
+                gap: 0.1rem;
+                padding: 0.1rem 0.16rem;
+            }
+
+            .stat-label {
+                font-size: 0.48rem;
+            }
+
+            .stat-value {
+                font-size: 0.68rem;
+            }
+
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.08rem;
+            }
+
+            .game-action {
+                min-block-size: 1.1rem;
+                gap: 0.1rem;
+                padding: 0.04rem 0.1rem;
+                font-size: 0.46rem;
+                line-height: 1.1;
+            }
+
+            .action-icon {
+                inline-size: 0.55rem;
+                block-size: 0.55rem;
+            }
+
+            .board-panel {
+                gap: 0;
+                padding: 0.15rem;
+            }
+
+            #grid-scroll {
+                padding: 0.05rem;
+            }
+
+            #grid {
+                gap: 0.02rem;
+            }
+
+            .cell {
+                border-radius: 1px;
+                font-size: 3.5px;
+            }
+        }
+
+        @media (max-width: 27rem) and (max-height: 12rem) {
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .game-action {
+                min-block-size: 1rem;
+                font-size: 0.45rem;
+            }
+        }
+
+        @media (max-height: 9rem) {
+            .game-controls {
+                gap: 0;
+                padding: 0.1rem;
+            }
+
+            .run-status {
+                padding: 0 0.1rem;
+                font-size: 0.42rem;
+            }
+
+            .stat-grid,
+            .game-actions {
+                gap: 0;
+            }
+
+            .stat-card {
+                align-items: center;
+                flex-direction: row;
+                justify-content: space-between;
+                gap: 0.05rem;
+                padding: 0;
+            }
+
+            .stat-label {
+                font-size: 0.42rem;
+            }
+
+            .stat-value {
+                font-size: 0.58rem;
+            }
+
+            .game-action {
+                min-block-size: 0.8rem;
+                padding: 0 0.05rem;
+                font-size: 0.4rem;
+            }
+
+            .action-icon {
+                display: none;
+            }
+
+            .board-panel {
+                padding: 0.1rem;
+            }
+
+            #grid-scroll {
+                padding: 0;
+            }
+
+            #grid {
+                gap: 0;
+            }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .difficulty-btn,
             .game-action,
