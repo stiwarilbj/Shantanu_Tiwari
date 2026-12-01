@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Place Naming Game</title>
-    <script src="places-game.js?v=b380d978146cd8e0" defer></script>
+    <script src="places-game.js?v=3abaa30d1852b3a2" defer></script>
     <link href="vendor/game-vendor.min.css?v=46e0caafdf839f31" rel="stylesheet">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
     <style>
@@ -70,6 +70,28 @@
             flex-wrap: wrap;
             justify-content: flex-start;
             gap: 0.5rem;
+        }
+        .game-session-controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.5rem;
+        }
+        .game-session-controls #startBtn,
+        .game-session-controls .session-status {
+            grid-column: 1 / -1;
+        }
+        .game-session-controls .btn {
+            min-height: 2.75rem;
+            font-weight: 600;
+        }
+        .session-status:empty {
+            display: none;
+        }
+        .auto-load-note {
+            margin: 0;
+            color: #627383;
+            font-size: 0.875em;
+            text-align: center;
         }
         .game-toolbar .btn {
             flex: 1 1 8.5rem;
@@ -856,7 +878,7 @@
             <div id="rulesContainer" class="game-panel rules-container" hidden>
                 <h2>Game Rules</h2>
                 <ul>
-                    <li>Pick a 1–5 minute time limit or <strong>Untimed practice</strong>, then set any letter or country filters. Select <strong>Load places</strong> if prompted, then select <strong>Start Game</strong>. In practice, select <strong>Finish Practice</strong> when you're ready to review your guesses.</li>
+                    <li>Pick a 1–5 minute time limit or <strong>Untimed practice</strong>, then set any letter or country filters. Places load automatically; select <strong>Start Game</strong> when you're ready. In practice, select <strong>Finish Practice</strong> when you're ready to review your guesses.</li>
                     <li>In <strong>Place and Country</strong> mode, enter both names with a comma, like “Paris, France”. Spaces around the comma are fine.</li>
                     <li>In <strong>Place Only</strong> mode, enter a place name that matches your filters.</li>
                     <li>Each correct answer earns one point. <strong>Standard</strong> accepts missing accents without using its allowance for one typo or swapped neighboring letters in each name. For example, “Sao Luis, Brazil” counts as “São Luís, Brazil”. <strong>Strict</strong> requires exact spelling, with any capitalization.</li>
@@ -963,6 +985,20 @@
                 <p id="roundFilterWarning" class="filter-feedback" role="status"></p>
             </section>
 
+            <div class="game-actions game-session-controls" role="group" aria-label="Game controls">
+                <button id="startBtn" class="btn btn-success" type="button">
+                    <i id="startIcon" class="fas fa-play" aria-hidden="true"></i> <span id="startLabel">Start Game</span>
+                </button>
+                <button id="pauseBtn" class="btn btn-warning" type="button" disabled>
+                    <i id="pauseIcon" class="fas fa-pause" aria-hidden="true"></i> <span id="pauseLabel">Pause</span>
+                </button>
+                <button id="resetBtn" class="btn btn-danger" type="button">
+                    <i class="fas fa-redo" aria-hidden="true"></i> Reset Game
+                </button>
+                <span id="roundLoadStatus" class="session-status small text-muted text-center" role="status"></span>
+            </div>
+            <p class="auto-load-note">Places load automatically in the background.</p>
+
           </aside>
 
           <section class="game-play" aria-label="Game round">
@@ -986,16 +1022,6 @@
                 <p id="guessStatus" class="filter-feedback" role="status" aria-atomic="true"></p>
 
                 <div class="game-actions">
-                    <button id="startBtn" class="btn btn-success" type="button">
-                        <i id="startIcon" class="fas fa-play" aria-hidden="true"></i> <span id="startLabel">Load places</span>
-                    </button>
-                    <span id="roundLoadStatus" class="visually-hidden" role="status"></span>
-                    <button id="pauseBtn" class="btn btn-warning" disabled>
-                        <i id="pauseIcon" class="fas fa-pause" aria-hidden="true"></i> <span id="pauseLabel">Pause</span>
-                    </button>
-                    <button id="resetBtn" class="btn btn-danger">
-                        <i class="fas fa-redo"></i> Reset Game
-                    </button>
                     <button id="displayBtn" class="btn btn-info" type="button" aria-controls="examplePlaces">
                         <i id="displayIcon" class="fas fa-list" aria-hidden="true"></i> <span id="displayLabel">Display Places</span>
                     </button>

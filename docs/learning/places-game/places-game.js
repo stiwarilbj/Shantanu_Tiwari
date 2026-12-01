@@ -234,6 +234,8 @@ let restoringRound;
 let readingSavedState = false;
 let roundLoadState = 'idle';
 let roundJob;
+let placeWarmupTimer;
+let placeWarmupJob;
 let audioContext;
 
 const catalog = JSON.parse(document.getElementById('countryCatalog').textContent);
@@ -249,7 +251,6 @@ let savedSetups = [];
 const scoreHistories = { history: [], 'practice-history': [] };
 let placesWorker;
 let nextJobId = 0;
-const dictionaryStates = new Map();
 const pendingJobs = new Map();
 const resultRequests = new WeakMap();
 
@@ -348,10 +349,6 @@ function setupIntegerInputValidation(inputElement) {
     });
 }
 
-function dictionaryReady(country) {
-    return dictionaryStates.get('any') === 'ready' || dictionaryStates.get(country) === 'ready';
-}
-
 function getPlacesWorker() {
     if (placesWorker) return placesWorker;
 
@@ -359,11 +356,7 @@ function getPlacesWorker() {
     placesWorker = worker;
     worker.addEventListener('message', ({ data }) => {
         if (placesWorker !== worker) return;
-        if (data.dictionary) {
-            dictionaryStates.set(data.dictionary, data.state);
-            updateStartButton();
-            return;
-        }
+        if (data.dictionary) return;
 
         const job = pendingJobs.get(data.id);
         if (!job) return;
@@ -380,7 +373,6 @@ function getPlacesWorker() {
         if (placesWorker !== worker) return;
         worker.terminate();
         placesWorker = undefined;
-        dictionaryStates.clear();
         if (activeRound) activeRound.index = undefined;
         for (const job of pendingJobs.values()) job.reject(new Error('Place dictionary worker stopped'));
         pendingJobs.clear();
@@ -555,6 +547,20 @@ function refreshSetup() {
     roundJob?.cancel();
     roundJob = undefined;
     roundLoadState = 'idle';
+    clearTimeout(placeWarmupTimer);
+    placeWarmupJob?.cancel();
+    placeWarmupJob = undefined;
+    if (!sharedSetupIssues.size) placeWarmupTimer = setTimeout(() => {
+        const job = requestPlaces('setup', { filters: roundFilters() });
+        placeWarmupJob = job;
+        job.promise.catch(() => {
+            if (placeWarmupJob !== job || roundJob) return;
+            roundLoadState = 'failed';
+            updateStartButton();
+        }).finally(() => {
+            if (placeWarmupJob === job) placeWarmupJob = undefined;
+        });
+    }, 180);
     updateStartButton();
 }
 
@@ -644,22 +650,20 @@ function updateStartButton() {
     const warning = empty ? 'No places match these filters. Try another country or letter' : '';
     if (roundFilterWarning.textContent !== warning) roundFilterWarning.textContent = warning;
 
-    let label = 'Load places';
+    let label = 'Start Game';
     let status = '';
     if (finishing) {
         label = 'Finishing…';
         status = label;
     } else if (running) label = finishInStartSlot ? 'Finish Practice' : 'Start Game';
     else if (loading) {
-        label = 'Loading places…';
-        status = label;
+        status = 'Preparing places…';
     } else if (roundLoadState === 'failed') {
-        label = 'Retry loading';
-        status = 'Could not load places. Retry loading to try again.';
+        status = 'Could not load places. Select Start Game to try again.';
     } else if (canResume) {
         label = 'Resume Game';
         status = 'Round paused. Select Resume Game when ready.';
-    } else if (empty || dictionaryReady(filters.country) || sharedSetupIssues.size) label = 'Start Game';
+    }
     startLabel.textContent = label;
     startIcon.className = finishInStartSlot || finishing ? 'fas fa-flag-checkered' : 'fas fa-play';
     pauseLabel.textContent = finishInPauseSlot ? 'Finish Practice' : 'Pause';
@@ -820,6 +824,9 @@ function playSound(cue) {
 
 startBtn.addEventListener('click', function() {
     if (readingSavedState || roundJob || startBtn.disabled) return;
+    clearTimeout(placeWarmupTimer);
+    placeWarmupJob?.cancel();
+    placeWarmupJob = undefined;
     prepareSound();
     if (roundIsOpen()) {
         if (!activeRound.playing) resumeRound();
@@ -828,7 +835,7 @@ startBtn.addEventListener('click', function() {
     }
     // Keep the selected setup as the user's preference for the next visit and round.
     savePreferences();
-    prepareRound(!restoringRound && dictionaryReady(roundFilters().country));
+    prepareRound(!restoringRound);
 });
 
 function beginRound() {
