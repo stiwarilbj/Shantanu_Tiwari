@@ -80,12 +80,23 @@
         }
 
         .game-heading h1 {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.48rem;
             margin: 0.45rem 0 0.35rem;
             color: #18283a;
             font-size: clamp(1.8rem, 4.5vh, 3.4rem);
             font-weight: 750;
             letter-spacing: -0.065em;
             line-height: 0.98;
+        }
+
+        .minesweeper-mark {
+            inline-size: 0.88em;
+            block-size: 0.88em;
+            flex: none;
+            filter: drop-shadow(0 0.12em 0.12em rgb(24 67 101 / 16%));
         }
 
         .game-heading > p:last-child {
@@ -148,6 +159,8 @@
         }
 
         .difficulty-btn {
+            --difficulty-accent: #90a6bc;
+            --difficulty-tint: rgb(226 237 247 / 72%);
             display: flex;
             min-inline-size: 0;
             min-block-size: 9.25rem;
@@ -157,10 +170,13 @@
             gap: 1rem;
             padding: clamp(0.9rem, 1.7vw, 1.2rem);
             border: 1px solid #d7e4ef;
+            border-block-start: 3px solid var(--difficulty-accent);
             border-radius: 1rem;
             color: var(--ms-ink);
-            background: linear-gradient(150deg, #fff, #f1f7fc);
-            box-shadow: 0 8px 18px rgb(36 74 113 / 7%);
+            background:
+                radial-gradient(ellipse at 100% 0%, var(--difficulty-tint), transparent 72%),
+                linear-gradient(150deg, #fff, #f1f7fc);
+            box-shadow: 0 8px 18px rgb(36 74 113 / 7%), inset 0 1px 0 white;
             font: inherit;
             text-align: start;
             transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
@@ -168,8 +184,12 @@
 
         .difficulty-btn:hover {
             transform: translateY(-3px);
-            border-color: #a8c8e3;
+            border-color: color-mix(in srgb, var(--difficulty-accent) 48%, white);
             box-shadow: 0 14px 24px rgb(36 74 113 / 13%);
+        }
+
+        .difficulty-btn:active {
+            transform: translateY(-1px) scale(0.99);
         }
 
         .difficulty-btn:focus-visible,
@@ -179,6 +199,9 @@
             outline-offset: 3px;
         }
 
+        .difficulty-btn[data-difficulty="easy"] { --difficulty-accent: #36a77e; --difficulty-tint: rgb(205 242 227 / 82%); }
+        .difficulty-btn[data-difficulty="medium"] { --difficulty-accent: #dda639; --difficulty-tint: rgb(250 231 181 / 82%); }
+        .difficulty-btn[data-difficulty="hard"] { --difficulty-accent: #dc6b79; --difficulty-tint: rgb(250 213 219 / 82%); }
         .difficulty-btn[data-difficulty="easy"] .difficulty-index { color: #218567; background: #e2f5ef; }
         .difficulty-btn[data-difficulty="medium"] .difficulty-index { color: #9b6a0b; background: #fbf0d3; }
         .difficulty-btn[data-difficulty="hard"] .difficulty-index { color: #b04d5b; background: #fbe9ed; }
@@ -259,6 +282,10 @@
             font-size: 0.9rem;
         }
 
+        .leaderboard-list li:nth-child(1) { border-inline-start: 3px solid #77c8a8; }
+        .leaderboard-list li:nth-child(2) { border-inline-start: 3px solid #e6be63; }
+        .leaderboard-list li:nth-child(3) { border-inline-start: 3px solid #e68b96; }
+
         .leaderboard-list strong {
             color: var(--ms-ink);
             font-size: 0.82rem;
@@ -313,6 +340,12 @@
             line-height: 1.2;
         }
 
+        .run-status {
+            border-color: #b9e5d2;
+            color: #26724f;
+            background: #ecf8f1;
+        }
+
         .stat-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -361,8 +394,8 @@
             border: 1px solid transparent;
             border-radius: 0.8rem;
             color: white;
-            background: #2769a7;
-            box-shadow: 0 7px 16px rgb(39 105 167 / 18%);
+            background: linear-gradient(135deg, #347db6, #23639c);
+            box-shadow: 0 7px 16px rgb(39 105 167 / 20%), inset 0 1px 0 rgb(255 255 255 / 22%);
             font: inherit;
             font-size: 0.92rem;
             font-weight: 700;
@@ -372,8 +405,13 @@
         .game-action:hover,
         .modal-action:hover {
             transform: translateY(-1px);
-            background: #1c578f;
+            background: linear-gradient(135deg, #286da8, #194f83);
             box-shadow: 0 10px 20px rgb(39 105 167 / 24%);
+        }
+
+        .game-action:active,
+        .modal-action:active {
+            transform: translateY(0) scale(0.99);
         }
 
         .game-action.secondary {
@@ -388,8 +426,14 @@
         }
 
         .action-icon {
-            font-size: 1.1rem;
-            line-height: 1;
+            inline-size: 1.1rem;
+            block-size: 1.1rem;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.8;
         }
 
         .board-tip {
@@ -415,9 +459,12 @@
             min-block-size: 0;
             overflow: auto;
             padding: clamp(0.5rem, 1.25vw, 0.9rem);
-            border: 1px solid #d4e1ed;
+            border: 1px solid #b8cadb;
             border-radius: 1.15rem;
-            background: linear-gradient(145deg, #eaf2fa, #dce7f2);
+            background:
+                radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 40%), transparent 65%),
+                linear-gradient(145deg, #e5eff8, #d4e2ef);
+            box-shadow: inset 0 2px 8px rgb(44 75 106 / 8%), inset 0 1px 0 rgb(255 255 255 / 76%);
             scrollbar-color: #a6bdd2 #e8f0f7;
         }
 
@@ -438,44 +485,60 @@
             height: var(--ms-cell-size);
             align-items: center;
             justify-content: center;
-            border: 1px solid #b2c4d5;
-            border-radius: 0.38rem;
+            position: relative;
+            border: 1px solid #9db3c8;
+            border-radius: 0.35rem;
             color: #233950;
-            background: linear-gradient(145deg, #dce8f3, #cbd9e7);
-            box-shadow: 0 2px 4px rgb(44 66 89 / 10%), inset 0 1px 0 rgb(255 255 255 / 78%);
+            background: linear-gradient(145deg, #f5faff 0%, #d5e3f0 100%);
+            box-shadow: 0 2px 0 #b8c9d9, 0 4px 8px rgb(44 66 89 / 10%), inset 0 1px 0 rgb(255 255 255 / 92%);
             cursor: pointer;
-            font-size: clamp(0.8rem, 1.2vw, 1rem);
+            font-size: clamp(0.5rem, min(1.2vw, 2.1vh), 0.9rem);
             font-weight: 750;
             user-select: none;
             transition: background-color 100ms ease, border-color 100ms ease, transform 100ms ease;
         }
 
         .cell:hover:not(.revealed):not(.flagged) {
-            transform: translateY(-1px);
-            border-color: #91b4d1;
-            background: #e8f2fb;
+            transform: translateY(-2px);
+            border-color: #6e9ec4;
+            background: linear-gradient(145deg, #fff, #e1f1ff);
+            box-shadow: 0 4px 0 #a8bfd3, 0 8px 12px rgb(44 86 123 / 16%), inset 0 1px 0 white;
+        }
+
+        .cell:active:not(.revealed):not(.flagged) {
+            transform: translateY(1px);
+            box-shadow: 0 1px 0 #a8bfd3, inset 0 1px 3px rgb(44 66 89 / 12%);
+        }
+
+        .cell:focus-visible {
+            z-index: 1;
+            outline: 3px solid #2478b7;
+            outline-offset: 2px;
         }
 
         .cell.revealed {
-            border-color: #e0e8f0;
-            background: #fff;
-            box-shadow: inset 0 1px 2px rgb(35 58 81 / 5%);
+            border-color: #d8e3ed;
+            background: linear-gradient(145deg, #fff, #f2f6fa);
+            box-shadow: inset 0 2px 4px rgb(35 58 81 / 7%);
             cursor: default;
         }
 
         .cell.flagged {
-            border-color: #e6cf8b;
-            background: #fff3ce;
+            border-color: #dcba61;
+            background: linear-gradient(145deg, #fff8df, #f5df9d);
+            box-shadow: 0 2px 0 #d7bd79, 0 4px 7px rgb(100 75 20 / 12%), inset 0 1px 0 #fffdf5;
         }
 
         .cell.mine-hit {
-            border-color: #d8475a;
+            border-color: #c9344d;
             color: white;
-            background: #e85565;
+            background: radial-gradient(circle at 30% 25%, #ffb0aa, transparent 48%), linear-gradient(145deg, #f46675, #ca314e);
+            box-shadow: 0 0 0 3px rgb(223 57 79 / 16%), 0 3px 8px rgb(145 34 53 / 25%);
         }
 
         .cell.mine {
-            background: #fff;
+            border-color: #e6b5bd;
+            background: linear-gradient(145deg, #fff7f8, #f9e7eb);
         }
 
         .cell[data-count="1"] { color: #2769c4; }
@@ -486,6 +549,16 @@
         .cell[data-count="6"] { color: #16859d; }
         .cell[data-count="7"] { color: #a87616; }
         .cell[data-count="8"] { color: #637184; }
+
+        @media (min-width: 62.01rem) and (min-height: 48.01rem) {
+            #archive-app[data-difficulty="easy"] {
+                --ms-cell-size: clamp(24px, min(4.6vh, 3.2vw), 42px);
+            }
+
+            #archive-app[data-difficulty="medium"] {
+                --ms-cell-size: clamp(20px, min(3.9vh, 2.9vw), 34px);
+            }
+        }
 
         .modal-overlay {
             position: fixed;
@@ -871,7 +944,8 @@
             }
 
             .action-icon {
-                font-size: 0.9rem;
+                inline-size: 0.9rem;
+                block-size: 0.9rem;
             }
 
             .board-panel {
@@ -1393,7 +1467,14 @@
         <div class="minesweeper-shell">
             <header class="game-heading">
                 <p class="game-eyebrow">Classic strategy</p>
-                <h1>Minesweeper</h1>
+                <h1>
+                    <svg class="minesweeper-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+                        <path d="M20 2v6m0 24v6M2 20h6m24 0h6M7.3 7.3l4.2 4.2m17 17 4.2 4.2m0-25.4-4.2 4.2m-17 17-4.2 4.2" fill="none" stroke="#2c638e" stroke-linecap="round" stroke-width="2.8" />
+                        <circle cx="20" cy="20" r="10.5" fill="#e45e6d" stroke="#bd3e50" stroke-width="1" />
+                        <circle cx="16.5" cy="16.5" r="3" fill="#fff" opacity=".78" />
+                    </svg>
+                    <span>Minesweeper</span>
+                </h1>
                 <p>Clear safe tiles, watch the clock, and avoid the mines</p>
             </header>
 
@@ -1446,8 +1527,14 @@
                         <div class="stat-card"><span class="stat-label">Elapsed</span><span id="timer" class="stat-value">0s</span></div>
                     </div>
                     <div class="game-actions">
-                        <button type="button" id="reset-btn" class="game-action"><span class="action-icon" aria-hidden="true">↻</span>Restart board</button>
-                        <button type="button" id="back-to-menu-btn" class="game-action secondary"><span class="action-icon" aria-hidden="true">⌂</span>Change difficulty</button>
+                        <button type="button" id="reset-btn" class="game-action">
+                            <svg class="action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 8.5A6.5 6.5 0 1 1 5.4 14M3.5 8.5V4.8m0 3.7h3.7" /></svg>
+                            Restart board
+                        </button>
+                        <button type="button" id="back-to-menu-btn" class="game-action secondary">
+                            <svg class="action-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="5" height="5" rx="1" /><rect x="11.5" y="3.5" width="5" height="5" rx="1" /><rect x="3.5" y="11.5" width="5" height="5" rx="1" /><rect x="11.5" y="11.5" width="5" height="5" rx="1" /></svg>
+                            Change difficulty
+                        </button>
                     </div>
                     <p class="board-tip">Reveal a tile with a click. Right-click a tile to mark a suspected mine</p>
                 </aside>
@@ -1479,6 +1566,7 @@
     </main>
 
     <script>
+        const app = document.getElementById('archive-app');
         const startScreen = document.getElementById('start-screen');
         const gameContainer = document.getElementById('game-container');
         const gridElement = document.getElementById('grid');
@@ -1533,6 +1621,7 @@
 
         function startGame(difficulty) {
             currentDifficulty = difficulty;
+            app.dataset.difficulty = difficulty;
             const settings = difficulties[difficulty];
             rows = settings.rows;
             cols = settings.cols;
