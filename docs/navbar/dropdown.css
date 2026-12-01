@@ -76,11 +76,6 @@
     text-align: center;
   }
 
-  /* Keep the panel's leading inset inside the first link's hit area. */
-  .site-nav .nav-panel-links li:first-child > a {
-    padding-inline-start: calc(var(--dropdown-link-padding) + var(--nav-link-padding));
-  }
-
   :where(.site-nav) .nav-links:has(.category-link[aria-expanded="true"]:hover) {
     --nav-hover-inset: clamp(0.25rem, 0.9vw, 0.75rem);
   }
