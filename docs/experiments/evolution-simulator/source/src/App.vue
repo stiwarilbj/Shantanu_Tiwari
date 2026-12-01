@@ -368,24 +368,26 @@ onUnmounted(() => {
     <div v-if="lab.run" class="run-center" :inert="!ready">
       <button class="primary settings-pill" aria-label="Simulation Settings" @click="settings()">Settings</button>
       <ReferenceLink />
-      <button ref="menuButton" class="run-status" aria-label="Run options" :aria-description="lab.run.setup.name" :aria-expanded="menu" @click="menu=!menu">
-        <span class="run-status-text">
-          <span class="run-status-day">Day {{ lab.viewing }} / {{ lab.run.setup.days }}</span>
-          <span class="run-status-separator"> · </span>
-          <span class="run-status-state">{{ lab.status }}</span>
-        </span>
-        <ChevronDown :size="12"/>
-      </button>
-      <div v-if="menu" class="pop run-menu">
-        <strong>{{ lab.run.setup.name }}</strong>
-        <small>Seed {{ lab.run.setup.seed }} · Saved through Day {{ lab.saved }}</small>
-        <button @click="task('save')">Save World</button>
-        <button @click="menu=false; lab.openDownload(null, 'run')">Export simulation data</button>
-        <button @click="task('library')">Run Library</button>
-        <button @click="compare()">Compare runs</button>
-        <button :disabled="!lab.latestBranchDay" @click="task('branch')">Branch here</button>
-        <button v-if="canLive" @click="go('viewer'); lab.prepareOrLive()">Back to Live</button>
-        <button @click="task('tour')">Show tour</button>
+      <div class="run-status-wrap">
+        <button ref="menuButton" class="run-status" aria-label="Run options" :aria-description="lab.run.setup.name" :aria-expanded="menu" @click="menu=!menu">
+          <span class="run-status-text">
+            <span class="run-status-day">Day {{ lab.viewing }} / {{ lab.run.setup.days }}</span>
+            <span class="run-status-separator"> · </span>
+            <span class="run-status-state">{{ lab.status }}</span>
+          </span>
+          <ChevronDown :size="12"/>
+        </button>
+        <div v-if="menu" class="pop run-menu">
+          <strong>{{ lab.run.setup.name }}</strong>
+          <small>Seed {{ lab.run.setup.seed }} · Saved through Day {{ lab.saved }}</small>
+          <button @click="task('save')">Save World</button>
+          <button @click="menu=false; lab.openDownload(null, 'run')">Export simulation data</button>
+          <button @click="task('library')">Run Library</button>
+          <button @click="compare()">Compare runs</button>
+          <button :disabled="!lab.latestBranchDay" @click="task('branch')">Branch here</button>
+          <button v-if="canLive" @click="go('viewer'); lab.prepareOrLive()">Back to Live</button>
+          <button @click="task('tour')">Show tour</button>
+        </div>
       </div>
     </div>
   </header>
