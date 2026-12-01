@@ -18,7 +18,17 @@ Race the clock or practice at your own pace by naming places with or without the
 
 ## [Games](https://stiwarilbj.github.io/Shantanu_Tiwari/games/)
 
-Games will appear here as they're added.
+### [Minesweeper](https://stiwarilbj.github.io/Shantanu_Tiwari/games/minesweeper/)
+
+Clear a minefield by using the numbers to spot nearby mines. Pick a difficulty, flag likely spots, and try to beat your best time.
+
+### [Snake](https://stiwarilbj.github.io/Shantanu_Tiwari/games/snake/)
+
+Steer a growing snake with the arrow keys or WASD and collect food without hitting anything. Change the board size, speed, theme, or food count to make a round your own.
+
+### [Texas Hold’em Poker](https://stiwarilbj.github.io/Shantanu_Tiwari/games/poker/)
+
+Play Texas Hold’em against computer opponents and choose when to check, call, raise, or fold. Set the table size and return to a saved game when you want to continue.
 
 ## [Old Projects](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/)
 
@@ -42,25 +52,13 @@ Click any state to cycle through its possible outcomes. The totals move with eac
 
 Switch between Mandelbrot, Julia, and other fractals. Change the zoom, center, and colors, then download the view as a PNG.
 
-### [Minesweeper](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/minesweeper/)
-
-Pick a difficulty and use each number to work out where the nearby mines are. Flag spots you suspect and try to beat your best time.
-
 ### [Significance Tests and Confidence Intervals](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/significance-tests-and-confidence-intervals/)
 
 Pick a test or interval for means or proportions, then enter the sample numbers. Choose a significance or confidence level and read the result alongside the calculation.
 
-### [Snake](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/snake/)
-
-Use the arrow keys or WASD to grab food and avoid collisions. You can change the board size, speed, theme, and how much food appears.
-
 ### [Task Tracker](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/task-tracker/)
 
 Tag tasks, set due dates, and add events that repeat. Your list saves in this browser, and you can download or import it as a JSON file.
-
-### [Texas Hold’em Poker](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/poker/)
-
-Pick how many opponents to face, then choose when to check, call, raise, or fold. The game saves the current table so you can come back to it.
 
 ### [Text Editor with Terminal](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/text-editor-with-terminal/)
 

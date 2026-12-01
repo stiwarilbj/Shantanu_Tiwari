@@ -6,7 +6,7 @@ export const groups = [
       ['Top bar → Project Lab', [
         ['Project Lab', 'Returns to the site homepage.'],
         ['Search projects and sections', 'Type a name and open a suggestion. Use the arrow keys to move through results, Enter to open one, and Escape to close the list.'],
-        ['Experiments, Learning, Games, Old Projects', 'Select a section name to open it. Hover or use the keyboard to reach its project links and Filler page. On a narrow screen, open Menu first.'],
+        ['Experiments, Learning, Games, Old Projects', 'Select a section name to open it. Hover or use the keyboard to reach its project links. On a narrow screen, open Menu first.'],
       ]],
       ['Simulator header', [
         ['Blob icon and World', 'Open the simulation field, playback controls, and generation timeline.'],

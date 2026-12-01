@@ -4,18 +4,19 @@ import { createAssetVersions } from "../assets/versions.mjs";
 export const sections = [
   ["experiments", "Experiments", [["evolution-simulator", "Evolution Simulator"]]],
   ["learning", "Learning", [["places-game", "Place Naming Game"]]],
-  ["games", "Games"],
+  ["games", "Games", [
+    ["minesweeper", "Minesweeper"],
+    ["snake", "Snake"],
+    ["poker", "Texas Hold’em Poker"],
+  ]],
   ["old-projects", "Old Projects", [
     ["ascii-art-generator", "ASCII Art Generator"],
     ["google-docs-style-editor", "Google Docs Style Editor"],
     ["graphing-calculator", "Graphing Calculator"],
     ["interactive-electoral-map", "Interactive Electoral Map"],
     ["interactive-fractal-generator", "Interactive Fractal Generator"],
-    ["minesweeper", "Minesweeper"],
     ["significance-tests-and-confidence-intervals", "Significance Tests and Confidence Intervals"],
-    ["snake", "Snake"],
     ["task-tracker", "Task Tracker"],
-    ["poker", "Texas Hold’em Poker"],
     ["text-editor-with-terminal", "Text Editor with Terminal"],
     ["ui-color-builder", "UI Color Builder"],
   ]],
@@ -44,15 +45,13 @@ export function renderNavbar(html, pageFile, versions = createAssetVersions()) {
   const sectionLinks = sections.map(([slug, name, projects = []]) => {
     const projectLinks = projects.map(([path, title]) => `
               <li><a ${href(`${slug}/${path}/`)} data-nav-search>${escapeHtml(title)}</a></li>`).join("");
-    const fillerLink = slug === "games" ? `
-              <li><a ${href(`${slug}/filler/`)} aria-label="Filler for ${escapeHtml(name)}">Filler</a></li>` : "";
     return `
         <li class="nav-item">
           <a class="category-link" ${href(`${slug}/`)} aria-controls="${slug}-panel" aria-expanded="false" data-nav-search>
             <span class="category-label">${escapeHtml(name)} <span class="chevron" aria-hidden="true"></span></span>
           </a>
           <div class="nav-panel" id="${slug}-panel" hidden>
-            <ul class="nav-panel-links">${projectLinks}${fillerLink}
+            <ul class="nav-panel-links">${projectLinks}
             </ul>
           </div>
         </li>`;
