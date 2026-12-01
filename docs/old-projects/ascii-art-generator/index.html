@@ -99,7 +99,14 @@
             background: #e2e8f0;
         }
         #archive-app input[type="file"] {
+            display: block;
+            width: 100%;
+            padding: 0.35rem;
             color: #536b84;
+            border: 1px solid #d5e2ef;
+            border-radius: 0.75rem;
+            background: #f8fbff;
+            font-size: 0.78rem;
         }
         #archive-app input[type="file"]::file-selector-button {
             padding: 0.55rem 0.9rem;
@@ -116,6 +123,54 @@
             background-color: #3182ce;
             box-shadow: 0 4px 10px rgba(39, 101, 159, 0.2);
             transform: translateY(-1px);
+        }
+        #archive-app .source-preview-frame {
+            display: grid;
+            min-height: 10rem;
+            max-height: 12rem;
+            place-items: center;
+            overflow: hidden;
+            border: 1px solid #d7e4f1;
+            border-radius: 0.85rem;
+            background: linear-gradient(145deg, #f7faff, #eaf2fa);
+        }
+        #archive-app #preview {
+            display: block;
+            width: 100%;
+            max-height: 12rem;
+            object-fit: contain;
+            border-radius: 0.65rem;
+        }
+        #archive-app .source-preview-frame.is-empty #preview {
+            display: none;
+        }
+        #archive-app .source-empty-state {
+            display: grid;
+            justify-items: center;
+            gap: 0.45rem;
+            padding: 1rem;
+            color: #57718b;
+            text-align: center;
+        }
+        #archive-app .source-empty-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0.58rem;
+            border: 1px solid #d0e0ef;
+            border-radius: 0.8rem;
+            background: #fff;
+            color: #4c8fc3;
+            box-shadow: 0 4px 10px rgba(42, 77, 120, 0.07);
+        }
+        #archive-app .source-empty-title {
+            color: #35536f;
+            font-size: 0.86rem;
+            font-weight: 700;
+        }
+        #archive-app .source-empty-copy {
+            color: #75899d;
+            font-size: 0.75rem;
+            line-height: 1.4;
         }
         .dark input[type="file"]::file-selector-button {
             background-color: #63b3ed;
@@ -575,13 +630,36 @@
         .dark #archive-app .settings-panel .text-gray-500 {
             color: #d3e0ef;
         }
+        .dark #archive-app input[type="file"] {
+            color: #b8cce1;
+            border-color: #465b73;
+            background: #19283a;
+        }
+        .dark #archive-app .source-preview-frame {
+            border-color: #405873;
+            background: linear-gradient(145deg, #1c2c40, #172638);
+        }
+        .dark #archive-app .source-preview-frame.is-empty {
+            border-color: #49617b;
+        }
+        .dark #archive-app .source-empty-state {
+            color: #afc4da;
+        }
+        .dark #archive-app .source-empty-icon {
+            border-color: #435c77;
+            background: #263a50;
+            color: #a5d0f5;
+        }
+        .dark #archive-app .source-empty-title {
+            color: #d7e7f8;
+        }
+        .dark #archive-app .source-empty-copy {
+            color: #9eb4cc;
+        }
         .dark #archive-app .output-panel {
             border-color: #35465c;
             background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-        }
-        .dark #archive-app #preview[src*="placehold.co"] {
-            filter: brightness(0.82) saturate(0.82);
         }
         .dark #archive-app .output-heading {
             border-bottom-color: #35465c;
@@ -1062,12 +1140,19 @@
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3">
-                    <h2 class="text-lg font-semibold mb-2">Upload image</h2>
-                    <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Choose an image to convert</label>
+                    <h2 class="text-lg font-semibold mb-2">Source image</h2>
+                    <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Image file</label>
                     <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
                            class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
                     >
-                    <img id="preview" src="https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview" alt="Uploaded image preview" class="mt-3 rounded-md max-w-full h-auto border dark:border-gray-600">
+                    <div id="sourcePreviewFrame" class="source-preview-frame is-empty mt-3">
+                        <img id="preview" alt="Source image preview">
+                        <div class="source-empty-state" aria-hidden="true">
+                            <svg class="source-empty-icon" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.7" fill="currentColor"/><path d="m5 17 4.8-4.8a1.7 1.7 0 0 1 2.4 0l1.1 1.1 1.5-1.5a1.7 1.7 0 0 1 2.4 0L20 15.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span class="source-empty-title">No image selected</span>
+                            <span class="source-empty-copy">Choose a file to preview it here.</span>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
@@ -1276,6 +1361,7 @@
         const ignoreWhiteCheckbox = document.getElementById('ignoreWhite');
         const fileUpload = document.getElementById('fileUpload');
         const previewImage = document.getElementById('preview');
+        const sourcePreviewFrame = document.getElementById('sourcePreviewFrame');
         const outputWidthSlider = document.getElementById('outputWidth');
         const brightnessSlider = document.getElementById('brightness');
         const contrastSlider = document.getElementById('contrast');
@@ -1502,7 +1588,8 @@
             applyZoom(defaultSettings.zoom);
 
             if (!currentImage) {
-                previewImage.src = 'https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview';
+                previewImage.removeAttribute('src');
+                sourcePreviewFrame.classList.add('is-empty');
                 restoreEmptyAsciiPreview();
             }
             fileUpload.value = '';
@@ -1514,6 +1601,7 @@
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     previewImage.src = e.target.result;
+                    sourcePreviewFrame.classList.remove('is-empty');
                     currentImage = new Image();
                     currentImage.onload = () => {
                         processAndGenerateASCII();
