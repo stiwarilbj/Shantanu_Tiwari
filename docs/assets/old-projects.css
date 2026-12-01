@@ -59,12 +59,12 @@
 
 .archive-projects .tile-arrow,
 .archive-projects .project-preview-details summary {
-  background-color: #edf3ff;
+  background-color: rgb(237 243 255 / 58%);
   color: #254785;
 }
 
 .archive-projects .project-preview-details summary:hover {
-  background-color: #e0eafe;
+  background-color: rgb(224 234 254 / 76%);
 }
 
 .archive-projects .project-preview-details p {

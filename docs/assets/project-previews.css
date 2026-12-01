@@ -34,44 +34,74 @@
 .project-preview-details {
   position: absolute;
   z-index: 1;
-  inset-inline: var(--preview-padding);
-  inset-block-end: var(--preview-padding);
+  inset-inline: 0;
+  inset-block-end: 0;
 }
 
 .project-preview-details summary {
-  inline-size: fit-content;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #a9c8e4;
-  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  inline-size: 100%;
+  padding: 0.7rem var(--preview-padding);
+  border-block-start: 1px solid rgb(66 113 159 / 16%);
+  border-radius: 0 0 1rem 1rem;
   color: #194d8b;
-  background: #eff7ff;
+  background: rgb(255 255 255 / 34%);
   cursor: pointer;
+  list-style: none;
   -webkit-user-select: none;
   user-select: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 650;
-  line-height: 1.3;
+  line-height: 1.25;
+  transition: background-color 160ms ease;
+}
+
+.project-preview-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.project-preview-details summary::after {
+  flex: none;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  content: "";
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.project-preview-details[open] summary {
+  border-radius: 0;
+}
+
+.project-preview-details[open] summary::after {
+  transform: rotate(225deg);
 }
 
 .project-preview-details summary:hover {
-  background: #e0efff;
+  background-color: rgb(224 239 255 / 60%);
 }
 
 .project-preview-details summary:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .project-preview-details p {
   position: absolute;
   inset-inline: 0;
-  inset-block-start: calc(100% + 0.5rem);
+  inset-block-start: 100%;
   max-block-size: min(16rem, 45vh);
   overflow: auto;
   margin: 0;
-  padding: 0.9rem 1rem;
+  padding: 0.9rem var(--preview-padding);
   border: 1px solid #a9c8e4;
-  border-radius: 0.75rem;
+  border-block-start: 0;
+  border-radius: 0 0 1rem 1rem;
   color: #31465d;
   background: rgb(239 247 255 / 98%);
   box-shadow: 0 12px 30px rgb(28 70 118 / 22%), inset 0 1px 0 white;
