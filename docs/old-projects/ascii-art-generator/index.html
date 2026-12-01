@@ -14,6 +14,22 @@
                 radial-gradient(ellipse 36rem 31rem at 98% 92%, rgb(98 198 207 / 13%), transparent 74%),
                 linear-gradient(140deg, #f7faff 0%, #eef5fb 52%, #eaf3fa 100%);
         }
+        #archive-app .page-title {
+            margin-bottom: 0.45rem;
+            color: #203b58;
+            font-size: clamp(1.8rem, 3vw, 2.25rem);
+            font-weight: 750;
+            letter-spacing: -0.045em;
+            line-height: 1.08;
+        }
+        #archive-app .page-intro {
+            margin: 0 auto 1.35rem;
+            max-width: 42rem;
+            color: #5a718a;
+            font-size: 0.95rem;
+            line-height: 1.55;
+            text-align: center;
+        }
         .dark #archive-app {
             background:
                 radial-gradient(ellipse 42rem 28rem at 2% 3%, rgb(55 116 180 / 16%), transparent 72%),
@@ -61,18 +77,24 @@
         .dark input[type="range"]::-moz-range-thumb {
             background: #e2e8f0;
         }
+        #archive-app input[type="file"] {
+            color: #536b84;
+        }
         #archive-app input[type="file"]::file-selector-button {
-            padding: 0.5rem 1rem;
+            padding: 0.55rem 0.9rem;
             margin-right: 0.5rem;
-            background-color: #4299e1;
+            background: linear-gradient(135deg, #3d8fd2, #347fc2);
             color: white;
-            border: none;
-            border-radius: 0.375rem;
+            border: 1px solid #3277b3;
+            border-radius: 0.6rem;
             cursor: pointer;
-            transition: background-color 0.2s;
+            font-weight: 650;
+            transition: background-color 0.2s, box-shadow 0.2s, transform 0.2s;
         }
         #archive-app input[type="file"]::file-selector-button:hover {
             background-color: #3182ce;
+            box-shadow: 0 4px 10px rgba(39, 101, 159, 0.2);
+            transform: translateY(-1px);
         }
         .dark input[type="file"]::file-selector-button {
             background-color: #63b3ed;
@@ -154,6 +176,7 @@
         #archive-app .settings-panel {
             background: linear-gradient(150deg, #ffffff 0%, #f9fbff 58%, #f2f7ff 100%);
             border: 1px solid #dce7f5;
+            border-radius: 1rem;
             box-shadow: 0 10px 28px rgba(42, 77, 120, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
             scrollbar-gutter: stable;
         }
@@ -165,6 +188,8 @@
             align-items: center;
             gap: 0.65rem;
             color: #31577e;
+            font-size: 1rem;
+            font-weight: 700;
             letter-spacing: -0.025em;
         }
         #archive-app .settings-panel .settings-section h2::before {
@@ -225,6 +250,18 @@
         }
         #archive-app .settings-panel label[for] {
             cursor: pointer;
+        }
+        #archive-app .output-panel {
+            border: 1px solid #dce7f5;
+            border-radius: 1rem;
+            background: linear-gradient(150deg, #ffffff 0%, #fbfdff 100%);
+            box-shadow: 0 10px 28px rgba(42, 77, 120, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        #archive-app .output-panel h2 {
+            color: #263d56;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
         }
         #archive-app .character-ramp-help {
             color: #637b96;
@@ -307,6 +344,29 @@
         #archive-app #resetSettings {
             cursor: pointer;
         }
+        #archive-app :is(button, input, select, summary):focus-visible {
+            outline: 3px solid rgba(76, 145, 208, 0.36);
+            outline-offset: 2px;
+        }
+        #archive-app :is(#copyButton, #downloadButton, #resetSettings) {
+            border-radius: 0.7rem;
+            font-weight: 650;
+            letter-spacing: -0.01em;
+            transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        }
+        #archive-app :is(#copyButton, #downloadButton):hover {
+            box-shadow: 0 5px 12px rgba(33, 72, 118, 0.16);
+            transform: translateY(-1px);
+        }
+        #archive-app #resetSettings {
+            color: #506a84;
+            background: rgba(255, 255, 255, 0.62);
+            border: 1px solid #d7e3ef;
+        }
+        #archive-app #resetSettings:hover {
+            color: #31577e;
+            background: #fff;
+        }
         #archive-app .advanced-settings {
             overflow: hidden;
             border: 1px solid #cdddf0;
@@ -374,6 +434,24 @@
             border-color: #35465c;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
         }
+        .dark #archive-app .page-title,
+        .dark #archive-app .output-panel h2 {
+            color: #e1efff;
+        }
+        .dark #archive-app .page-intro {
+            color: #a9bfd6;
+        }
+        .dark #archive-app .settings-panel label,
+        .dark #archive-app .settings-panel .text-gray-700,
+        .dark #archive-app .settings-panel .text-gray-900,
+        .dark #archive-app .settings-panel .text-gray-500 {
+            color: #d3e0ef;
+        }
+        .dark #archive-app .output-panel {
+            border-color: #35465c;
+            background: linear-gradient(150deg, #202c3d 0%, #1b2737 58%, #182536 100%);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
         .dark #archive-app .settings-panel > .settings-section {
             border-color: #39495d;
         }
@@ -426,6 +504,15 @@
         }
         .dark #archive-app .advanced-chevron {
             border-color: #a6c6e7;
+        }
+        .dark #archive-app #resetSettings {
+            color: #c3d6e9;
+            background: rgba(35, 54, 76, 0.8);
+            border-color: #425a74;
+        }
+        .dark #archive-app #resetSettings:hover {
+            color: #e1efff;
+            background: #2b435e;
         }
         .dark #archive-app .character-ramp-help {
             color: #9eb4cc;
@@ -774,40 +861,42 @@
     <main id="archive-app" class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
     <div class="container mx-auto p-4 md:p-8 flex flex-col md:h-[calc(100dvh-var(--nav-height))]">
-        <h1 class="text-3xl font-bold mb-6 text-center text-blue-600 dark:text-blue-400 flex-shrink-0">ASCII Art Generator</h1>
+        <h1 class="page-title flex-shrink-0 text-center">ASCII Art Generator</h1>
+        <p class="page-intro flex-shrink-0">Turn an image into character-based art, then copy or download your result.</p>
 
         <div class="grid grid-cols-1 md:grid-cols-5 gap-6 flex-grow min-h-0">
 
             <div class="settings-panel min-w-0 md:col-span-2 p-4 md:p-5 rounded-lg shadow-md space-y-4 overflow-y-auto">
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3">
-                    <h2 class="text-lg font-semibold mb-2">Settings</h2>
+                    <h2 class="text-lg font-semibold mb-2">Appearance</h2>
                     <div class="space-y-2">
-                        <label for="theme" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Theme:</label>
+                        <label for="theme" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Interface theme</label>
                         <select id="theme" name="theme" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="light">Light</option>
                             <option value="dark">Dark</option>
                         </select>
                         <div class="flex items-center mt-2">
                             <input id="ignoreWhite" name="ignoreWhite" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
-                            <label for="ignoreWhite" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Ignore Pure White</label>
+                            <label for="ignoreWhite" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Keep white areas blank</label>
                         </div>
                     </div>
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3">
-                    <h2 class="text-lg font-semibold mb-2">Upload Your File</h2>
-                    <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Image:</label>
+                    <h2 class="text-lg font-semibold mb-2">Upload image</h2>
+                    <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Choose an image to convert</label>
                     <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
                            class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
-                           style="color: transparent;"> <img id="preview" src="https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview" alt="Image Preview" class="mt-3 rounded-md max-w-full h-auto border dark:border-gray-600">
+                    >
+                    <img id="preview" src="https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview" alt="Uploaded image preview" class="mt-3 rounded-md max-w-full h-auto border dark:border-gray-600">
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
-                    <h2 class="text-lg font-semibold mb-2">Basic Adjustments</h2>
+                    <h2 class="text-lg font-semibold mb-2">Image adjustments</h2>
                     <div>
                         <label for="outputWidth" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Output Width (chars):</span>
+                            <span>Output width (characters)</span>
                             <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" value="100" class="slider-value-input">
                         </label>
                         <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" value="100" class="mt-1 w-full">
@@ -835,7 +924,7 @@
                     </div>
                     <div class="flex items-center">
                         <input id="invertColors" name="invertColors" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
-                        <label for="invertColors" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Invert Colors</label>
+                        <label for="invertColors" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Invert tones</label>
                     </div>
                 </div>
 
@@ -843,20 +932,20 @@
                     <summary>
                         <span class="advanced-summary-copy">
                             <span class="advanced-summary-title">Advanced Settings</span>
-                            <span class="advanced-summary-hint">Dithering, character sets, edge detection, and zoom</span>
+                            <span class="advanced-summary-hint">Dithering, character mapping, edge detection, and preview controls</span>
                         </span>
                         <span class="advanced-chevron" aria-hidden="true"></span>
                     </summary>
                     <div class="advanced-settings-content space-y-4">
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Dithering Options</h2>
+                    <h2 class="text-lg font-semibold mb-2">Dithering</h2>
                     <div class="flex items-center">
                         <input id="enableDithering" name="enableDithering" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded">
-                        <label for="enableDithering" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Enable Dithering</label>
+                        <label for="enableDithering" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Add dithering for smoother tone steps</label>
                     </div>
                     <div>
-                        <label for="ditherAlgorithm" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Dither Algorithm:</label>
+                        <label for="ditherAlgorithm" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Dithering method</label>
                         <select id="ditherAlgorithm" name="ditherAlgorithm" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md disabled:opacity-50" disabled>
                             <option value="floyd">Floyd–Steinberg</option>
                             <option value="atkinson">Atkinson</option>
@@ -867,7 +956,7 @@
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Character Set</h2>
+                    <h2 class="text-lg font-semibold mb-2">Character style</h2>
                     <p class="character-ramp-help">Choose a ready-made shading style or create a character ramp. Darker pixels use the characters on the left; brighter pixels use the characters on the right.</p>
                     <div>
                         <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset:</label>
@@ -903,12 +992,12 @@
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Edge Detection</h2>
+                    <h2 class="text-lg font-semibold mb-2">Edge detection</h2>
                      <div>
-                        <label for="edgeDetection" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Select Method:</label>
+                        <label for="edgeDetection" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Edge treatment</label>
                         <select id="edgeDetection" name="edgeDetection" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
-                            <option value="none">No Edge Detection</option>
-                            <option value="sobel">Edge Detection</option>
+                            <option value="none">Off</option>
+                            <option value="sobel">Sobel edge map</option>
                             </select>
                     </div>
                     <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
@@ -929,10 +1018,10 @@
                 </div>
 
                 <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
-                     <h2 class="text-lg font-semibold mb-2">Display Settings</h2>
+                     <h2 class="text-lg font-semibold mb-2">Preview settings</h2>
                     <div>
                         <label for="zoom" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
-                            <span>Zoom (%):</span>
+                            <span>Preview zoom</span>
                              <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="100" class="slider-value-input">
                         </label>
                         <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
@@ -976,16 +1065,16 @@
                 </div>
                 </div>
 
-            <div class="min-w-0 md:col-span-3 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-md flex flex-col min-h-0">
-                 <h2 class="text-xl font-semibold mb-4 text-center flex-shrink-0">Generated ASCII Art</h2>
-                 <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow"> <pre id="asciiOutput" class="text-xs leading-tight">Your ASCII art will appear here</pre>
+            <div class="output-panel min-w-0 md:col-span-3 p-4 md:p-5 flex flex-col min-h-0">
+                 <h2 class="mb-4 text-center flex-shrink-0">ASCII art preview</h2>
+                 <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow"> <pre id="asciiOutput" class="text-xs leading-tight">Upload an image to see your ASCII art</pre>
                  </div>
                  <div class="mt-4 flex flex-col sm:flex-row justify-center gap-3 flex-shrink-0">
                      <button id="copyButton" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-offset-gray-800 flex-1">
-                         Copy ASCII to Clipboard
+                         Copy ASCII art
                      </button>
                      <button id="downloadButton" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus:ring-offset-gray-800 flex-1">
-                         Download ASCII (.png)
+                         Download as PNG
                      </button>
                  </div>
                  <div id="copyMessage" class="text-center text-sm text-green-600 dark:text-green-400 mt-2 h-4 flex-shrink-0"></div> </div>
@@ -1212,7 +1301,7 @@
 
             if (!currentImage) {
                 previewImage.src = 'https://placehold.co/300x200/e2e8f0/a0aec0?text=Image+Preview';
-                asciiOutputPre.textContent = 'Your ASCII art will appear here';
+                asciiOutputPre.textContent = 'Upload an image to see your ASCII art';
             }
             fileUpload.value = '';
         }
@@ -1622,7 +1711,7 @@
 
         function downloadAsciiAsPng() {
             const asciiText = asciiOutputPre.textContent;
-            const placeholderText = 'Your ASCII art will appear here';
+            const placeholderText = 'Upload an image to see your ASCII art';
 
             if (!asciiText || asciiText.trim() === '' || asciiText === placeholderText) {
                 alert("Please generate some ASCII art first before downloading.");
