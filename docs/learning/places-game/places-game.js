@@ -16,7 +16,8 @@ function createPlacesStorage(countries) {
     function settings(value) {
         const { country, start, end, minutes, spelling, hints } = isObject(value) ? value : {};
         return {
-            country: country === 'any' || countries.has(country) ? country : 'any',
+            country: country === 'placeAndCountry' || country === 'any' || countries.has(country)
+                ? country : 'placeAndCountry',
             start: letter(start),
             end: letter(end),
             minutes: ['1', '2', '3', '5', 'practice'].includes(minutes) ? minutes : '1',
@@ -458,12 +459,12 @@ function initGame() {
     const placeAndCountryModeOption = document.createElement('option');
     placeAndCountryModeOption.value = 'placeAndCountry';
     placeAndCountryModeOption.textContent = 'Place and Country';
+    placeAndCountryModeOption.selected = true;
     gameCountryOptionsFragment.appendChild(placeAndCountryModeOption);
 
     const anyCountryOptionForGame = document.createElement('option');
     anyCountryOptionForGame.value = 'any';
     anyCountryOptionForGame.textContent = 'Any Country';
-    anyCountryOptionForGame.selected = true;
     gameCountryOptionsFragment.appendChild(anyCountryOptionForGame);
 
     if (hasUnitedStates) {
