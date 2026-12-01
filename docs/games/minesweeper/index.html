@@ -635,6 +635,15 @@
             box-shadow: 0 2px 0 #d7bd79, 0 5px 10px rgb(119 89 25 / 17%), inset 0 1px 0 #fffdf5;
         }
 
+        .cell.questioned {
+            border-color: #82b5d4;
+            color: #276f9b;
+            background:
+                radial-gradient(ellipse at 30% 0%, #fff, transparent 66%),
+                linear-gradient(145deg, #edfaff, #cfeaf2);
+            box-shadow: 0 2px 0 #a6c9dc, 0 4px 9px rgb(37 106 145 / 12%), inset 0 1px 0 white;
+        }
+
         .cell.mine-hit {
             border-color: #c9344d;
             color: white;
@@ -3723,6 +3732,44 @@
             line-height: 1.3;
         }
 
+        .advanced-marking-option {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: center;
+            gap: 0.65rem;
+            margin-block-start: 0.75rem;
+            padding: 0.65rem 0.75rem;
+            border: 1px solid #c7dceb;
+            border-radius: 0.8rem;
+            color: var(--ms-ink);
+            background: linear-gradient(135deg, rgb(255 255 255 / 92%), rgb(232 246 251 / 88%));
+            box-shadow: inset 0 1px 0 white, 0 4px 12px rgb(38 73 112 / 6%);
+            cursor: pointer;
+        }
+
+        .advanced-marking-option input {
+            inline-size: 1.15rem;
+            block-size: 1.15rem;
+            margin: 0;
+            accent-color: #3284ce;
+            cursor: pointer;
+        }
+
+        .advanced-marking-copy {
+            display: grid;
+            gap: 0.12rem;
+        }
+
+        .advanced-marking-copy strong {
+            font-size: 0.78rem;
+        }
+
+        .advanced-marking-copy span {
+            color: var(--ms-muted);
+            font-size: 0.67rem;
+            line-height: 1.3;
+        }
+
         .custom-game-section {
             margin-block-start: 0.9rem;
             padding-block-start: 0.8rem;
@@ -3800,6 +3847,19 @@
                 font-size: 0.59rem;
             }
 
+            .advanced-marking-option {
+                margin-block-start: 0.4rem;
+                padding: 0.45rem 0.55rem;
+            }
+
+            .advanced-marking-copy strong {
+                font-size: 0.72rem;
+            }
+
+            .advanced-marking-copy span {
+                font-size: 0.59rem;
+            }
+
             .custom-game-form {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
                 gap: 0.4rem;
@@ -3823,12 +3883,19 @@
             .advanced-dialog-header .panel-eyebrow,
             .advanced-dialog-header p:last-child,
             .advanced-mode span,
-            .custom-game-note {
+            .custom-game-note,
+            .advanced-marking-copy span {
                 display: none;
             }
 
             .advanced-dialog-header h2 {
                 margin-block-start: 0;
+                font-size: 0.9rem;
+            }
+
+            .advanced-close {
+                inline-size: 1.25rem;
+                block-size: 1.25rem;
                 font-size: 0.9rem;
             }
 
@@ -3855,6 +3922,23 @@
                 font-size: 0.52rem;
             }
 
+            .advanced-marking-option {
+                gap: 0.25rem;
+                margin-block-start: 0.15rem;
+                padding: 0.15rem 0.25rem;
+                border-radius: 0.45rem;
+            }
+
+            .advanced-marking-option input {
+                inline-size: 0.75rem;
+                block-size: 0.75rem;
+            }
+
+            .advanced-marking-copy strong {
+                font-size: 0.56rem;
+                line-height: 1.05;
+            }
+
             .custom-game-section {
                 margin-block-start: 0.25rem;
                 padding-block-start: 0.2rem;
@@ -3870,17 +3954,17 @@
             }
 
             .custom-game-form input {
-                block-size: 1.35rem;
+                block-size: 1.05rem;
                 padding-inline: 0.3rem;
                 border-radius: 0.45rem;
-                font-size: 0.62rem;
+                font-size: 0.54rem;
             }
 
             .custom-game-submit {
-                min-block-size: 1.25rem;
+                min-block-size: 1.05rem;
                 padding: 0.1rem 0.3rem;
                 border-radius: 0.45rem;
-                font-size: 0.58rem;
+                font-size: 0.52rem;
                 line-height: 1.1;
             }
         }
@@ -4368,7 +4452,7 @@
                     <ol>
                         <li>Reveal a tile with a click or tap. Your first tile is safe</li>
                         <li>Numbers show nearby mines</li>
-                        <li>Right-click to flag a suspected mine</li>
+                        <li>Right-click to flag, or enable question marks in Advanced settings</li>
                         <li>Clear every safe tile to win. A mine ends the round</li>
                     </ol>
                     <p class="rules-controls"><strong>Restart board</strong> replays this mode. Advanced settings adds three presets and custom boards. Custom flags also set mines</p>
@@ -4420,6 +4504,14 @@
                     </div>
                 </section>
 
+                <label class="advanced-marking-option" for="question-marks-toggle">
+                    <input id="question-marks-toggle" type="checkbox" aria-describedby="question-marks-description">
+                    <span class="advanced-marking-copy">
+                        <strong>Question-mark markers</strong>
+                        <span id="question-marks-description">Right-click cycles through flag, ?, and clear. Question marks do not use flags</span>
+                    </span>
+                </label>
+
                 <section class="custom-game-section" aria-labelledby="custom-game-title">
                     <h3 id="custom-game-title" class="advanced-section-title"><span>Custom minefield</span><span>Your board, your rules</span></h3>
                     <form id="custom-game-form" class="custom-game-form">
@@ -4468,6 +4560,7 @@
         const customLengthInput = document.getElementById('custom-length');
         const customWidthInput = document.getElementById('custom-width');
         const customFlagsInput = document.getElementById('custom-flags');
+        const questionMarksToggle = document.getElementById('question-marks-toggle');
         const leaderboardDisplay = {
             easy: document.getElementById('leaderboard-easy'),
             medium: document.getElementById('leaderboard-medium'),
@@ -4493,11 +4586,29 @@
         let firstClick;
         let currentDifficulty;
         let currentGameSettings;
+        let questionMarksEnabled = false;
         let leaderboard = { easy: [], medium: [], hard: [] };
 
         const LEADERBOARD_KEY = 'minesweeper_leaderboard_top3';
+        const QUESTION_MARKS_KEY = 'minesweeper_question_marks_enabled';
 
         function init() {
+            try {
+                questionMarksEnabled = localStorage.getItem(QUESTION_MARKS_KEY) === 'true';
+            } catch (error) {
+                questionMarksEnabled = false;
+            }
+            questionMarksToggle.checked = questionMarksEnabled;
+            questionMarksToggle.addEventListener('change', () => {
+                questionMarksEnabled = questionMarksToggle.checked;
+                try {
+                    localStorage.setItem(QUESTION_MARKS_KEY, String(questionMarksEnabled));
+                } catch (error) {
+                    // Keep the setting usable for this session if storage is unavailable.
+                }
+                if (!questionMarksEnabled) clearQuestionMarks();
+            });
+
             loadLeaderboard();
             updateLeaderboardDisplay();
 
@@ -4663,6 +4774,7 @@
                 isMine: false,
                 isRevealed: false,
                 isFlagged: false,
+                isQuestioned: false,
                 adjacentMines: 0,
             })));
         }
@@ -4743,9 +4855,10 @@
        function updateCellAppearance(cell, r, c) {
             const cellData = grid[r][c];
 
-            cell.classList.remove('revealed', 'flagged', 'mine', 'mine-hit');
+            cell.classList.remove('revealed', 'flagged', 'questioned', 'mine', 'mine-hit');
             cell.removeAttribute('data-count');
             cell.textContent = '';
+            cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}`);
 
             if (gameOver && cellData.isMine && !cellData.isFlagged) {
                 cell.classList.add('mine');
@@ -4756,14 +4869,23 @@
             } else if (cellData.isFlagged) {
                 cell.classList.add('flagged');
                 cell.textContent = '🚩';
+                cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, flagged`);
+            } else if (cellData.isQuestioned) {
+                cell.classList.add('questioned');
+                cell.textContent = '?';
+                cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, marked as uncertain`);
             } else if (cellData.isRevealed) {
                 cell.classList.add('revealed');
                 if (cellData.isMine) {
                     cell.classList.add('mine-hit');
                     cell.textContent = '💥';
+                    cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, mine`);
                 } else if (cellData.adjacentMines > 0) {
                     cell.textContent = cellData.adjacentMines;
                     cell.dataset.count = cellData.adjacentMines;
+                    cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, ${cellData.adjacentMines} nearby mines`);
+                } else {
+                    cell.setAttribute('aria-label', `Row ${r + 1}, column ${c + 1}, clear`);
                 }
             }
         }
@@ -4814,7 +4936,11 @@
                 return;
             }
 
-            toggleFlag(row, col);
+            if (questionMarksEnabled) {
+                cycleMark(row, col);
+            } else {
+                toggleFlag(row, col);
+            }
         }
 
         function revealCell(row, col) {
@@ -4823,6 +4949,7 @@
             }
 
             const cellData = grid[row][col];
+            cellData.isQuestioned = false;
             cellData.isRevealed = true;
             revealedCount++;
 
@@ -4863,10 +4990,44 @@
             }
 
             updateFlagCount();
+            updateCellAt(row, col);
+        }
+
+        function cycleMark(row, col) {
+            const cellData = grid[row][col];
+            if (cellData.isRevealed) return;
+
+            if (cellData.isFlagged) {
+                cellData.isFlagged = false;
+                cellData.isQuestioned = true;
+                flagsLeft++;
+                updateFlagCount();
+            } else if (cellData.isQuestioned) {
+                cellData.isQuestioned = false;
+            } else if (flagsLeft > 0) {
+                cellData.isFlagged = true;
+                flagsLeft--;
+                updateFlagCount();
+            } else {
+                cellData.isQuestioned = true;
+            }
+
+            updateCellAt(row, col);
+        }
+
+        function updateCellAt(row, col) {
             const cellElement = gridElement.querySelector(`[data-row="${row}"][data-col="${col}"]`);
-             if (cellElement) {
-                updateCellAppearance(cellElement, row, col);
-             }
+            if (cellElement) updateCellAppearance(cellElement, row, col);
+        }
+
+        function clearQuestionMarks() {
+            for (let r = 0; r < grid.length; r++) {
+                for (let c = 0; c < grid[r].length; c++) {
+                    if (!grid[r][c].isQuestioned) continue;
+                    grid[r][c].isQuestioned = false;
+                    updateCellAt(r, c);
+                }
+            }
         }
 
         function checkWinCondition() {
@@ -4886,6 +5047,7 @@
                     const cellElement = gridElement.querySelector(`[data-row="${r}"][data-col="${c}"]`);
                     if (cellElement) {
                          const cellData = grid[r][c];
+                         cellData.isQuestioned = false;
                          if (cellData.isMine) {
                              if (!won) {
                                  cellData.isRevealed = true;
