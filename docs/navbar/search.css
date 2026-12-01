@@ -77,9 +77,17 @@
   overscroll-behavior: contain;
   border: var(--dropdown-divider);
   border-radius: 0 0 0.875rem 0.875rem;
-  background: var(--dropdown-surface);
+  background-color: var(--dropdown-surface);
+  background-image: var(--dropdown-wash);
   box-shadow: var(--dropdown-shadow);
   font-size: 0.875rem;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-nav .nav-search-results {
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+  }
 }
 
 .site-nav .nav-search-results ul {

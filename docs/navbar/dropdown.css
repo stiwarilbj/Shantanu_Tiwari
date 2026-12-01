@@ -1,6 +1,11 @@
 .site-nav {
-  --dropdown-surface: #dfebfc;
-  --dropdown-hover: #d3e3f8;
+  --dropdown-surface: #eaf3ff;
+  --dropdown-wash:
+    radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / 76%), transparent 42%),
+    radial-gradient(ellipse at 91% 2%, rgb(174 220 255 / 30%), transparent 40%),
+    radial-gradient(ellipse at 72% 112%, rgb(220 205 255 / 38%), transparent 46%),
+    linear-gradient(112deg, rgb(230 244 255 / 95%), rgb(233 239 255 / 93%) 54%, rgb(244 238 255 / 95%));
+  --dropdown-hover: #dceaff;
   --dropdown-divider-color: #bdcfe8;
   --dropdown-divider: 1px solid var(--dropdown-divider-color);
   --dropdown-link-inline-padding: clamp(1.25rem, 3vw, 3rem);
@@ -15,9 +20,16 @@
   max-block-size: calc(100dvh - var(--nav-height));
   overflow-y: auto;
   background-color: var(--dropdown-surface);
-  background-image: linear-gradient(112deg, transparent 45%, #ebe6fd);
+  background-image: var(--dropdown-wash);
   box-shadow: var(--dropdown-shadow);
   border-block-start: var(--dropdown-divider);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .site-nav .nav-panel {
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+  }
 }
 
 .site-nav .nav-panel-links {
@@ -124,7 +136,15 @@
     overflow-y: auto;
     border-radius: 0 0 1rem 1rem;
     background-color: var(--dropdown-surface);
+    background-image: var(--dropdown-wash);
     box-shadow: var(--dropdown-shadow);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .site-nav .nav-links {
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      backdrop-filter: blur(14px) saturate(130%);
+    }
   }
 
   .site-nav .menu-toggle[aria-expanded="false"] + .nav-links {
