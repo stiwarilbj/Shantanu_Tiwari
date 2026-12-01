@@ -11,6 +11,7 @@ import TraitSpace from './TraitSpace.vue'
 import { useForecast } from '../use-forecast.js'
 import { pairedForecastRows } from '../forecast.js'
 import ForecastStatus from './ForecastStatus.vue'
+import { closeOnDialogBackdrop } from '../dialog.js'
 
 const props = defineProps({ active: Boolean, covered: Boolean, batchRange: Object })
 const emit = defineEmits(['watch','example','reroll','restart'])
@@ -238,6 +239,7 @@ function jump(event) {
   event.target.value=''
 }
 function focus(key) { focused.value=focused.value===key?null:key }
+function closeFocusDialog() { focused.value=null }
 async function pinPeak(day) {
   pin.value=day
   focused.value=null
@@ -513,7 +515,7 @@ onBeforeUnmount(()=>ageDemoController?.abort())
       </template>
     </template>
     <Teleport to="body">
-      <dialog ref="focusDialog" class="focus-dialog" aria-label="Focused chart" @cancel.prevent="focused=null">
+      <dialog ref="focusDialog" class="focus-dialog" aria-label="Focused chart" @cancel.prevent="focused=null" @click="closeOnDialogBackdrop($event, closeFocusDialog)">
         <ForecastStatus v-if="focused && focused!=='age'" :forecasts="[forecast, partnerForecast]"/>
         <TrendPlot v-if="focused && focused!=='age'" v-bind="options[focused]" :visible="plotsVisible" :rows="rows" :future-rows="futureRows" :pin="pin" :scope="scopeName" :annotations="annotations" focus
           @focus="focused=null" @pin="pin=$event" @peak="pinPeak" @watch="focused=null; watchPlot($event)" @range="customRange"/>

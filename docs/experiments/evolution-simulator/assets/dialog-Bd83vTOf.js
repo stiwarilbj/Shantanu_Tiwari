@@ -1,0 +1,1 @@
+function e(e,t){let n=e.currentTarget;if(!(n instanceof HTMLDialogElement)||e.target!==n)return;let r=n.getBoundingClientRect();(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)&&t()}export{e as t};

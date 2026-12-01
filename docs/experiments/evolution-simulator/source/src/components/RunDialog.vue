@@ -6,6 +6,7 @@ import { MAX_RUN_DAYS, starter, randomSeed, rulesFor, validate } from '../engine
 import { foodWebAt } from '../engine/food-web.js'
 import { runSpecies } from '../engine/species-actions.js'
 import { csv, download, setupLink } from '../export.js'
+import { closeOnDialogBackdrop } from '../dialog.js'
 import AdvancedStats from './AdvancedStats.vue'
 import GenerationTable from './GenerationTable.vue'
 
@@ -279,7 +280,7 @@ async function createBranch(edit=false) {
 onMounted(()=>dialog.value.showModal())
 </script>
 <template>
-  <dialog ref="dialog" class="task-dialog" :class="{'wide-dialog':lab.modal==='library','generation-dialog':lab.modal==='table','advanced-stats-dialog':lab.modal==='advanced-stats'}" @cancel.prevent="close" aria-labelledby="dialog-title">
+  <dialog ref="dialog" class="task-dialog" :class="{'wide-dialog':lab.modal==='library','generation-dialog':lab.modal==='table','advanced-stats-dialog':lab.modal==='advanced-stats'}" @cancel.prevent="close" @click="closeOnDialogBackdrop($event, close)" aria-labelledby="dialog-title">
     <header>
       <h2 id="dialog-title">{{ lab.modal==='quick-done' && lab.extinctDay ? 'Population extinct' : titles[lab.modal] }}</h2>
       <button class="icon" aria-label="Close dialog" :disabled="lab.modal==='extend' && extending" @click="close"><CircleX :size="23"/></button>

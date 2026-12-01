@@ -7,6 +7,7 @@ import { starter } from '../engine/config.js'
 import { founders } from '../engine/simulation.js'
 import { trackFrame } from '../track.js'
 import { useLab } from '../store.js'
+import { closeOnDialogBackdrop } from '../dialog.js'
 
 const emit=defineEmits(['close','world','walkthrough'])
 const dialog=ref(), step=ref(0), track=shallowRef(null), time=ref(0), chosen=ref(null), issue=ref('')
@@ -69,7 +70,7 @@ onBeforeUnmount(()=>{closed=true;stop()})
 </script>
 
 <template>
-  <dialog ref="dialog" class="task-dialog tour-dialog" aria-labelledby="tour-title" @cancel.prevent="close()">
+  <dialog ref="dialog" class="task-dialog tour-dialog" aria-labelledby="tour-title" @cancel.prevent="close()" @click="closeOnDialogBackdrop($event, close)">
     <header><h2 id="tour-title">Explore the tabletop</h2><button class="icon" aria-label="Close tour" @click="close()"><CircleX :size="23"/></button></header>
     <progress :value="step+1" max="6" aria-label="Tour progress"></progress>
     <div class="tour-board" :aria-busy="!track && !issue">

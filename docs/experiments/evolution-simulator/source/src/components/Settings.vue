@@ -22,6 +22,7 @@ import StartingTerritories from './StartingTerritories.vue'
 import { forecastPreferences, maxForecastCycles, setForecastPreferences, validForecastCycles } from '../forecast-preferences.js'
 import { referenceTarget, setReferenceTarget } from '../reference-preferences.js'
 import { boardStyles, boardStyleRange, defaultBoardColors, defaultBoardStyles, setBoardStyles, setSpeciesColorOverride } from '../board-styles.js'
+import { closeOnDialogBackdrop } from '../dialog.js'
 
 const lab = useLab()
 const draft = lab.draft
@@ -364,7 +365,7 @@ async function apply() {
 onMounted(()=>dialog.value.showModal())
 </script>
 <template>
-  <dialog ref="dialog" class="settings-sheet" aria-labelledby="settings-title" @cancel.prevent="lab.closeSettings()">
+  <dialog ref="dialog" class="settings-sheet" aria-labelledby="settings-title" @cancel.prevent="lab.closeSettings()" @click="closeOnDialogBackdrop($event, () => lab.closeSettings())">
     <form class="settings-form" novalidate @submit.prevent="apply">
       <header class="settings-intro">
         <button type="button" class="icon settings-close" aria-label="Close settings" @click="lab.closeSettings()"><CircleX :size="26"/></button>

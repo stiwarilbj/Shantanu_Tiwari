@@ -5,6 +5,7 @@ import { rulesFor, TRAITS } from '../engine/config.js'
 import { speciesWithEdits } from '../engine/species-actions.js'
 import { format } from '../engine/stats.js'
 import { adjustedTrait, MAX_TRAIT_CHANGE, traitAdjustmentGroup, validTraitChange } from '../engine/trait-adjustments.js'
+import { closeOnDialogBackdrop } from '../dialog.js'
 
 const lab = useLab()
 const dialog = ref()
@@ -76,7 +77,7 @@ onMounted(() => dialog.value.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" class="task-dialog trait-dialog" aria-labelledby="trait-adjustment-title" @cancel.prevent="close">
+  <dialog ref="dialog" class="task-dialog trait-dialog" aria-labelledby="trait-adjustment-title" @cancel.prevent="close" @click="closeOnDialogBackdrop($event, close)">
     <header><h2 id="trait-adjustment-title">Adjust living traits</h2></header>
     <p v-if="lab.frame">Day {{ lab.frame.day }} · {{ format(lab.frame.time) }} s · {{ living.length }} living</p>
     <p class="quiet">Survivors keep the new values and can pass them on under your usual inheritance rules.</p>

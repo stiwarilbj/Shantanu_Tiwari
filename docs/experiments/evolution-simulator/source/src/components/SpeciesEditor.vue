@@ -6,6 +6,7 @@ import { copyDiet, DEFAULT_DIET, dietFor, EMPTY_FOOD_WEB } from '../engine/food-
 import { format } from '../engine/stats.js'
 import { MAX_TRAIT_CHANGE } from '../engine/trait-adjustments.js'
 import { newSpecies, SPECIES_TRAIT_LABELS, speciesActionIssue, speciesTraitValue, speciesWithEdits, splitSample } from '../engine/species-actions.js'
+import { closeOnDialogBackdrop } from '../dialog.js'
 import DietFields from './DietFields.vue'
 import FoodWebSettings from './FoodWebSettings.vue'
 import SpeciesFields from './SpeciesFields.vue'
@@ -151,7 +152,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="task-dialog species-dialog" aria-labelledby="world-species-title" @cancel.prevent="close">
+  <dialog ref="dialog" class="task-dialog species-dialog" aria-labelledby="world-species-title" @cancel.prevent="close" @click="closeOnDialogBackdrop($event, close)">
     <header><h2 id="world-species-title">Species</h2></header>
     <p v-if="frame" class="quiet">Day {{ frame.day }} · {{ format(frame.time) }} s{{ lab.replay ? ' · Replay' : ' · Paused' }}</p>
     <template v-if="lab.replay">
