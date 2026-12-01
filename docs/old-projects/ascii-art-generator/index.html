@@ -401,28 +401,6 @@
             line-height: 1.2;
             text-transform: uppercase;
         }
-        #archive-app .output-local-badge {
-            display: inline-flex;
-            flex: 0 0 auto;
-            align-items: center;
-            gap: 0.45rem;
-            padding: 0.38rem 0.62rem;
-            border: 1px solid #d3e9e2;
-            border-radius: 999px;
-            background: #f0faf6;
-            color: #3d7664;
-            font-size: 0.7rem;
-            font-weight: 650;
-            line-height: 1.2;
-        }
-        #archive-app .output-local-badge::before {
-            width: 0.4rem;
-            height: 0.4rem;
-            border-radius: 50%;
-            background: #45a77c;
-            box-shadow: 0 0 0 3px rgba(69, 167, 124, 0.12);
-            content: "";
-        }
         #archive-app .character-ramp-help {
             color: #637b96;
             font-size: 0.78rem;
@@ -667,11 +645,6 @@
         .dark #archive-app .output-kicker {
             color: #91aac5;
         }
-        .dark #archive-app .output-local-badge {
-            border-color: #34564f;
-            background: #1c3934;
-            color: #a8d8c6;
-        }
         .dark #archive-app #asciiOutput.is-empty {
             color: #a9bfd6;
         }
@@ -788,10 +761,6 @@
         @media (max-width: 26rem) {
             #archive-app .output-heading {
                 align-items: flex-start;
-            }
-            #archive-app .output-local-badge {
-                padding: 0.32rem 0.48rem;
-                font-size: 0.64rem;
             }
             #archive-app .ascii-empty-state {
                 max-width: 17rem;
@@ -1334,7 +1303,6 @@
                         <p class="output-kicker">Preview</p>
                         <h2>ASCII art</h2>
                     </div>
-                    <span class="output-local-badge">Processed on this device</span>
                  </div>
                  <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow">
                     <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Choose an image to get started</span><span class="ascii-empty-copy">Your ASCII preview will appear here. Adjust the settings to refine it.</span></span></pre>
