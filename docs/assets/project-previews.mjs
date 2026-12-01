@@ -3,7 +3,7 @@ import { escapeHtml, sections } from "../navbar/render.mjs";
 
 const projectPreviews = new Map([
   ["evolution-simulator", {
-    description: "Watch a population of blobs evolve over generations",
+    description: "Watch a population of blobs evolve over many generations",
     details: [
       "Set the food supply and decide how much traits like size, speed, and sight can change.",
       "Follow a blob through a day, skip ahead with Quick Sim, or replay a past generation.",
@@ -11,7 +11,7 @@ const projectPreviews = new Map([
     ].join(" "),
   }],
   ["places-game", {
-    description: "Name as many places as you can before time runs out",
+    description: "Name as many places as you can before the timer runs out",
     details: [
       "Play worldwide or pick a country, then set the timer and choose starting and ending letters.",
       "Earn a point for each new place you name, even if you make a small typo.",
