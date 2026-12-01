@@ -3,7 +3,8 @@
   --dropdown-hover: #d3e3f8;
   --dropdown-divider-color: #bdcfe8;
   --dropdown-divider: 1px solid var(--dropdown-divider-color);
-  --dropdown-link-padding: clamp(1.125rem, 2vw, 1.25rem);
+  --dropdown-link-inline-padding: clamp(1.25rem, 3vw, 3rem);
+  --dropdown-link-block-padding: clamp(0.875rem, 1.25vw, 1.125rem);
   --dropdown-shadow: 0 16px 30px -14px rgb(29 61 117 / 38%), 0 4px 12px -6px rgb(29 61 117 / 18%);
 }
 
@@ -16,9 +17,11 @@
   background-color: var(--dropdown-surface);
   background-image: linear-gradient(112deg, transparent 45%, #ebe6fd);
   box-shadow: var(--dropdown-shadow);
+  border-block-start: var(--dropdown-divider);
 }
 
 .site-nav .nav-panel-links {
+  inline-size: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -26,15 +29,23 @@
 
 .site-nav .nav-panel-links li {
   display: flex;
+  inline-size: 100%;
   min-inline-size: 0;
+}
+
+.site-nav .nav-panel-links li + li {
+  border-block-start: var(--dropdown-divider);
 }
 
 .site-nav .nav-panel-links a {
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   align-items: center;
+  inline-size: 100%;
   min-inline-size: 0;
-  font-size: 0.9375rem;
+  min-block-size: 3.75rem;
+  padding: var(--dropdown-link-block-padding) var(--dropdown-link-inline-padding);
+  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
   overflow-wrap: anywhere;
 }
 
@@ -47,32 +58,16 @@
 }
 
 @media (width >= 35rem) and (hover: hover) {
-  :where(.site-nav) .nav-menu {
-    position: relative;
-  }
-
   .site-nav .nav-panel {
     border-end-start-radius: 1.5rem;
-    box-shadow: inset 0 1px var(--dropdown-divider-color), inset 0 -1px rgb(29 61 117 / 15%);
+    border-end-end-radius: 1.5rem;
+    box-shadow: inset 0 -1px rgb(29 61 117 / 15%);
   }
 
-  .site-nav #old-projects-panel .nav-panel-links {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    inline-size: min(100%, 56rem);
-    margin-inline: auto;
-    min-block-size: 5.75rem;
-    padding-inline: var(--nav-link-padding);
-  }
-
-  .site-nav #old-projects-panel .nav-panel-links li {
-    max-inline-size: 100%;
-  }
-
-  .site-nav #old-projects-panel .nav-panel-links a {
+  .site-nav .nav-panel-links a {
     justify-content: flex-start;
-    min-block-size: 3rem;
-    padding: 0.5rem var(--dropdown-link-padding);
+    min-block-size: 3.875rem;
+    padding-block: 1rem;
     text-align: start;
   }
 
@@ -94,22 +89,6 @@
   :where(.site-nav .nav-item:not(:last-child)) .category-link {
     margin-inline-end: var(--nav-hover-inset, 0px);
     padding-inline-end: calc(var(--nav-link-padding) - var(--nav-hover-inset, 0px));
-  }
-}
-
-@media (width <= 72rem) and (hover: hover), (height <= 50rem) and (hover: hover) {
-  .site-nav {
-    --dropdown-link-padding: clamp(0.75rem, 1.25vw, 1rem);
-  }
-
-  .site-nav .nav-panel-links {
-    min-block-size: 5rem;
-  }
-
-  .site-nav .nav-panel-links a {
-    min-block-size: 2.5rem;
-    padding-block: 0.375rem;
-    font-size: 0.8125rem;
   }
 }
 
@@ -148,16 +127,8 @@
   }
 
   .site-nav .nav-panel-links a {
-    min-block-size: 3.875rem;
+    min-block-size: 3.75rem;
     padding: 0.875rem calc(var(--nav-gutter) + 1rem);
-    font-size: 0.8125rem;
-  }
-}
-
-@media (width < 35rem) and (height <= 50rem), (hover: none) and (height <= 50rem) {
-  .site-nav .nav-panel-links a {
-    min-block-size: 3rem;
-    padding-block: 0.5rem;
-    font-size: 0.75rem;
+    font-size: 0.9375rem;
   }
 }
