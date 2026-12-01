@@ -4032,6 +4032,12 @@
                 transition: none;
             }
         }
+
+        /* Compact dialog styles must not make a closed dialog take up space. */
+        #rules-dialog:not([open]),
+        #advanced-dialog:not([open]) {
+            display: none;
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
