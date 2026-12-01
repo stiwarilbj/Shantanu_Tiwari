@@ -3351,6 +3351,176 @@
                 white-space: nowrap;
             }
         }
+
+        @media (max-width: 38rem) and (max-height: 38rem) {
+            .rules-dialog {
+                display: flex;
+                max-block-size: calc(100dvh - var(--nav-height, 0px) - 0.75rem);
+                flex-direction: column;
+                gap: 0.35rem;
+                padding: 0.45rem;
+                overflow: hidden;
+            }
+
+            .rules-dialog-header {
+                flex: none;
+                align-items: center;
+                gap: 0.35rem;
+                margin-block-end: 0;
+            }
+
+            .rules-dialog-header .panel-eyebrow {
+                margin-block-end: 0.08rem;
+                font-size: 0.48rem;
+            }
+
+            .rules-dialog h2 {
+                font-size: 0.9rem;
+            }
+
+            .rules-dialog-close {
+                inline-size: 1.5rem;
+                block-size: 1.5rem;
+                font-size: 0.95rem;
+            }
+
+            .rules-dialog-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.3rem;
+                min-block-size: 0;
+            }
+
+            .rules-dialog-section {
+                min-inline-size: 0;
+                padding: 0.35rem;
+            }
+
+            .rules-dialog-section h3 {
+                margin-block-end: 0.25rem;
+                font-size: 0.68rem;
+            }
+
+            .rules-dialog-section p,
+            .rules-dialog-section li {
+                font-size: 0.54rem;
+                line-height: 1.18;
+            }
+
+            .rules-dialog-section ol {
+                padding-inline-start: 0.8rem;
+            }
+
+            .rules-dialog-section li + li {
+                margin-block-start: 0.16rem;
+            }
+
+            .rules-mode-list {
+                gap: 0.16rem;
+            }
+
+            .rules-mode {
+                padding: 0.25rem 0.3rem;
+            }
+
+            .rules-mode h4 {
+                gap: 0.2rem;
+                font-size: 0.58rem;
+            }
+
+            .rules-mode p {
+                font-size: 0.5rem;
+            }
+
+            .rules-controls {
+                margin-block-start: 0.3rem;
+                padding-block-start: 0.3rem;
+            }
+        }
+
+        @media (max-width: 38rem) and (max-height: 15rem) {
+            .rules-dialog {
+                gap: 0.18rem;
+                padding: 0.25rem;
+            }
+
+            .rules-dialog-header .panel-eyebrow {
+                display: none;
+            }
+
+            .rules-dialog h2 {
+                font-size: 0.68rem;
+            }
+
+            .rules-dialog-close {
+                inline-size: 1rem;
+                block-size: 1rem;
+                font-size: 0.68rem;
+            }
+
+            .rules-dialog-grid {
+                gap: 0.16rem;
+            }
+
+            .rules-dialog-section {
+                padding: 0.2rem;
+            }
+
+            .rules-dialog-section h3 {
+                margin-block-end: 0.1rem;
+                font-size: 0.52rem;
+            }
+
+            .rules-dialog-section p,
+            .rules-dialog-section li {
+                font-size: 0.4rem;
+                line-height: 1.05;
+            }
+
+            .rules-dialog-section ol {
+                padding-inline-start: 0.55rem;
+            }
+
+            .rules-dialog-section li + li {
+                margin-block-start: 0.04rem;
+            }
+
+            .rules-mode-list {
+                gap: 0.05rem;
+            }
+
+            .rules-mode {
+                padding: 0.12rem 0.15rem;
+            }
+
+            .rules-mode h4 {
+                font-size: 0.44rem;
+            }
+
+            .rules-mode p {
+                font-size: 0.36rem;
+            }
+
+            .rules-controls {
+                display: none;
+            }
+        }
+
+        @media (max-width: 38rem) and (max-height: 9rem) {
+            .rules-dialog {
+                justify-content: center;
+            }
+
+            .rules-dialog-grid {
+                display: none;
+            }
+
+            .rules-dialog::after {
+                color: var(--ms-muted);
+                content: "Expand the window to view rules and modes";
+                font-size: 0.42rem;
+                text-align: center;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
@@ -3782,12 +3952,12 @@
                 <section class="rules-dialog-section" aria-labelledby="rules-how-to-play">
                     <h3 id="rules-how-to-play">How to play</h3>
                     <ol>
-                        <li>Click or tap a tile to reveal it. Your first tile is always safe</li>
-                        <li>Numbers show how many mines touch that tile</li>
-                        <li>Right-click a tile to flag a suspected mine</li>
-                        <li>Reveal every safe tile to win. Reveal a mine and the round ends</li>
+                        <li>Reveal a tile with a click or tap. Your first tile is safe</li>
+                        <li>Numbers show nearby mines</li>
+                        <li>Right-click to flag a suspected mine</li>
+                        <li>Clear every safe tile to win. A mine ends the round</li>
                     </ol>
-                    <p class="rules-controls">Use <strong>Restart board</strong> to replay the current mode, or choose another mode from the menu at any time</p>
+                    <p class="rules-controls"><strong>Restart board</strong> replays this mode. Choose another mode anytime</p>
                 </section>
 
                 <section class="rules-dialog-section" aria-labelledby="rules-game-modes">
@@ -3795,15 +3965,15 @@
                     <div class="rules-mode-list">
                         <article class="rules-mode">
                             <h4><span>Easy</span><span>8 × 10</span></h4>
-                            <p>10 mines · A smaller field to learn the clues</p>
+                            <p>10 mines · Small field</p>
                         </article>
                         <article class="rules-mode">
                             <h4><span>Medium</span><span>11 × 13</span></h4>
-                            <p>25 mines · A balanced challenge</p>
+                            <p>25 mines · Balanced</p>
                         </article>
                         <article class="rules-mode">
                             <h4><span>Hard</span><span>15 × 17</span></h4>
-                            <p>40 mines · A larger field with more mines</p>
+                            <p>40 mines · Larger field</p>
                         </article>
                     </div>
                 </section>
