@@ -45,7 +45,7 @@ function createPlacesStorage(countries) {
     }
 
     function preferences(value) {
-        const { setup, search, leaveMode, soundMode, showRules, showSearch, presets } = isObject(value) ? value : {};
+        const { setup, search, soundMode, showRules, showSearch, presets } = isObject(value) ? value : {};
         const filters = isObject(search) ? search : {};
         const saved = new Map();
         // Retain setups saved before the new five-favorite limit.
@@ -56,7 +56,6 @@ function createPlacesStorage(countries) {
         }
         return {
             setup: settings(setup),
-            leaveMode: ['pause', 'save'].includes(leaveMode) ? leaveMode : 'count',
             soundMode: ['time-up', 'all'].includes(soundMode) ? soundMode : 'off',
             search: {
                 country: countries.has(filters.country) ? filters.country : 'any',
@@ -311,8 +310,6 @@ const searchCountrySelect = document.getElementById('searchCountrySelect');
 const preferencesBtn = document.getElementById('preferencesBtn');
 const preferencesDialog = document.getElementById('preferencesDialog');
 const preferencesStatus = document.getElementById('preferencesStatus');
-const leaveMode = document.getElementById('leaveMode');
-const leaveModeHint = document.getElementById('leaveModeHint');
 const hintMode = document.getElementById('hintMode');
 const hintModeHelp = document.getElementById('hintModeHelp');
 const soundMode = document.getElementById('soundMode');
@@ -868,7 +865,7 @@ function pauseRound() {
 
 function resumeRound() {
     // The dictionary can finish indexing after the player has already switched away.
-    if (document.hidden && leaveMode.value !== 'count') {
+    if (document.hidden) {
         updateTimerDisplay();
         updateStartButton();
         saveRound();
@@ -885,8 +882,7 @@ function resumeRound() {
     updateStartButton();
     if (!document.hidden) placeInput.focus();
     refreshTimer();
-    if (leaveMode.value === 'save') saveRound();
-    else discardSavedRound(activeRound?.attemptId);
+    saveRound();
 }
 
 pauseBtn.addEventListener('click', function() {
@@ -1520,7 +1516,6 @@ function savePreferences() {
     const setup = sharedSetupIssues.size ? storage.read('preferences')?.setup ?? storage.normalize.preferences().setup : currentSettings();
     return storage.write('preferences', {
         setup,
-        leaveMode: leaveMode.value,
         soundMode: soundMode.value,
         search: {
             country: searchCountrySelect.value,
@@ -1540,9 +1535,7 @@ function savePreferences() {
 function applyPreferences(preferences) {
     const { setup, search, showRules, showSearch, presets } = preferences;
     applySettings(setup);
-    leaveMode.value = preferences.leaveMode;
     soundMode.value = preferences.soundMode;
-    updateLeaveModeHint();
     searchCountrySelect.value = search.country;
     searchStartLetterSelect.value = search.start;
     searchEndLetterSelect.value = search.end;
@@ -1557,7 +1550,7 @@ function applyPreferences(preferences) {
 }
 
 function saveRound(remainingMs = getRemainingMs()) {
-    if (leaveMode.value !== 'save' || !roundIsOpen()) return;
+    if (!roundIsOpen()) return;
     const practice = activeRound.setup.minutes === 'practice';
     if (!practice && remainingMs === 0) {
         if (roundDeadline !== null) finishRound();
@@ -1831,22 +1824,6 @@ function setClearPrompt(visible) {
 }
 
 const storageWarning = 'This browser is blocking game storage. Changes may be lost when you leave';
-const leaveModeHints = {
-    count: 'Timed rounds keep counting in the background. Refreshing starts fresh.',
-    pause: 'The round pauses in the background. Resume in this tab when you return. Refreshing starts fresh.',
-    save: 'The round pauses when you leave. This browser saves your progress so you can resume after refreshing.'
-};
-
-function updateLeaveModeHint() {
-    leaveModeHint.textContent = leaveModeHints[leaveMode.value];
-}
-
-leaveMode.addEventListener('change', () => {
-    updateLeaveModeHint();
-    if (leaveMode.value === 'save') saveRound();
-    else discardSavedRound(activeRound?.attemptId ?? restoringRound?.id);
-    preferencesStatus.textContent = savePreferences() && storage.available ? '' : storageWarning;
-});
 
 soundMode.addEventListener('change', () => {
     prepareSound();
@@ -1954,8 +1931,7 @@ placeInput.addEventListener('keypress', function(e) {
 
 function handleLeaving() {
     if (!activeRound?.playing) return;
-    if (leaveMode.value !== 'count') pauseRound();
-    else if (roundDeadline !== null && getRemainingMs() === 0) finishRound();
+    pauseRound();
 }
 
 function catchUpTimer() {
@@ -1975,6 +1951,7 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) persistBeforeLeaving();
     else catchUpTimer();
 });
+window.addEventListener('blur', persistBeforeLeaving);
 window.addEventListener('pagehide', persistBeforeLeaving);
 window.addEventListener('pageshow', event => {
     if (event.persisted) catchUpTimer();
