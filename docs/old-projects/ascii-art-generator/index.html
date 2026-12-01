@@ -1151,9 +1151,9 @@
                     <div>
                         <label for="outputWidth" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Output width (characters)</span>
-                            <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" value="100" class="slider-value-input">
+                            <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" step="10" value="100" class="slider-value-input">
                         </label>
-                        <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" value="100" class="mt-1 w-full">
+                        <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" step="10" value="100" class="mt-1 w-full">
                     </div>
                      <div>
                          <label for="brightness" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -1501,7 +1501,7 @@
                     value = Math.max(min, Math.min(max, value));
                 }
 
-                if (slider === brightnessSlider || slider === contrastSlider) {
+                if (slider === outputWidthSlider || slider === brightnessSlider || slider === contrastSlider) {
                     value = Math.round(value / 10) * 10;
                 }
 
