@@ -28,29 +28,7 @@
 }
 
 .archive-projects .project-preview {
-  display: flex;
   flex: 0 0 calc((100% + var(--tile-gap)) / var(--archive-columns) - var(--tile-gap));
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  justify-content: flex-start;
-}
-
-.archive-projects .project-preview-link {
-  flex: 1;
-  padding-block-end: var(--preview-padding);
-}
-
-.archive-projects .project-preview-details {
-  position: static;
-  margin: 0 var(--preview-padding) var(--preview-padding);
-}
-
-.archive-projects .project-preview-details p {
-  position: static;
-  max-block-size: none;
-  margin-block-start: 0.75rem;
-  box-shadow: none;
 }
 
 @media (width < 60rem) {
