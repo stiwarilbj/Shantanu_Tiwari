@@ -18,17 +18,42 @@
 }
 
 .project-preview-link {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: clamp(0.9rem, 2vw, 1.25rem);
+  row-gap: 0.5rem;
+  min-inline-size: 0;
   padding: var(--preview-padding);
   padding-block-end: calc(min(var(--preview-padding), 0.875rem) + 2.25rem + var(--preview-padding));
   border-radius: inherit;
 }
 
 .project-preview-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
+  display: contents;
+}
+
+.project-preview-heading > .tile-title {
+  grid-column: 1;
+  grid-row: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-preview-heading > .tile-arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin-inline-start: 0.15rem;
+}
+
+.project-preview-link > .tile-description {
+  grid-column: 1;
+  grid-row: 2;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  overflow-wrap: anywhere;
 }
 
 .project-preview-details {
