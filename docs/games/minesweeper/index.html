@@ -3027,6 +3027,10 @@
                 font-size: 0.15rem;
             }
         }
+
+        #archive-app[data-difficulty] #start-screen:not(.hidden) {
+            display: flex;
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
@@ -3459,6 +3463,8 @@
         const messageText = document.getElementById('message-text');
         const messageResetBtn = document.getElementById('message-reset-btn');
         const messageMenuBtn = document.getElementById('message-menu-btn');
+        const startScreen = document.getElementById('start-screen');
+        const startHeading = document.getElementById('start-heading');
         const leaderboardDisplay = {
             easy: document.getElementById('leaderboard-easy'),
             medium: document.getElementById('leaderboard-medium'),
@@ -3506,6 +3512,8 @@
         function startGame(difficulty) {
             currentDifficulty = difficulty;
             app.dataset.difficulty = difficulty;
+            startScreen.classList.remove('hidden');
+            startHeading.textContent = 'Start another game';
             const settings = difficulties[difficulty];
             rows = settings.rows;
             cols = settings.cols;
@@ -3546,6 +3554,7 @@
             grid = [];
             gridElement.replaceChildren();
             app.removeAttribute('data-difficulty');
+            startHeading.textContent = 'Choose a difficulty';
             boardEmptyState.classList.remove('hidden');
             runStatusElement.textContent = 'Ready';
             flagsCountElement.textContent = '—';
