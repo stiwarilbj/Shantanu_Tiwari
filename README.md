@@ -20,7 +20,7 @@ Race the clock or practice at your own pace by naming places with or without the
 
 ### [Minesweeper](https://stiwarilbj.github.io/Shantanu_Tiwari/games/minesweeper/)
 
-Clear mines using nearby-count clues. Choose a classic difficulty or advanced preset, build a custom board, and enable question-mark markers for uncertain tiles.
+Clear mines using nearby-count clues. Choose a classic difficulty or advanced preset, build a custom board, and optionally turn on question marks or quick reveal.
 
 ### [Snake](https://stiwarilbj.github.io/Shantanu_Tiwari/games/snake/)
 
