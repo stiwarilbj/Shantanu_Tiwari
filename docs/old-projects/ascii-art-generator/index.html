@@ -1038,9 +1038,9 @@
     <main id="archive-app" class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
 
     <div class="container mx-auto p-4 md:p-8 flex flex-col md:h-[calc(100dvh-var(--nav-height))]">
-        <p class="page-kicker flex-shrink-0">Image to character art</p>
+        <p class="page-kicker flex-shrink-0">Image to ASCII</p>
         <h1 class="page-title flex-shrink-0 text-center">ASCII Art Generator</h1>
-        <p class="page-intro flex-shrink-0">Turn an image into character-based art, then copy or download your result.</p>
+        <p class="page-intro flex-shrink-0">Convert an image to ASCII art. Copy the text or download it as a PNG.</p>
 
         <div class="grid grid-cols-1 md:grid-cols-5 gap-6 flex-grow min-h-0">
 
@@ -1246,13 +1246,13 @@
             <div class="output-panel min-w-0 md:col-span-3 p-4 md:p-5 flex flex-col min-h-0">
                  <div class="output-heading">
                     <div class="output-heading-copy">
-                        <p class="output-kicker">Generated output</p>
-                        <h2>ASCII art preview</h2>
+                        <p class="output-kicker">Preview</p>
+                        <h2>ASCII art</h2>
                     </div>
-                    <span class="output-local-badge">Runs locally</span>
+                    <span class="output-local-badge">Processed on this device</span>
                  </div>
                  <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow">
-                    <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Start with an image</span><span class="ascii-empty-copy">Choose a file to generate a preview, then fine-tune the settings here.</span></span></pre>
+                    <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Choose an image to get started</span><span class="ascii-empty-copy">Your ASCII preview will appear here. Adjust the settings to refine it.</span></span></pre>
                  </div>
                  <div class="mt-4 flex flex-col sm:flex-row justify-center gap-3 flex-shrink-0">
                      <button id="copyButton" disabled class="inline-flex items-center justify-center gap-2 py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 dark:bg-green-500 dark:hover:bg-green-600 dark:focus:ring-offset-gray-800 flex-1">
