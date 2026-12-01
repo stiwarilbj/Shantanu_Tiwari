@@ -3305,6 +3305,52 @@
                 flex-direction: column;
             }
         }
+
+        @media (min-width: 35.01rem) and (max-width: 42rem) and (min-height: 25.01rem) and (max-height: 32rem) {
+            .game-sidebar {
+                display: flex;
+                flex-direction: column;
+                gap: 0.25rem;
+            }
+        }
+
+        @media (max-width: 22rem) and (min-height: 25rem) and (max-height: 38rem) {
+            .start-screen {
+                gap: 0.16rem;
+                padding: 0.35rem;
+            }
+
+            .rules-toggle {
+                min-block-size: 1.3rem;
+                padding: 0.12rem 0.3rem;
+                font-size: 0.53rem;
+            }
+
+            .difficulty-options {
+                gap: 0.12rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 1.8rem;
+                gap: 0.2rem;
+                padding: 0.15rem 0.25rem;
+            }
+
+            .difficulty-topline,
+            .difficulty-meta {
+                display: none;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: start;
+            }
+
+            .difficulty-name {
+                font-size: 0.68rem;
+                white-space: nowrap;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
