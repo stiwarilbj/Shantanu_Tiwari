@@ -1220,7 +1220,7 @@
                             <option value="blocks">Block shading</option>
                             <option value="binary">Binary</option>
                             <option value="hex">Hexadecimal</option>
-                            <option value="manual">Custom ramp</option>
+                            <option value="manual">Custom characters</option>
                         </select>
                     </div>
                     <p id="charSetDescription" class="character-ramp-help" aria-live="polite"></p>
@@ -1901,7 +1901,7 @@
                 const charRamp = buildCharacterRamp(settings);
                 if (charRamp.length < 2) {
                     updateCharacterRampPreview();
-                    setAsciiOutputText('Add at least two characters to use a custom ramp.');
+                    setAsciiOutputText('Enter at least two characters to make a custom set.');
                     return;
                 }
                 const whiteIndex = charRamp.length - 1;
