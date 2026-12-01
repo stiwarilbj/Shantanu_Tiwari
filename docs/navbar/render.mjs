@@ -11,13 +11,13 @@ export const sections = [
   ]],
   ["old-projects", "Old Projects", [
     ["ascii-art-generator", "ASCII Art Generator"],
-    ["google-docs-style-editor", "Google Docs Style Editor"],
+    ["google-docs-style-editor", "Docs Style Editor"],
     ["graphing-calculator", "Graphing Calculator"],
-    ["interactive-electoral-map", "Interactive Electoral Map"],
-    ["interactive-fractal-generator", "Interactive Fractal Generator"],
-    ["significance-tests-and-confidence-intervals", "Significance Tests and Confidence Intervals"],
+    ["interactive-electoral-map", "Electoral Map"],
+    ["interactive-fractal-generator", "Fractal Generator"],
+    ["significance-tests-and-confidence-intervals", "Stats Calculator"],
     ["task-tracker", "Task Tracker"],
-    ["text-editor-with-terminal", "Text Editor with Terminal"],
+    ["text-editor-with-terminal", "Editor & Terminal"],
     ["ui-color-builder", "UI Color Builder"],
   ]],
 ];
