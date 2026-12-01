@@ -590,9 +590,9 @@
                     <div>
                         <label for="zoom" class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Zoom (%):</span>
-                             <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="80" class="slider-value-input">
+                             <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="100" class="slider-value-input">
                         </label>
-                        <input type="range" id="zoom" name="zoom" min="10" max="300" value="80" step="10" class="mt-1 w-full">
+                        <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
                     </div>
                 </div>
 
@@ -683,7 +683,7 @@
             edgeDetection: 'none',
             sobelThreshold: 50,
             dogThreshold: 20,
-            zoom: 80
+            zoom: 100
         };
 
         const bayerMatrix4x4 = [
