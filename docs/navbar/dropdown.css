@@ -57,11 +57,12 @@
   align-items: center;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 3.75rem;
+  block-size: 3.875rem;
+  min-block-size: 3.875rem;
   padding: var(--dropdown-link-block-padding) var(--dropdown-link-inline-padding);
   justify-content: center;
   text-align: center;
-  text-wrap: balance;
+  white-space: nowrap;
   font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
   overflow-wrap: anywhere;
 }
@@ -82,7 +83,6 @@
   }
 
   .site-nav .nav-panel-links a {
-    min-block-size: 3.875rem;
     padding-block: 1rem;
   }
 
@@ -173,7 +173,6 @@
   }
 
   .site-nav .nav-panel-links a {
-    min-block-size: 3.75rem;
     padding: 0.875rem calc(var(--nav-gutter) + 1rem);
     font-size: 0.9375rem;
   }
