@@ -1262,6 +1262,10 @@
                 padding: 0.35rem;
             }
 
+            .game-controls-heading .panel-eyebrow {
+                display: none;
+            }
+
             .stat-card {
                 gap: 0.15rem;
                 padding: 0.25rem;
@@ -1271,6 +1275,159 @@
                 min-block-size: 1.65rem;
                 padding: 0.2rem;
                 font-size: 0.58rem;
+            }
+        }
+
+        @media (max-height: 25rem) {
+            #grid {
+                gap: 0.2rem;
+            }
+        }
+
+        @media (max-width: 42rem) and (max-height: 25rem) {
+            #game-container {
+                grid-template-columns: minmax(7.8rem, 0.58fr) minmax(0, 1.42fr);
+                grid-template-rows: minmax(0, 1fr);
+                gap: 0.3rem;
+            }
+
+            #archive-app {
+                --ms-cell-size: clamp(7px, min(5.5vw, calc((100vw - 7rem) / 17), calc((100dvh - 20rem) / 15)), 20px);
+            }
+
+            .game-controls {
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.45rem;
+                padding: 0.4rem;
+            }
+
+            .game-controls-heading {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 0.2rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.25rem;
+            }
+
+            .stat-card {
+                padding: 0.3rem;
+            }
+
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.3rem;
+            }
+
+            .game-action {
+                min-block-size: 1.7rem;
+                padding: 0.25rem 0.3rem;
+                font-size: 0.64rem;
+            }
+
+            .cell {
+                border-radius: 2px;
+                box-shadow:
+                    0 1px 2px rgb(41 73 103 / 10%),
+                    inset 0 1px 0 rgb(255 255 255 / 96%),
+                    inset 0 -1px 0 rgb(115 148 179 / 16%);
+                font-size: 0.4rem;
+            }
+        }
+
+        @media (max-width: 27rem) and (max-height: 25rem) {
+            #archive-app {
+                --ms-cell-size: clamp(7px, min(5.5vw, calc((100vw - 8rem) / 17), calc((100dvh - 20rem) / 15)), 20px);
+            }
+
+            .board-hint {
+                display: none;
+            }
+
+            #grid {
+                gap: 0.05rem;
+            }
+
+            .game-controls {
+                justify-content: center;
+            }
+
+            .stat-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.2rem;
+            }
+
+            .stat-card {
+                align-items: center;
+                flex-direction: row;
+                justify-content: space-between;
+                gap: 0.3rem;
+            }
+
+            .game-actions {
+                gap: 0.25rem;
+            }
+
+            .game-action {
+                min-block-size: 1.65rem;
+                gap: 0.25rem;
+                padding: 0.2rem 0.25rem;
+                font-size: 0.6rem;
+            }
+
+            .action-icon {
+                inline-size: 0.75rem;
+                block-size: 0.75rem;
+            }
+        }
+
+        @media (min-width: 42.01rem) and (max-width: 62rem) and (max-height: 25rem) {
+            #game-container {
+                grid-template-columns: minmax(15rem, 0.72fr) minmax(0, 1.28fr);
+                grid-template-rows: minmax(0, 1fr);
+                gap: 0.4rem;
+            }
+
+            .game-controls {
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                justify-content: center;
+                gap: 0.45rem;
+                padding: 0.45rem;
+            }
+
+            .game-controls-heading .panel-eyebrow,
+            .board-heading .panel-eyebrow,
+            .board-tip {
+                display: none;
+            }
+
+            .game-controls-heading h2,
+            .board-heading h2 {
+                font-size: 0.95rem;
+            }
+
+            .stat-grid {
+                gap: 0.3rem;
+            }
+
+            .stat-card {
+                padding: 0.35rem;
+            }
+
+            .game-actions {
+                gap: 0.35rem;
+            }
+
+            .game-action {
+                min-block-size: 1.8rem;
+                padding: 0.25rem;
+                font-size: 0.68rem;
             }
         }
 
