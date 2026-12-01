@@ -45,6 +45,8 @@
   min-inline-size: 0;
   min-block-size: 3.75rem;
   padding: var(--dropdown-link-block-padding) var(--dropdown-link-inline-padding);
+  justify-content: flex-start;
+  text-align: start;
   font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
   overflow-wrap: anywhere;
 }
