@@ -237,7 +237,7 @@ function escapeRibbon(event) {
 <template>
   <section class="dock" aria-label="Current generation and timeline">
     <ForecastStatus :forecasts="[forecast]"/>
-    <div v-if="!fold" class="ribbon" @keydown.esc="escapeRibbon">
+    <div v-if="!fold" id="generation-ribbon" class="ribbon" @keydown.esc="escapeRibbon">
       <div ref="scroll" class="ribbon-scroll" @wheel="wheel" @scroll.passive="anchorDetail">
         <div class="tile-track">
           <button v-for="tile in tiles" :key="tile.day" type="button" class="day-tile"
@@ -292,7 +292,6 @@ function escapeRibbon(event) {
         <button v-if="lab.canExtend" class="icon compact" aria-label="More Generations" @click="lab.modal='extend'"><Layers :size="16"/></button>
         <button ref="optionsButton" class="icon compact" aria-label="Generation options"
           :aria-expanded="!!panel" aria-controls="generation-panel" @click="toggleOptions"><Ellipsis :size="16"/></button>
-        <button class="icon compact" aria-label="Collapse generations" @click="fold=true"><ChevronDown :size="16"/></button>
       </div>
       <div v-if="panel" id="generation-panel" ref="menu" class="pop ribbon-menu" :class="{'bookmark-menu':panel==='bookmarks'}"
         role="region" :aria-label="panel==='bookmarks' ? 'Bookmarked generations' : 'Generation options'" tabindex="-1">
@@ -339,7 +338,12 @@ function escapeRibbon(event) {
           <option value="all">All species</option>
           <option v-for="s in scopeSpecies" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
-        <button v-if="fold" class="icon compact" aria-label="Expand generations" @click="fold=false"><ChevronUp :size="18"/></button>
+        <button class="icon compact generation-fold-toggle" type="button"
+          :aria-label="fold ? 'Expand generations' : 'Collapse generations'" :aria-expanded="!fold"
+          :aria-controls="!fold ? 'generation-ribbon' : undefined" :title="fold ? 'Expand generations' : 'Collapse generations'"
+          @click="fold=!fold">
+          <ChevronUp v-if="fold" :size="18" aria-hidden="true"/><ChevronDown v-else :size="16" aria-hidden="true"/>
+        </button>
       </div>
       <div class="stat-grid">
         <div v-for="m in METRICS" :key="m.key" class="stat" :style="{ '--metric': m.heading ?? m.color }" :title="m.label+' · '+m.unit">
