@@ -60,9 +60,17 @@
 }
 
 .site-nav .nav-search input:focus-visible {
-  outline: 2px solid #1453a4;
-  outline-offset: 2px;
+  outline: none;
+  border-color: #5d7186;
   background: #fff;
+}
+
+.site-nav .nav-search:focus-within .nav-search-field::before {
+  border-color: #5d7186;
+}
+
+.site-nav .nav-search:focus-within .nav-search-field::after {
+  background: #5d7186;
 }
 
 .site-nav .nav-search-results {
