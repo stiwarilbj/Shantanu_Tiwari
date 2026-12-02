@@ -128,7 +128,7 @@ h2 {
 
 .project-tile {
   flex: 1 1 10.75rem;
-  block-size: clamp(15rem, 21vw, 18rem);
+  min-block-size: clamp(4.75rem, 10vw, 8rem);
   padding: clamp(0.75rem, 1.8vw, 1.5rem);
 }
 

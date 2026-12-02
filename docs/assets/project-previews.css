@@ -1,5 +1,5 @@
 .project-tiles {
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .project-preview {
@@ -25,7 +25,6 @@
   column-gap: clamp(0.9rem, 2vw, 1.25rem);
   row-gap: 0.5rem;
   min-inline-size: 0;
-  block-size: 100%;
   padding: var(--preview-padding);
   padding-block-end: calc(min(var(--preview-padding), 0.875rem) + 2.25rem + var(--preview-padding));
   border-radius: inherit;
@@ -58,6 +57,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  min-block-size: calc(2 * 1.4em);
   overflow: hidden;
   overflow-wrap: anywhere;
   text-wrap: pretty;
