@@ -59,6 +59,8 @@ watch(worldActive, active => {
 const batchRange = ref(null)
 const scrolls = new Map()
 let navigating = false, routeRequest = 0, retryNavigation, sharedSetupHash
+// Keep a fresh visit on the clean base URL until the user opens a specific route.
+let addressTracking = Boolean(location.hash && location.hash !== '#/')
 
 function readComparison(query) {
   const day=Number(query.get('pairDay')) || null
@@ -100,6 +102,7 @@ function address(view = page.value, day = lab.viewing, settings = lab.settings, 
   return '#/r/'+lab.run.id+'/s/'+day+'/'+view+(query.size ? '?'+query : '')
 }
 function syncAddress() {
+  if (!addressTracking) return
   if (lab.settings && location.hash === sharedSetupHash) return
   history.replaceState(null,'',address())
 }
@@ -147,6 +150,7 @@ async function go(view, guided = null) {
   if (view==='about' && lesson.value!=='opening') rememberLesson(lesson.value)
   show(view)
   menu.value = false
+  addressTracking = true
   if (changed) history.pushState(null,'',address())
   else if (lab.run) history.replaceState(null,'',address())
   return true
@@ -170,6 +174,7 @@ async function applyAddress(hash = location.hash, startup = false) {
   }
   const match = hash.match(runAddress)
   if (!match || !lab.run) return
+  addressTracking = true
   const query = new URLSearchParams(match[4])
   const guided = match[3] === 'viewer' ? knownExample(query.get('example')) : null
   const loadingWorld = match[3] === 'viewer' && !guided && !World.value ? loadWorld() : null
@@ -232,6 +237,7 @@ async function watchDay(day, id, { sense = false, atEnd = false, replayTime = at
     const changed = page.value !== 'viewer' || example.value !== null
     example.value = null
     show('viewer')
+    addressTracking = true
     if (changed) history.pushState(null,'',address())
     else history.replaceState(null,'',address())
     if (selectCreature || sense) {
@@ -264,6 +270,7 @@ function comparisonChanged(pair) {
 }
 function settings(setup) {
   beginNavigation()
+  addressTracking = true
   menu.value=false
   lab.openSettings(setup)
 }
@@ -315,6 +322,7 @@ async function openRun(id, view) {
     if (opened) {
       example.value = null
       show(view)
+      addressTracking = true
       history.pushState(null,'',address())
     } else if (opened === null) lab.error = 'This saved run is no longer available.'
     else if (lab.replayFailure) retryNavigation = { failure: lab.replayFailure, retry: () => openRun(id, view) }
@@ -323,7 +331,7 @@ async function openRun(id, view) {
   }
 }
 watch(() => [lab.run?.id,lab.viewing,lab.settings], ([id], [previousId]) => {
-  if (!ready.value || navigating || !id) return
+  if (!ready.value || navigating || !id || !addressTracking) return
   if (id!==previousId) {
     example.value = null
     show('viewer')
@@ -339,10 +347,13 @@ onMounted(async () => {
   window.addEventListener('popstate',handlePopState)
   document.addEventListener('keydown',escapeMenu)
   if (location.hash) {
-    await applyAddress(location.hash, location.hash === startingHash)
+    if (location.hash === '#/') {
+      history.replaceState(null,'',location.pathname + location.search)
+    } else {
+      await applyAddress(location.hash, location.hash === startingHash)
+    }
   } else {
     if (firstVisit && lab.workerReady) lab.modal = 'tour'
-    history.replaceState(null,'',address())
   }
 })
 onUnmounted(() => {
