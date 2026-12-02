@@ -845,6 +845,22 @@ test('outside clicks dismiss World popups while hover and camera drags leave the
   await expect(day).toHaveAccessibleName(/bookmarked/)
 })
 
+test('Creature Details stays open while using playback controls and closes on a field click @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page)
+  await page.getByRole('button', { name: 'Follow creature', exact: true }).click()
+  await page.getByRole('button', { name: /Current creature details/ }).click()
+  const details = page.getByRole('complementary', { name: 'Creature details' })
+  await expect(details).toBeVisible()
+  await page.getByRole('button', { name: 'More playback actions', exact: true }).click()
+  await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
+  await expect(page.getByRole('progressbar', { name: 'Current day elapsed' })).toHaveAttribute('aria-valuenow', '0.1')
+  await expect(details.getByText('490.0 / 500 energy')).toBeVisible()
+  await expect(details).toBeVisible()
+  await page.getByRole('button', { name: 'Run options' }).click()
+  await expect(details).toBeHidden()
+})
+
 test('tapping the board dismisses World popups on a phone', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } })
   try {

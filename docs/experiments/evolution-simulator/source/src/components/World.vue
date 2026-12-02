@@ -138,7 +138,7 @@ useOutsideClick(() => props.active && !!tool.value,
   target => surface.value?.contains(target) && target.closest('[data-world-tool]'),
   () => { tool.value = null })
 useOutsideClick(() => props.active && details.value,
-  target => detailsPanel.value?.contains(target),
+  target => detailsPanel.value?.contains(target) || target.closest('.player, .player-actions, .time-rail'),
   () => { details.value = false })
 function closeTool() {
   const trigger = toolButtons[tool.value]?.value
