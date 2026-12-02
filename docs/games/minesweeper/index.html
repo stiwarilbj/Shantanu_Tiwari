@@ -4486,6 +4486,431 @@
                 font-size: 0.44rem;
             }
         }
+
+        @media (max-width: 27rem) and (max-height: 9rem) {
+            .game-sidebar {
+                grid-template-rows: minmax(0, 0.3fr) minmax(0, 0.7fr);
+                gap: 0;
+            }
+
+            .leaderboard-display,
+            .game-controls {
+                padding: 0;
+                gap: 0;
+            }
+
+            .leaderboard-display {
+                overflow: hidden;
+            }
+
+            .leaderboard-list {
+                gap: 0;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 0.18rem;
+                padding: 0;
+                font-size: 0.14rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.14rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0;
+            }
+
+            .stat-card {
+                padding: 0;
+            }
+
+            .stat-value {
+                font-size: 0.16rem;
+                white-space: nowrap;
+            }
+
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0;
+            }
+
+            .game-action {
+                min-block-size: 0.27rem;
+                padding: 0;
+                font-size: 0.15rem;
+                white-space: nowrap;
+            }
+        }
+
+        /* Give narrow, taller windows a full-width minefield below the controls. */
+        @media (max-width: 22rem) and (min-height: 20rem) {
+            .game-workspace {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto minmax(0, 1fr);
+                gap: 0.25rem;
+            }
+
+            .game-sidebar {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: auto auto;
+                grid-template-areas:
+                    "leaderboard controls"
+                    "start start";
+                align-content: start;
+                gap: 0.2rem;
+            }
+
+            #leaderboard-display {
+                grid-area: leaderboard;
+                padding: 0.3rem;
+            }
+
+            .leaderboard-heading {
+                margin-block-end: 0.12rem;
+            }
+
+            .leaderboard-heading .panel-eyebrow {
+                display: none;
+            }
+
+            .leaderboard-heading h2 {
+                font-size: 0.68rem;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.05rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 0.65rem;
+                align-items: center;
+                flex-direction: row;
+                justify-content: space-between;
+                gap: 0.05rem;
+                padding: 0.06rem 0.15rem;
+                font-size: 0.42rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.42rem;
+            }
+
+            #start-screen {
+                grid-area: start;
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-areas:
+                    "rules advanced"
+                    "difficulties difficulties";
+                gap: 0.1rem;
+                padding: 0.25rem;
+            }
+
+            .start-intro {
+                display: none;
+            }
+
+            .rules-toggle {
+                grid-area: rules;
+            }
+
+            .advanced-toggle {
+                grid-area: advanced;
+            }
+
+            .difficulty-options {
+                grid-area: difficulties;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.08rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 1.1rem;
+                justify-content: center;
+                padding: 0.04rem;
+            }
+
+            .difficulty-topline,
+            .difficulty-meta {
+                display: none;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: center;
+            }
+
+            .difficulty-name {
+                font-size: 0.55rem;
+                white-space: nowrap;
+            }
+
+            #game-info {
+                grid-area: controls;
+                gap: 0.08rem;
+                padding: 0.25rem;
+            }
+
+            .game-controls-heading .panel-eyebrow,
+            .game-controls-heading h2,
+            .board-tip {
+                display: none;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.04rem;
+            }
+
+            .stat-card {
+                flex-direction: column;
+                padding: 0.04rem;
+            }
+
+            .stat-label,
+            .stat-value {
+                font-size: 0.42rem;
+            }
+
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.04rem;
+            }
+
+            .game-action {
+                min-block-size: 0.8rem;
+                padding: 0.04rem;
+                font-size: 0.4rem;
+            }
+
+            .board-panel {
+                min-block-size: 0;
+                padding: 0.35rem;
+            }
+
+            #board-empty-state {
+                max-inline-size: 100%;
+                padding: 0.5rem;
+                font-size: 0.7rem;
+            }
+        }
+
+        /* Keep the compact leaderboard rows readable on wide, short screens. */
+        @media (min-width: 48.01rem) and (min-height: 12.01rem) and (max-height: 25rem) {
+            .leaderboard-heading {
+                margin-block-end: 0.1rem;
+            }
+
+            .leaderboard-heading .panel-eyebrow {
+                display: none;
+            }
+
+            .leaderboard-heading h2 {
+                font-size: 0.6rem;
+            }
+
+            .leaderboard-list {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.04rem;
+            }
+
+            .leaderboard-list li {
+                min-block-size: 0.75rem;
+                align-items: center;
+                flex-direction: row;
+                justify-content: center;
+                gap: 0.04rem;
+                padding: 0.03rem;
+                font-size: 0.34rem;
+            }
+
+            .leaderboard-list strong {
+                font-size: 0.34rem;
+            }
+        }
+
+        @media (max-width: 24rem) and (min-height: 9.01rem) and (max-height: 12rem) {
+            #game-info {
+                gap: 0.04rem;
+                padding: 0.05rem;
+            }
+
+            .stat-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.03rem;
+            }
+
+            .stat-card {
+                align-items: center;
+                flex-direction: row;
+                justify-content: center;
+                gap: 0.02rem;
+                padding: 0;
+                white-space: nowrap;
+            }
+
+            .stat-label,
+            .stat-value {
+                font-size: 0.16rem;
+            }
+
+            .game-actions {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.03rem;
+            }
+
+            .game-action {
+                min-block-size: 0.45rem;
+                padding: 0;
+                font-size: 0.2rem;
+                white-space: nowrap;
+            }
+        }
+
+        /* At very short heights, keep the key controls in view without scrolling. */
+        @media (max-height: 9rem) {
+            .start-screen {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                grid-template-areas: "rules difficulties advanced";
+                align-items: center;
+                gap: 0.02rem;
+                padding: 0.03rem;
+                overflow: hidden;
+            }
+
+            .start-intro,
+            .difficulty-topline,
+            .difficulty-meta {
+                display: none;
+            }
+
+            .rules-toggle,
+            .advanced-toggle {
+                min-inline-size: 0;
+                min-block-size: 0.3rem;
+                padding: 0 0.03rem;
+                font-size: 0.15rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .rules-toggle {
+                grid-area: rules;
+            }
+
+            .advanced-toggle {
+                grid-area: advanced;
+            }
+
+            .difficulty-options {
+                grid-area: difficulties;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.02rem;
+            }
+
+            .difficulty-btn {
+                min-inline-size: 0;
+                min-block-size: 0.3rem;
+                justify-content: center;
+                gap: 0;
+                padding: 0.01rem;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: center;
+            }
+
+            .difficulty-name {
+                font-size: 0.15rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .game-controls {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                grid-template-areas:
+                    "status stats"
+                    "actions actions";
+                align-content: center;
+                align-items: center;
+                gap: 0;
+                padding: 0;
+                overflow: hidden;
+            }
+
+            .game-controls-heading {
+                display: contents;
+            }
+
+            .game-controls-heading > div,
+            .board-tip {
+                display: none;
+            }
+
+            .run-status {
+                grid-area: status;
+                min-inline-size: 0;
+                padding: 0;
+                border: 0;
+                font-size: 0.15rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .stat-grid {
+                grid-area: stats;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0;
+            }
+
+            .stat-card {
+                align-items: center;
+                flex-direction: row;
+                justify-content: center;
+                gap: 0;
+                padding: 0;
+                border: 0;
+                background: transparent;
+                box-shadow: none;
+            }
+
+            .stat-label {
+                display: none;
+            }
+
+            .stat-value {
+                font-size: 0.15rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .game-actions {
+                grid-area: actions;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.02rem;
+            }
+
+            .game-action {
+                min-inline-size: 0;
+                min-block-size: 0.3rem;
+                gap: 0.02rem;
+                padding: 0 0.02rem;
+                font-size: 0.14rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .action-icon {
+                display: none;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
