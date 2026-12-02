@@ -6,6 +6,7 @@ import { MAX_RUN_DAYS, starter, randomSeed, rulesFor, validate } from '../engine
 import { foodWebAt } from '../engine/food-web.js'
 import { runSpecies } from '../engine/species-actions.js'
 import { csv, download, setupLink } from '../export.js'
+import { withDefaultGenerationLength } from '../generation-preferences.js'
 import { closeOnDialogBackdrop } from '../dialog.js'
 import AdvancedStats from './AdvancedStats.vue'
 import GenerationTable from './GenerationTable.vue'
@@ -396,7 +397,7 @@ onMounted(()=>dialog.value.showModal())
       <div class="library-tools"><input v-model="search" type="search" placeholder="Search name or seed" aria-label="Search runs by name or seed">
         <input ref="file" type="file" accept=".json,application/json" hidden @change="importSetup">
         <button class="secondary" @click="file.click()"><Upload :size="16"/> Import setup</button>
-        <button class="primary" @click="lab.openSettings({...starter(),name:'New experiment',seed:randomSeed()})">New experiment</button>
+        <button class="primary" @click="lab.openSettings({...withDefaultGenerationLength(starter()),name:'New experiment',seed:randomSeed()})">New experiment</button>
       </div>
       <p v-if="lab.libraryLoading" class="quiet" role="status">Loading saved runs…</p>
       <p v-else-if="lab.libraryError" class="issue" role="alert">{{ lab.libraryError }}</p>

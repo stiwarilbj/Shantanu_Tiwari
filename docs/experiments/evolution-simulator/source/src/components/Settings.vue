@@ -22,6 +22,7 @@ import StartingTerritories from './StartingTerritories.vue'
 import { forecastPreferences, maxForecastCycles, setForecastPreferences, validForecastCycles } from '../forecast-preferences.js'
 import { referenceTarget, setReferenceTarget } from '../reference-preferences.js'
 import { boardStyles, boardStyleRange, defaultBoardColors, defaultBoardStyles, setBoardStyles, setSpeciesColorOverride } from '../board-styles.js'
+import { generationLengthRange, generationPreferences, setGenerationLength } from '../generation-preferences.js'
 import { closeOnDialogBackdrop } from '../dialog.js'
 
 const lab = useLab()
@@ -83,6 +84,10 @@ const appearanceSpecies = computed(() => {
   return speciesWithEdits(rulesFor(setup, revisions, frame?.day ?? lab.viewing).species, frame?.speciesEdits)
 })
 const forecastCycles = ref(String(forecastPreferences.cycles))
+const defaultGenerationSeconds = computed({
+  get: () => generationPreferences.seconds,
+  set: value => setGenerationLength(value),
+})
 const forecastCyclesValid = computed(() => validForecastCycles(Number(forecastCycles.value)))
 function commitForecastCycles(event) {
   if (forecastCyclesValid.value) setForecastPreferences({ cycles: Number(forecastCycles.value) })
@@ -541,6 +546,9 @@ onMounted(()=>dialog.value.showModal())
             </template>
             <div v-else-if="group === 'duration'" class="advanced-block">
               <h3>Day length</h3>
+              <NumberField id="default-generation-length" v-model="defaultGenerationSeconds" label="Default time per generation"
+                :min="generationLengthRange.min" :max="generationLengthRange.max" :step="generationLengthRange.step"/>
+              <p class="quiet">New runs use fixed-length generations at this time. Existing runs keep their current settings.</p>
               <label v-if="draft.version >= SETTLED_RULE_VERSION" class="advanced-select">End each day
                 <select id="endMode" v-model="draft.endMode">
                   <option value="settled">When all blobs settle or die</option>

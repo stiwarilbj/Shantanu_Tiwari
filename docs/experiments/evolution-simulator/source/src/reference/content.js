@@ -306,6 +306,7 @@ export const groups = [
     title: 'Advanced · Run & charts',
     sections: [
       ['Settings → Advanced → Run & charts → Day length', [
+        ['Default time per generation', 'Choose the fixed length for new runs. This preference is saved in this browser; existing runs keep their own day length.'],
         ['End each day', 'When all blobs settle or die ends the day when no active creature remains. After a fixed time also sets a time limit.'],
         ['Seconds per day', 'Set a fixed day from 1–60 simulated seconds in tenths of a second. The 1, 5, 10, 20, 30, and 60 s buttons fill in common choices.'],
       ]],

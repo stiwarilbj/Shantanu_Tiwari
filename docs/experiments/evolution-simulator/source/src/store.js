@@ -8,6 +8,7 @@ import { DT, clamp } from './engine/geometry.js'
 import { deleteRun, indexLegacyRuns, readLibrary, readRun, saveRun, saveRunPair, summarizeRun } from './archive.js'
 import { adjacentFrameTime, prepareTrack, trackFrame } from './track.js'
 import { forgetProgress, readLivePoint, readViewPoint, rememberPoint } from './session-progress.js'
+import { withDefaultGenerationLength } from './generation-preferences.js'
 
 const createWorker = () => new Worker(new URL('./engine/worker.js', import.meta.url), { type: 'module' })
 const WORKER_STARTUP_TIMEOUT = 10_000
@@ -568,7 +569,7 @@ export const useLab = defineStore('lab', () => {
     const livePoint = found ? readLivePoint(found.id) : null
     const restoreDay = found && found.id === addressedId ? +address[2] : view?.day ?? null
     const restoreTime = view?.day === restoreDay ? view.time : undefined
-    await useRun(found ?? makeRun(starter()), { newRun: !found, restoreDay, restoreTime, livePoint, remember })
+    await useRun(found ?? makeRun(withDefaultGenerationLength(starter())), { newRun: !found, restoreDay, restoreTime, livePoint, remember })
   }
 
   async function init() {
