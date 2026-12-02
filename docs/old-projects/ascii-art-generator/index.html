@@ -1113,13 +1113,13 @@
 
         <div class="grid grid-cols-1 md:grid-cols-5 gap-6 flex-grow min-h-0">
 
-            <div class="settings-panel min-w-0 md:col-span-2 p-4 md:p-5 rounded-lg shadow-md space-y-4 overflow-y-auto">
+            <div class="settings-panel min-w-0 md:col-span-2 p-5 md:p-6 rounded-lg shadow-md space-y-5 overflow-y-auto">
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3">
-                    <h2 class="text-lg font-semibold mb-2">Appearance</h2>
-                    <div class="space-y-2">
+                <div class="settings-section border-b dark:border-gray-700 pb-4">
+                    <h2 class="text-lg font-semibold mb-3">Appearance</h2>
+                    <div class="space-y-3">
                         <label for="theme" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Interface theme</label>
-                        <select id="theme" name="theme" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                        <select id="theme" name="theme" class="mt-2 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="light">Light</option>
                             <option value="dark">Dark</option>
                         </select>
@@ -1130,13 +1130,13 @@
                     </div>
                 </div>
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3">
-                    <h2 class="text-lg font-semibold mb-2">Source image</h2>
+                <div class="settings-section border-b dark:border-gray-700 pb-4">
+                    <h2 class="text-lg font-semibold mb-3">Source image</h2>
                     <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Image file</label>
                     <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
-                           class="mt-1 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
+                           class="mt-2 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
                     >
-                    <div id="sourcePreviewFrame" class="source-preview-frame is-empty mt-3">
+                    <div id="sourcePreviewFrame" class="source-preview-frame is-empty mt-4">
                         <img id="preview" alt="Source image preview">
                         <div class="source-empty-state" aria-hidden="true">
                             <svg class="source-empty-icon" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.7" fill="currentColor"/><path d="m5 17 4.8-4.8a1.7 1.7 0 0 1 2.4 0l1.1 1.1 1.5-1.5a1.7 1.7 0 0 1 2.4 0L20 15.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1146,35 +1146,35 @@
                     </div>
                 </div>
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-3">
-                    <h2 class="text-lg font-semibold mb-2">Image adjustments</h2>
+                <div class="settings-section border-b dark:border-gray-700 pb-4 space-y-4">
+                    <h2 class="text-lg font-semibold mb-3">Image adjustments</h2>
                     <div>
                         <label for="outputWidth" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Output width (characters)</span>
                             <input type="number" id="outputWidthInput" name="outputWidthInput" min="10" max="500" step="10" value="100" class="slider-value-input">
                         </label>
-                        <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" step="10" value="100" class="mt-1 w-full">
+                        <input type="range" id="outputWidth" name="outputWidth" min="10" max="500" step="10" value="100" class="mt-2 w-full">
                     </div>
                      <div>
                          <label for="brightness" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Brightness</span>
                             <input type="number" id="brightnessInput" name="brightnessInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
-                        <input type="range" id="brightness" name="brightness" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
+                        <input type="range" id="brightness" name="brightness" min="-100" max="100" step="10" value="0" class="mt-2 w-full">
                     </div>
                     <div>
                         <label for="contrast" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Contrast</span>
                             <input type="number" id="contrastInput" name="contrastInput" min="-100" max="100" step="10" value="0" class="slider-value-input">
                         </label>
-                        <input type="range" id="contrast" name="contrast" min="-100" max="100" step="10" value="0" class="mt-1 w-full">
+                        <input type="range" id="contrast" name="contrast" min="-100" max="100" step="10" value="0" class="mt-2 w-full">
                     </div>
                     <div>
                          <label for="blur" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Blur (px)</span>
                             <input type="number" id="blurInput" name="blurInput" min="0" max="3" step="0.1" value="0" class="slider-value-input">
                         </label>
-                        <input type="range" id="blur" name="blur" min="0" max="3" value="0" step="0.1" class="mt-1 w-full">
+                        <input type="range" id="blur" name="blur" min="0" max="3" value="0" step="0.1" class="mt-2 w-full">
                     </div>
                     <div class="flex items-center">
                         <input id="invertColors" name="invertColors" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 border-gray-300 dark:border-gray-600 rounded">
@@ -1190,17 +1190,17 @@
                         </span>
                         <span class="advanced-chevron" aria-hidden="true"></span>
                     </summary>
-                    <div class="advanced-settings-content space-y-4">
+                    <div class="advanced-settings-content space-y-5">
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Dithering</h2>
+                <div class="settings-section border-b dark:border-gray-700 pb-4 space-y-3">
+                    <h2 class="text-lg font-semibold mb-3">Dithering</h2>
                     <div class="flex items-center">
                         <input id="enableDithering" name="enableDithering" type="checkbox" class="h-4 w-4 text-blue-600 dark:text-blue-500 border-gray-300 dark:border-gray-600 rounded">
                         <label for="enableDithering" class="ml-2 block text-sm text-gray-900 dark:text-gray-200">Add dithering for smoother tone steps</label>
                     </div>
                     <div>
                         <label for="ditherAlgorithm" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Dithering method</label>
-                        <select id="ditherAlgorithm" name="ditherAlgorithm" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md disabled:opacity-50" disabled>
+                        <select id="ditherAlgorithm" name="ditherAlgorithm" class="mt-2 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md disabled:opacity-50" disabled>
                             <option value="floyd">Floyd–Steinberg</option>
                             <option value="atkinson">Atkinson</option>
                             <option value="noise">Noise</option>
@@ -1209,12 +1209,12 @@
                     </div>
                 </div>
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Character style</h2>
+                <div class="settings-section border-b dark:border-gray-700 pb-4 space-y-3">
+                    <h2 class="text-lg font-semibold mb-3">Character style</h2>
                     <p class="character-ramp-help">Choose a ready-made shading style or create a character ramp. Darker pixels use the characters on the left; brighter pixels use the characters on the right.</p>
                     <div>
                             <label for="charSet" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Shading preset</label>
-                        <select id="charSet" name="charSet" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                        <select id="charSet" name="charSet" class="mt-2 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="detailed">Detailed ASCII</option>
                             <option value="standard">Standard ASCII</option>
                             <option value="blocks">Block shading</option>
@@ -1236,32 +1236,32 @@
                         <input id="reverseCharRamp" name="reverseCharRamp" type="checkbox" class="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded">
                         <span><span class="font-medium">Reverse brightness mapping</span><span class="character-ramp-help block">Use light characters for dark pixels and dark characters for bright pixels.</span></span>
                     </label>
-                    <div id="manualCharsetInput" class="hidden space-y-2 rounded-lg border border-blue-100 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-900/30">
+                    <div id="manualCharsetInput" class="hidden space-y-3 rounded-lg border border-blue-100 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-900/30">
                         <label for="manualChars" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Your characters, darkest to lightest:</label>
-                        <input type="text" id="manualChars" name="manualChars" aria-describedby="manualCharsHelp manualCharsError" class="mt-1 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
+                        <input type="text" id="manualChars" name="manualChars" aria-describedby="manualCharsHelp manualCharsError" class="mt-2 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
                         <p id="manualCharsHelp" class="character-ramp-help">Type or paste a sequence. Spaces are allowed, and repeated characters give that tone more weight.</p>
                         <p id="manualCharsError" class="character-ramp-error hidden" aria-live="polite">Add at least two characters to make a usable ramp.</p>
                     </div>
                     <button type="button" id="customizeCharRamp" class="character-ramp-customize">Customize this preset</button>
                 </div>
 
-                <div class="settings-section border-b dark:border-gray-700 pb-3 space-y-2">
-                    <h2 class="text-lg font-semibold mb-2">Edge detection</h2>
+                <div class="settings-section border-b dark:border-gray-700 pb-4 space-y-3">
+                    <h2 class="text-lg font-semibold mb-3">Edge detection</h2>
                      <div>
                         <label for="edgeDetection" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Edge treatment</label>
-                        <select id="edgeDetection" name="edgeDetection" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                        <select id="edgeDetection" name="edgeDetection" class="mt-2 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="none">Off</option>
                             <option value="sobel">Sobel edge map</option>
                             </select>
                     </div>
-                    <div id="sobelOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
+                    <div id="sobelOptions" class="hidden space-y-3 mt-2 border-t dark:border-gray-700 pt-3">
                         <label for="sobelThreshold" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Sobel threshold</span>
                             <input type="number" id="sobelThresholdInput" name="sobelThresholdInput" min="0" max="255" value="50" class="slider-value-input">
                         </label>
                         <input type="range" id="sobelThreshold" name="sobelThreshold" min="0" max="255" value="50" class="w-full">
                     </div>
-                    <div id="dogOptions" class="hidden space-y-2 mt-2 border-t dark:border-gray-700 pt-3">
+                    <div id="dogOptions" class="hidden space-y-3 mt-2 border-t dark:border-gray-700 pt-3">
                          <label for="dogThreshold" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>DoG threshold</span>
                              <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
@@ -1271,25 +1271,25 @@
                     </div>
                 </div>
 
-                <div class="settings-section pb-3 space-y-3">
-                     <h2 class="text-lg font-semibold mb-2">Preview settings</h2>
+                <div class="settings-section pb-4 space-y-4">
+                     <h2 class="text-lg font-semibold mb-3">Preview settings</h2>
                     <div>
                         <label for="zoom" class="slider-value-row flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                             <span>Preview zoom</span>
                              <input type="number" id="zoomInput" name="zoomInput" min="10" max="300" step="10" value="100" class="slider-value-input">
                         </label>
-                        <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-1 w-full">
+                        <input type="range" id="zoom" name="zoom" min="10" max="300" value="100" step="10" class="mt-2 w-full">
                     </div>
                     <div>
                         <label for="characterProportions" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Output proportions</label>
-                        <select id="characterProportions" name="characterProportions" class="mt-1 block w-full pl-3 pr-10 py-2 text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md">
+                        <select id="characterProportions" name="characterProportions" class="mt-2 block w-full pl-3 pr-10 py-2 text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-md">
                             <option value="0.45">Compact — fewer rows</option>
                             <option value="0.6" selected>Balanced — recommended</option>
                             <option value="0.8">Tall — more rows</option>
                         </select>
                         <p class="character-ramp-help mt-1">Adjusts the output height while keeping its width unchanged.</p>
                     </div>
-                    <div class="space-y-2 rounded-lg border border-blue-100 bg-white/60 p-3 dark:border-slate-600 dark:bg-slate-900/25">
+                    <div class="space-y-3 rounded-lg border border-blue-100 bg-white/60 p-3 dark:border-slate-600 dark:bg-slate-900/25">
                         <div>
                             <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-200">Image orientation</h3>
                             <p class="character-ramp-help">Flip the generated art without changing your original image.</p>
