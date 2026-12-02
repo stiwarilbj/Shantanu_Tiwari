@@ -15,9 +15,9 @@
 
 .site-nav .nav-panel {
   position: absolute;
-  inset: 100% auto auto 0;
-  inline-size: max-content;
-  max-inline-size: calc(100vw - 2 * var(--nav-gutter));
+  inset: 100% 0 auto;
+  inline-size: auto;
+  max-inline-size: none;
   max-block-size: calc(100vh - var(--nav-height));
   max-block-size: calc(100dvh - var(--nav-height));
   overflow-y: auto;

@@ -114,6 +114,7 @@
 }
 
 :where(.site-nav) .nav-menu {
+  position: relative;
   display: flex;
   flex: 0 1 var(--nav-menu-width);
 }
