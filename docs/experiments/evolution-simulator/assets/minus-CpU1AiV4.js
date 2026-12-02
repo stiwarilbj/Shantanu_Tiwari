@@ -1,1 +1,0 @@
-import{m as e}from"./index-Cp71tEby.js";var t=e(`minus`,[[`path`,{d:`M5 12h14`,key:`1ays0h`}]]);export{t};

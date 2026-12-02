@@ -2,7 +2,7 @@ import { reactive, readonly } from 'vue'
 
 const storageKey = 'evolution-simulator:board-styles'
 export const boardStyleRange = { min: 50, max: 200, step: 5 }
-export const defaultBoardStyles = { blobSize: 160, foodSize: 150, foodColor: '#83a51e' }
+export const defaultBoardStyles = { blobSize: 190, foodSize: 180, foodColor: '#83a51e' }
 export const defaultBoardColors = {
   surfaceColor: '#ffffff', refugeColor: '#e5e5e5', baseColor: '#aaaaaa',
   backdropColor: '#242424', refugeOutlineColor: '#6c847c',
@@ -15,8 +15,8 @@ function validSize(value) {
   return Number.isInteger(value) && value >= min && value <= max && (value - min) % step === 0
 }
 
-const storedSize = (value, previousDefault, nextDefault) =>
-  validSize(value) ? (value === previousDefault ? nextDefault : value) : nextDefault
+const storedSize = (value, previousDefaults, nextDefault) =>
+  validSize(value) ? (previousDefaults.includes(value) ? nextDefault : value) : nextDefault
 
 function readStyles() {
   try {
@@ -28,8 +28,8 @@ function readStyles() {
 
 const saved = readStyles()
 const styles = reactive({
-  blobSize: storedSize(saved.blobSize, 115, defaultBoardStyles.blobSize),
-  foodSize: storedSize(saved.foodSize, 75, defaultBoardStyles.foodSize),
+  blobSize: storedSize(saved.blobSize, [115, 160], defaultBoardStyles.blobSize),
+  foodSize: storedSize(saved.foodSize, [75, 150], defaultBoardStyles.foodSize),
   ...Object.fromEntries(Object.entries(colorDefaults).map(([key, fallback]) =>
     [key, validColor(saved[key]) ? saved[key].toLowerCase() : fallback])),
 })
