@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { Aperture, BatteryMedium, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis,
+import { Aperture, BatteryMedium, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, FolderOpen,
   Eye, FastForward, Layers, Pause, Play, Plus, Rabbit, RotateCcw, Save, StepBack, StepForward, Utensils, Video, X } from 'lucide-vue-next'
 import { useLab } from '../store.js'
 import { useOutsideClick } from '../use-outside-click.js'
@@ -341,13 +341,39 @@ defineExpose({ select, overhead })
           :disabled="!canContinueThrough && !lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
       </div>
       <div class="player-actions">
-        <button class="quick" :disabled="!!lab.extinctDay && !lab.batch" @click="lab.modal=lab.batch ? 'quick-progress' : 'quick'"><FastForward :size="15" fill="currentColor"/>{{ quickLabel }}</button>
-        <button ref="playbackActions" class="icon" data-world-tool aria-label="Playback actions" :aria-expanded="tool==='player'" @click="toggle('player')"><Ellipsis :size="20"/></button>
+        <button class="quick" type="button" :aria-label="quickLabel==='Progress' ? 'View quick simulation progress' : 'Start a quick simulation'"
+          :title="quickLabel==='Progress' ? 'Quick simulation progress' : 'Quick simulation'"
+          :disabled="!!lab.extinctDay && !lab.batch" @click="lab.modal=lab.batch ? 'quick-progress' : 'quick'">
+          <FastForward :size="15" fill="currentColor"/><span class="quick-full-label">{{ quickLabel }}</span>
+          <span class="quick-short-label">{{ quickLabel === 'Progress' ? 'Progress' : 'Quick' }}</span>
+        </button>
+        <div class="world-actions" role="group" aria-label="World actions">
+          <button class="world-action save-world-action" type="button" aria-label="Save world" title="Save world" aria-haspopup="dialog"
+            @click="lab.modal='save'; tool=null"><Save :size="14" aria-hidden="true"/><span aria-hidden="true">Save</span></button>
+          <button class="world-action load-world-action" type="button" aria-label="Load world" title="Load world" aria-haspopup="dialog"
+            @click="lab.modal='library'; tool=null"><FolderOpen :size="14" aria-hidden="true"/><span aria-hidden="true">Load</span></button>
+          <button class="world-action reset-world-action" type="button" aria-label="Reset world" title="Reset world" aria-haspopup="dialog"
+            :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null">
+            <RotateCcw :size="14" aria-hidden="true"/><span aria-hidden="true">Reset</span>
+          </button>
+        </div>
+        <button ref="playbackActions" class="icon more-actions-trigger" data-world-tool aria-label="More playback actions"
+          :title="tool==='player' ? 'Close more actions' : 'More playback actions'" :aria-expanded="tool==='player'" @click="toggle('player')">
+          <Ellipsis :size="18" aria-hidden="true"/><span>More</span>
+        </button>
         <button ref="speedButton" type="button" class="rate-trigger" data-world-tool aria-label="Viewing speed" :aria-description="'Current speed '+rateText"
           :aria-expanded="tool==='rate'" :aria-controls="tool==='rate' ? 'speed-controls' : undefined"
           @click="toggle('rate')">
           {{ rateText }} <ChevronDown :size="12" aria-hidden="true"/>
         </button>
+        <div v-if="tool==='player'" class="pop player-menu" data-world-tool>
+          <div class="player-menu-heading"><strong>More actions</strong><small>Playback and simulation tools</small></div>
+          <button :disabled="!canAdvanceDay" @click="endDay">{{ lab.replay ? 'Go to end' : 'Finish Day' }}</button>
+          <button :disabled="!lab.canStep" @click="lab.stepOnce(); tool=null">Step one tick</button>
+          <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
+          <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
+          <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
+        </div>
       </div>
       <div v-if="tool==='rate'" id="speed-controls" class="pop rate-panel" data-world-tool>
         <div class="rate-heading">
@@ -359,16 +385,6 @@ defineExpose({ select, overhead })
         </div>
         <input id="play-rate" v-model.number="lab.rate" type="range" min="0" max="12" aria-label="Viewing speed multiplier" :aria-valuetext="rateText">
         <div class="rate-ticks" aria-hidden="true"><span>0.125×</span><span>1×</span><span>8×</span></div>
-      </div>
-      <div v-if="tool==='player'" class="pop player-menu" data-world-tool>
-        <button :disabled="!canAdvanceDay" @click="endDay">{{ lab.replay ? 'Go to end' : 'Finish Day' }}</button>
-        <button :disabled="!lab.canStep" @click="lab.stepOnce(); tool=null">Step one tick</button>
-        <button :disabled="!lab.canOpenTraitAdjustment" @click="lab.openTraitAdjustment(); tool=null">Adjust living traits</button>
-        <button v-if="lab.completed" @click="lab.openDay(lab.completed); tool=null">Go to frontier</button>
-        <button v-if="lab.replay && lab.canEnterLive" @click="lab.goLive(); tool=null">Back to Live</button>
-        <button type="button" @click="lab.modal='save'; tool=null"><Save :size="14" aria-hidden="true"/> Save World</button>
-        <button type="button" @click="lab.modal='library'; tool=null">Load World</button>
-        <button :disabled="lab.adjustingTraits || lab.branchPreparing!=null" @click="lab.modal='reset-world'; tool=null"><RotateCcw :size="14" aria-hidden="true"/> Reset World</button>
       </div>
       <aside v-if="details" ref="detailsPanel" class="details" aria-label="Creature details">
         <header><strong>{{ visible ? (species?.name+' · #'+visible.id) : 'Creatures' }}</strong><button class="icon" aria-label="Close creature details" @click="details=false"><X :size="19"/></button></header>
