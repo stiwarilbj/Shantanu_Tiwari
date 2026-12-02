@@ -158,7 +158,13 @@ function finishSeek() {
   if (wasPlaying.value && lab.frame.time < lab.displayDuration) lab.play()
   wasPlaying.value = false
 }
-function fit() { camera.value='board'; lab.following=false; board.value?.fit(); tool.value=null }
+async function fit() {
+  camera.value='board'
+  lab.following=false
+  await nextTick()
+  board.value?.fit()
+  tool.value=null
+}
 async function fullscreen() {
   tool.value=null
   try {
@@ -262,6 +268,7 @@ defineExpose({ select, overhead })
           @click="tool = tool==='layers' || tool==='layer-options' ? null : 'layers'"><Layers :size="23"/></button>
         <button class="icon" aria-label="Follow creature" :aria-pressed="lab.following"
           :disabled="lab.loading || !lab.frame || (!living.length && !lab.following)" @click="follow"><Video :size="23"/></button>
+        <button class="icon" type="button" aria-label="Reset view" title="Reset view" @click="fit"><RotateCcw :size="19"/></button>
         <button ref="viewButton" class="icon view-menu-button" data-world-tool aria-label="View options" :aria-expanded="tool==='view'" @click="toggle('view')"><Ellipsis :size="21"/></button>
       </div>
       <div v-if="tool==='layers'" class="layer-panel pop" role="group" aria-label="Layer controls" data-world-tool>
@@ -278,7 +285,7 @@ defineExpose({ select, overhead })
       </div>
       <div v-if="tool==='view' || tool==='layer-options'" class="pop view-menu" data-world-tool>
         <template v-if="tool==='view'">
-          <button @click="fit">Fit board</button>
+          <button @click="fit">Reset view</button>
           <button @click="camera='overhead'; lab.following=false; tool=null">Overhead <span v-if="camera==='overhead'">✓</span></button>
           <button @click="fullscreen">{{ fullscreenActive ? 'Exit full screen' : 'Full screen' }}</button>
           <button @click="details=!details; tool=null">Creatures</button>
