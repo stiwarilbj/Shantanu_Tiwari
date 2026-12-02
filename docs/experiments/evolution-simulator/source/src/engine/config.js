@@ -159,7 +159,7 @@ export function starter(version = VERSION) {
     version, name: 'Starter field', days: 50, endMode: 'settled', duration: 100, seed: 18, food: 50,
     mode: 'prepare', predation: true, sameSpecies: true, stride: 'linked', metabolism: 'walkthrough',
     plantReward: 0, preyReward: 0, schedule: [], scheduleMode: 'constant',
-    species: [speciesTemplate('blue', 'Blue', PALETTE[0], 50, true, version),
+    species: [speciesTemplate('blue', 'Blue', PALETTE[0], 10, true, version),
       { ...speciesTemplate('orange', 'Orange', PALETTE[1], 10, false, version), sense: 50 },
       { ...speciesTemplate('pink', 'Pink', PALETTE[2], 10, false, version), speed: 9, size: 9 }]
   })
