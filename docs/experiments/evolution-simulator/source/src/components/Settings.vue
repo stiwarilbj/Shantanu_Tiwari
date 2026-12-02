@@ -23,6 +23,7 @@ import { forecastPreferences, maxForecastCycles, setForecastPreferences, validFo
 import { referenceTarget, setReferenceTarget } from '../reference-preferences.js'
 import { boardStyles, boardStyleRange, defaultBoardColors, defaultBoardStyles, setBoardStyles, setSpeciesColorOverride } from '../board-styles.js'
 import { generationLengthRange, generationPreferences, setGenerationLength } from '../generation-preferences.js'
+import { replayPreferences, replayStepRange, setReplayStep } from '../replay-preferences.js'
 import { closeOnDialogBackdrop } from '../dialog.js'
 
 const lab = useLab()
@@ -87,6 +88,10 @@ const forecastCycles = ref(String(forecastPreferences.cycles))
 const defaultGenerationSeconds = computed({
   get: () => generationPreferences.seconds,
   set: value => setGenerationLength(value),
+})
+const replayStepSeconds = computed({
+  get: () => replayPreferences.seconds,
+  set: value => setReplayStep(value),
 })
 const forecastCyclesValid = computed(() => validForecastCycles(Number(forecastCycles.value)))
 function commitForecastCycles(event) {
@@ -549,6 +554,10 @@ onMounted(()=>dialog.value.showModal())
               <NumberField id="default-generation-length" v-model="defaultGenerationSeconds" label="Default time per generation"
                 :min="generationLengthRange.min" :max="generationLengthRange.max" :step="generationLengthRange.step"/>
               <p class="quiet">New runs use fixed-length generations at this time. Existing runs keep their current settings.</p>
+              <h3>Replay stepping</h3>
+              <NumberField id="replay-step-seconds" v-model="replayStepSeconds" label="Time per replay step (seconds)"
+                :min="replayStepRange.min" :max="replayStepRange.max" :step="replayStepRange.step"/>
+              <p class="quiet">Previous and next buttons move by this much simulation time, across completed generations when needed.</p>
               <label v-if="draft.version >= SETTLED_RULE_VERSION" class="advanced-select">End each day
                 <select id="endMode" v-model="draft.endMode">
                   <option value="settled">When all blobs settle or die</option>

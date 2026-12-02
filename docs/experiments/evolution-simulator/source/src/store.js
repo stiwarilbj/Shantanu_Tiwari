@@ -6,9 +6,10 @@ import { validSpeciesHistory } from './engine/species-actions.js'
 import { validTraitAdjustment } from './engine/trait-adjustments.js'
 import { DT, clamp } from './engine/geometry.js'
 import { deleteRun, indexLegacyRuns, readLibrary, readRun, saveRun, saveRunPair, summarizeRun } from './archive.js'
-import { adjacentFrameTime, prepareTrack, trackFrame } from './track.js'
+import { prepareTrack, trackFrame } from './track.js'
 import { forgetProgress, readLivePoint, readViewPoint, rememberPoint } from './session-progress.js'
 import { withDefaultGenerationLength } from './generation-preferences.js'
+import { replayPreferences } from './replay-preferences.js'
 
 const createWorker = () => new Worker(new URL('./engine/worker.js', import.meta.url), { type: 'module' })
 const WORKER_STARTUP_TIMEOUT = 10_000
@@ -148,7 +149,7 @@ export const useLab = defineStore('lab', () => {
   })
   let writer, ticket = 0, cache = new Map(), track, epoch = 0, finishConnection
   const pendingTracks = new Map()
-  let runRequest = 0, request = 0, batchViewRequest = 0
+  let runRequest = 0, request = 0, batchViewRequest = 0, replayStepToken = 0
   let playThroughRequest = null
   let requestedDawn = false, autoPrepare = false, restorePlay = false, adjustmentTimer
   let cursor = 0, previous = 0, remainder = 0, renderAt = 0
@@ -671,6 +672,7 @@ export const useLab = defineStore('lab', () => {
   }
 
   function cancelReplay() {
+    replayStepToken++
     ++request
     waitingDay.value = null
     playThroughRequest = null
@@ -694,6 +696,7 @@ export const useLab = defineStore('lab', () => {
 
   async function openDay(day, time = 0, resume = false) {
     if (!run.value || !Number.isInteger(day) || day < 1 || day > completed.value) return false
+    replayStepToken++
     const value = run.value
     stopPlayback()
     const token = ++request
@@ -718,6 +721,7 @@ export const useLab = defineStore('lab', () => {
 
   function retryReplay() {
     const failure = replayFailure.value
+    if (failure?.step) return stepReplayFrame(failure.step.direction, failure.step.seconds)
     if (failure) return openDay(failure.day, failure.time, failure.resume)
   }
 
@@ -774,10 +778,63 @@ export const useLab = defineStore('lab', () => {
     rememberView()
   }
 
-  function stepReplayFrame(direction) {
-    if (!replay.value || loading.value || playing.value || !track) return
+  async function stepReplayFrame(direction, seconds = replayPreferences.seconds) {
+    if (!replay.value || loading.value || playing.value || !track || ![-1,1].includes(direction)) return false
+    const stepSeconds = Number(seconds)
+    if (!Number.isFinite(stepSeconds) || stepSeconds < .5 || stepSeconds > 100) return false
+    const value = run.value
+    const token = ++replayStepToken
+    const current = () => replayStepToken === token && run.value?.id === value.id
     stopPlayback()
-    seek(adjacentFrameTime(track, frame.value.time, direction))
+    replayFailure.value = null
+    let day = track.day, position = cursor, currentTrack = track, duration = track.duration
+    let remaining = stepSeconds
+    const epsilon = 1e-8
+    const loadDay = async targetDay => {
+      replayDay.value = targetDay
+      try { return await getTrack(value, targetDay) }
+      finally { if (current()) replayDay.value = null }
+    }
+    try {
+      while (remaining > epsilon) {
+        if (!current()) return false
+        const available = direction > 0 ? duration - position : position
+        if (remaining < available - epsilon) {
+          if (!currentTrack) currentTrack = await loadDay(day)
+          if (!current()) return false
+          showReplay(currentTrack, clamp(position + direction * remaining, 0, duration), false)
+          return true
+        }
+        remaining = Math.max(0, remaining - available)
+        const nextDay = day + direction
+        if (nextDay < 1 || nextDay > completed.value) {
+          if (!currentTrack) currentTrack = await loadDay(day)
+          if (!current()) return false
+          showReplay(currentTrack, direction > 0 ? duration : 0, false)
+          return true
+        }
+        day = nextDay
+        currentTrack = await loadDay(day)
+        if (!current()) return false
+        duration = currentTrack.duration
+        position = direction > 0 ? 0 : duration
+        if (remaining <= epsilon) {
+          showReplay(currentTrack, position, false)
+          return true
+        }
+      }
+      return false
+    } catch {
+      if (current()) replayFailure.value = {
+        day,
+        time: position,
+        resume: false,
+        step: { direction, seconds: stepSeconds },
+      }
+      return false
+    } finally {
+      if (current()) replayDay.value = null
+    }
   }
 
   function play() {

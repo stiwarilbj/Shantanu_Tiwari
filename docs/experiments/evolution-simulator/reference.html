@@ -699,8 +699,10 @@ Drag the bar or use the arrow keys to seek in a recorded day
 During live play it shows progress through the day</dd>
             </div>
             <div class="reference-entry">
-              <dt>Previous frame and Next frame</dt>
-              <dd>While a replay is paused, move backward or forward by one recorded frame</dd>
+              <dt>Previous replay step and Next replay step</dt>
+              <dd>While paused, move by the selected replay step size
+A step can cross between completed generations
+Set it under Settings → Advanced → Run &amp; charts → Day length</dd>
             </div>
             <div class="reference-entry">
               <dt>Playback actions → Finish Day or Go to end</dt>
@@ -1532,6 +1534,12 @@ The movement energy cost stays the same</dd>
               <dt>Default time per generation</dt>
               <dd>Choose the fixed length for new runs
 This preference is saved in this browser; existing runs keep their own day length</dd>
+            </div>
+            <div class="reference-entry">
+              <dt>Time per replay step</dt>
+              <dd>Choose 0.5–100 seconds per click for the previous and next replay buttons
+The default is 2.5 seconds, and longer steps can skip across completed generations
+This preference is saved in this browser</dd>
             </div>
             <div class="reference-entry">
               <dt>End each day</dt>

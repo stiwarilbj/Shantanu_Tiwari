@@ -5,6 +5,7 @@ import { Aperture, BatteryMedium, ChevronDown, ChevronLeft, ChevronRight, Chevro
 import { useLab } from '../store.js'
 import { useOutsideClick } from '../use-outside-click.js'
 import { boardStyles, defaultBoardColors } from '../board-styles.js'
+import { replayPreferences } from '../replay-preferences.js'
 import { STATES } from '../engine/simulation.js'
 import { foodSupplyForDay, rulesFor, usesWalkthroughForaging } from '../engine/config.js'
 import { DECISION, tracksForagingDecisions } from '../engine/foraging-decisions.js'
@@ -114,6 +115,7 @@ const living = computed(() => lab.frame?.blobs.filter(b => b.alive) ?? [])
 const speedRange = computed(() => layers.value.speed ? runSpeedRange(lab.run) : undefined)
 const quickLabel = computed(() => lab.batch && lab.batch.label !== 'Preparing' ? 'Progress' : 'Quick Sim')
 const replayCanSeek = computed(() => lab.replay && !lab.loading)
+const replayStepLabel = computed(() => format(replayPreferences.seconds, 1).replace(/\.0$/, ''))
 const canAdvanceDay = computed(() => !!lab.frame && !lab.dayEnded && !lab.loading && (lab.replay || lab.canEnterLive))
 const canContinueThrough = computed(() => !!lab.batch || lab.canEnterLive || lab.replay && lab.viewing < lab.completed)
 function select(id) {
@@ -425,11 +427,13 @@ defineExpose({ select, overhead })
           @pointerdown="startSeek" @pointerup="finishSeek" @pointercancel="finishSeek" @input="lab.seek(Number($event.target.value))">
         <span v-else-if="lab.displayDuration != null" role="progressbar" aria-label="Current day elapsed" :aria-valuenow="lab.frame?.time ?? 0" :aria-valuemax="lab.displayDuration"></span>
       </div>
-      <div v-if="replayCanSeek" class="frame-controls" role="group" aria-label="Replay frame controls">
-        <button type="button" class="icon" aria-label="Previous frame" :disabled="lab.playing || !lab.frame?.time" @click="lab.stepReplayFrame(-1)">
+      <div v-if="replayCanSeek" class="frame-controls" role="group" aria-label="Replay step controls">
+        <button type="button" class="icon" :aria-label="'Previous replay step, '+replayStepLabel+' seconds'"
+          :title="'Back '+replayStepLabel+' seconds'" :disabled="lab.playing || (!lab.frame?.time && lab.viewing<=1)" @click="lab.stepReplayFrame(-1)">
           <StepBack :size="18" aria-hidden="true"/>
         </button>
-        <button type="button" class="icon" aria-label="Next frame" :disabled="lab.playing || lab.dayEnded" @click="lab.stepReplayFrame(1)">
+        <button type="button" class="icon" :aria-label="'Next replay step, '+replayStepLabel+' seconds'"
+          :title="'Forward '+replayStepLabel+' seconds'" :disabled="lab.playing || (lab.dayEnded && lab.viewing>=lab.completed)" @click="lab.stepReplayFrame(1)">
           <StepForward :size="18" aria-hidden="true"/>
         </button>
       </div>

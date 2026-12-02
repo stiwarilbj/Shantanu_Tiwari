@@ -86,7 +86,7 @@ export const groups = [
         ['Add generations', 'At the last scheduled day, use the button above the playback controls to give the same run more days. Select Add and play to start the next unfinished day.'],
         ['Viewing speed', 'Open the clock or multiplier button beside Quick Sim. Pick 1×, 2×, 4×, or 8×, or use the slider for a speed from 0.125× to 8×. This changes playback speed for live days and replays.'],
         ['Replay time', 'The clock shows seconds elapsed and the day’s total length when known. Drag the bar or use the arrow keys to seek in a recorded day. During live play it shows progress through the day.'],
-        ['Previous frame and Next frame', 'While a replay is paused, move backward or forward by one recorded frame.'],
+        ['Previous replay step and Next replay step', 'While paused, move by the selected replay step size. A step can cross between completed generations. Set it under Settings → Advanced → Run & charts → Day length.'],
         ['Playback actions → Finish Day or Go to end', 'Finish simulating the current live generation or jump to the final frame of a replay.'],
         ['Playback actions → Step one tick', 'Advance by a single simulation step.'],
         ['Playback actions → Adjust living traits', 'Pause at the live position and open a preview of trait changes for the creatures you choose.'],
@@ -308,6 +308,7 @@ export const groups = [
     sections: [
       ['Settings → Advanced → Run & charts → Day length', [
         ['Default time per generation', 'Choose the fixed length for new runs. This preference is saved in this browser; existing runs keep their own day length.'],
+        ['Time per replay step', 'Choose 0.5–100 seconds per click for the previous and next replay buttons. The default is 2.5 seconds, and longer steps can skip across completed generations. This preference is saved in this browser.'],
         ['End each day', 'When all blobs settle or die ends the day when no active creature remains. After a fixed time also sets a time limit.'],
         ['Seconds per day', 'Set a fixed day from 1–60 simulated seconds in tenths of a second. The 1, 5, 10, 20, 30, and 60 s buttons fill in common choices.'],
       ]],
