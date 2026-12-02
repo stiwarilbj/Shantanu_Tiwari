@@ -4038,6 +4038,144 @@
         #advanced-dialog:not([open]) {
             display: none;
         }
+
+        /* Keep the setup and status cards usable in compact portrait windows. */
+        @media (max-width: 35rem) and (max-height: 38rem) {
+            .start-screen {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-areas:
+                    "intro intro"
+                    "rules advanced"
+                    "difficulties difficulties";
+                align-content: start;
+                gap: 0.2rem;
+                padding: 0.4rem;
+            }
+
+            .start-intro {
+                grid-area: intro;
+            }
+
+            .start-intro .panel-eyebrow,
+            .start-intro > p:last-child {
+                display: none;
+            }
+
+            .start-intro h2 {
+                margin: 0;
+                font-size: 0.8rem;
+                line-height: 1.1;
+            }
+
+            .rules-toggle,
+            .advanced-toggle {
+                min-inline-size: 0;
+                min-block-size: 1.4rem;
+                align-self: stretch;
+                justify-self: stretch;
+                padding: 0.12rem 0.2rem;
+                font-size: 0.5rem;
+                line-height: 1.1;
+                text-align: center;
+                white-space: normal;
+            }
+
+            .rules-toggle {
+                grid-area: rules;
+            }
+
+            .advanced-toggle {
+                grid-area: advanced;
+            }
+
+            .difficulty-options {
+                grid-area: difficulties;
+                gap: 0.12rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 1.45rem;
+                gap: 0.25rem;
+                padding: 0.12rem 0.25rem;
+            }
+
+            .difficulty-index {
+                inline-size: 1.05rem;
+                block-size: 1.05rem;
+                font-size: 0.46rem;
+            }
+
+            .difficulty-name {
+                font-size: 0.62rem;
+            }
+
+            .difficulty-meta {
+                display: none;
+            }
+        }
+
+        /* Put compact actions on one row so the status card cannot run offscreen. */
+        @media (max-width: 35rem) and (max-height: 25rem) {
+            .start-screen {
+                grid-template-areas:
+                    "rules advanced"
+                    "difficulties difficulties";
+                gap: 0.08rem;
+                padding: 0.18rem;
+            }
+
+            .start-intro {
+                display: none;
+            }
+
+            .rules-toggle,
+            .advanced-toggle {
+                min-block-size: 1.05rem;
+                padding: 0.04rem 0.08rem;
+                font-size: 0.4rem;
+            }
+
+            .difficulty-options {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.05rem;
+            }
+
+            .difficulty-btn {
+                min-block-size: 0.95rem;
+                justify-content: center;
+                gap: 0;
+                padding: 0.02rem;
+            }
+
+            .difficulty-topline {
+                display: none;
+            }
+
+            .difficulty-copy {
+                display: block;
+                text-align: center;
+            }
+
+            .difficulty-name {
+                font-size: 0.42rem;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .game-actions {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.06rem;
+            }
+
+            .game-action {
+                min-block-size: 1rem;
+                padding: 0.04rem;
+                font-size: 0.38rem;
+                line-height: 1.05;
+                white-space: normal;
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
