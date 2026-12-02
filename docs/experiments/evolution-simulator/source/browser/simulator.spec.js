@@ -42,7 +42,7 @@ async function fixedDay(page, seconds = '10') {
 }
 
 async function stepTo(page, seconds) {
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
   const elapsed = page.getByRole('progressbar', { name: 'Current day elapsed' })
   await expect.poll(async () => Number(await elapsed.getAttribute('aria-valuenow'))).toBeCloseTo(seconds)
@@ -490,7 +490,7 @@ for (const touch of [false, true]) {
 
       await press(next)
       await expect(run).toHaveText('Day 2 / 10 · Ready')
-      await press(button('Playback actions'))
+      await press(button('More playback actions'))
       await press(button('Step one tick'))
       await expect(elapsed).toHaveAttribute('aria-valuenow', '0.1')
       await press(previous)
@@ -586,8 +586,8 @@ test('generation bookmarks mark completed days, survive reload, and stay with th
 test('World can step backward and forward through a paused replay @pages', async ({ page }) => {
   await openSimulator(page)
   await startRun(page, '10', () => fixedDay(page, '5'))
-  const previous = page.getByRole('button', { name: 'Previous frame', exact: true })
-  const next = page.getByRole('button', { name: 'Next frame', exact: true })
+  const previous = page.getByRole('button', { name: /^Previous replay step/ })
+  const next = page.getByRole('button', { name: /^Next replay step/ })
   const time = page.getByRole('slider', { name: 'Replay time' })
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(next).toHaveCount(0)
@@ -600,7 +600,7 @@ test('World can step backward and forward through a paused replay @pages', async
   const creature = page.getByRole('button', { name: /Current creature details.*#1$/ })
   await expect(creature).toBeVisible()
   await next.press('Enter')
-  await expect(time).toHaveValue('0.1')
+  await expect(time).toHaveValue('2.5')
   await expect(play).toBeEnabled()
   await previous.click()
   await expect(time).toHaveValue('0')
@@ -608,9 +608,9 @@ test('World can step backward and forward through a paused replay @pages', async
 
   await time.fill('0.25')
   await next.click()
-  await expect(time).toHaveValue('0.3')
+  await expect(time).toHaveValue('2.75')
   await previous.click()
-  await expect(time).toHaveValue('0.2')
+  await expect(time).toHaveValue('0.25')
   await play.click()
   await expect(previous).toBeDisabled()
   await expect(next).toBeDisabled()
@@ -622,8 +622,22 @@ test('World can step backward and forward through a paused replay @pages', async
   await expect(time).toHaveValue('5')
   await expect(next).toBeDisabled()
   await previous.click()
-  await expect(time).toHaveValue('4.9')
+  await expect(time).toHaveValue('2.5')
   await expect(play).toBeEnabled()
+})
+
+test('the generation fold control stays at the same screen height when toggled @pages', async ({ page }) => {
+  await openSimulator(page)
+  await startRun(page)
+  const collapse = page.getByRole('button', { name: 'Collapse generations' })
+  const expanded = await collapse.boundingBox()
+  await collapse.click()
+  const expand = page.getByRole('button', { name: 'Expand generations' })
+  const folded = await expand.boundingBox()
+  expect(Math.abs(expanded.y - folded.y)).toBeLessThan(1)
+  await expand.click()
+  const restored = await page.getByRole('button', { name: 'Collapse generations' }).boundingBox()
+  expect(Math.abs(expanded.y - restored.y)).toBeLessThan(1)
 })
 
 test('World fits split windows and keeps its controls in full screen', async ({ page }) => {
@@ -794,7 +808,7 @@ test('outside clicks dismiss World popups while hover and camera drags leave the
   await clickBoard()
   await expect(speed).toHaveAttribute('aria-expanded', 'false')
 
-  for (const name of ['View options', 'Playback actions', 'Run options', 'Generation options']) {
+  for (const name of ['View options', 'More playback actions', 'Run options', 'Generation options']) {
     const trigger = page.getByRole('button', { name, exact: true })
     await trigger.click()
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -882,7 +896,7 @@ test('Escape dismisses World control panels and returns focus to their buttons @
   await expect(layers).toHaveAttribute('aria-expanded', 'false')
   await expect(layers).toBeFocused()
 
-  for (const [triggerName, itemName] of [['View options', 'Fit board'], ['Playback actions', 'Save World']]) {
+  for (const [triggerName, itemName] of [['View options', 'Restore default view'], ['More playback actions', 'Step one tick']]) {
     const trigger = page.getByRole('button', { name: triggerName, exact: true })
     await trigger.press('Enter')
     const item = page.getByRole('button', { name: itemName, exact: true })
@@ -1083,7 +1097,7 @@ test('the World camera moves with arrow keys while replay controls keep their ow
   await board.press('ArrowUp')
   await expect(follow).toHaveAttribute('aria-pressed', 'false')
   await view.click()
-  await page.getByRole('button', { name:'Fit board' }).click()
+  await page.locator('.view-menu').getByRole('button', { name:'Restore default view', exact:true }).click()
   await view.click()
   await page.getByRole('button', { name:'Overhead', exact:true }).click()
   await expect.poll(whiteEdges).toEqual(origin)
@@ -1291,7 +1305,7 @@ test('slow live playback draws intermediate poses and replay seeks directly to t
   await nextPaint()
   expect(await position()).toBe(settled)
   const pausedTime = await readTime()
-  await page.getByRole('button', { name:'Playback actions' }).click()
+  await page.getByRole('button', { name:'More playback actions' }).click()
   await page.getByRole('button', { name:'Step one tick', exact:true }).click()
   await expect.poll(readTime).toBeGreaterThan(pausedTime)
   await expect.poll(position).not.toBe(settled)
@@ -3150,7 +3164,7 @@ test('paired breeding settings show both parents in the saved replay @pages', as
   await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   await page.getByRole('button', { name: 'Go to end' }).click()
   await page.getByRole('button', { name: 'View options' }).click()
   await page.getByRole('button', { name: 'Creatures', exact: true }).click()
@@ -4356,7 +4370,7 @@ test('living trait adjustments survive a reload, Quick Sim, replay, and a branch
   })
   await stepTo(page, 0.1)
   await stepTo(page, 0.2)
-  const actions = page.getByRole('button', { name: 'Playback actions' })
+  const actions = page.getByRole('button', { name: 'More playback actions' })
   const adjust = page.getByRole('button', { name: 'Adjust living traits' })
   await actions.click()
   await adjust.click()
@@ -4433,7 +4447,7 @@ test('group trait adjustments affect only the chosen species and activity throug
   })
   await stepTo(page, 0.1)
   await stepTo(page, 0.2)
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   await page.getByRole('button', { name: 'Adjust living traits' }).click()
   const dialog = page.getByRole('dialog', { name: 'Adjust living traits' })
   const activity = dialog.getByRole('combobox', { name: 'Activity', exact: true })
@@ -4487,7 +4501,7 @@ test('custom trait adjustments keep multiple species and hand-picked blobs disti
   })
   await stepTo(page, 0.1)
   await stepTo(page, 0.2)
-  const actions = page.getByRole('button', { name: 'Playback actions' })
+  const actions = page.getByRole('button', { name: 'More playback actions' })
   const adjust = page.getByRole('button', { name: 'Adjust living traits' })
   const dialog = page.getByRole('dialog', { name: 'Adjust living traits' })
   const group = dialog.getByRole('combobox', { name: 'Group' })
@@ -4571,7 +4585,7 @@ test('living trait adjustments pause play and fit a phone with touch and keyboar
     await openSimulator(page)
     await startRun(page, '10', () => fixedDay(page, '20'))
     await page.getByRole('button', { name: 'Play', exact: true }).tap()
-    const actions = page.getByRole('button', { name: 'Playback actions' })
+    const actions = page.getByRole('button', { name: 'More playback actions' })
     const dialog = page.getByRole('dialog', { name: 'Adjust living traits' })
     await actions.tap()
     await page.getByRole('button', { name: 'Adjust living traits' }).tap()
@@ -4971,7 +4985,7 @@ test('Step one tick waits for a live playback update and saves the extra step @p
 
   const liveTime = Number(await elapsed.getAttribute('aria-valuenow'))
   expect(liveTime).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Paused')
   await page.evaluate(() => window.releaseLiveAdvance())
@@ -4991,7 +5005,7 @@ test('playback actions disable advancing at dusk and work again on the next day'
     await expect(page.getByRole('combobox', { name: /^Energy model/ })).toHaveValue('walkthrough')
     await expect(page.getByText('10.002 energy per 0.1 s step for Blue')).toBeVisible()
   })
-  const actions = page.getByRole('button', { name: 'Playback actions' })
+  const actions = page.getByRole('button', { name: 'More playback actions' })
   const finish = page.getByRole('button', { name: 'Finish Day', exact: true })
   const step = page.getByRole('button', { name: 'Step one tick', exact: true })
   const end = page.getByRole('button', { name: 'Go to end', exact: true })

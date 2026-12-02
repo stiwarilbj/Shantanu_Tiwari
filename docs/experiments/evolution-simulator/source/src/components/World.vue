@@ -287,7 +287,7 @@ defineExpose({ select, overhead })
       </div>
       <div v-if="tool==='view' || tool==='layer-options'" class="pop view-menu" data-world-tool>
         <template v-if="tool==='view'">
-          <button @click="fit">Reset view</button>
+          <button @click="fit">Restore default view</button>
           <button @click="camera='overhead'; lab.following=false; tool=null">Overhead <span v-if="camera==='overhead'">✓</span></button>
           <button @click="fullscreen">{{ fullscreenActive ? 'Exit full screen' : 'Full screen' }}</button>
           <button @click="details=!details; tool=null">Creatures</button>
@@ -341,7 +341,7 @@ defineExpose({ select, overhead })
           :disabled="!canContinueThrough && !lab.through" @click="lab.toggleThrough"><StepForward :size="15"/></button>
       </div>
       <div class="player-actions">
-        <button class="quick" type="button" :aria-label="quickLabel==='Progress' ? 'View quick simulation progress' : 'Start a quick simulation'"
+        <button class="quick" type="button" :aria-label="quickLabel"
           :title="quickLabel==='Progress' ? 'Quick simulation progress' : 'Quick simulation'"
           :disabled="!!lab.extinctDay && !lab.batch" @click="lab.modal=lab.batch ? 'quick-progress' : 'quick'">
           <FastForward :size="15" fill="currentColor"/><span class="quick-full-label">{{ quickLabel }}</span>

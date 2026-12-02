@@ -119,7 +119,7 @@ test('same-tab reference returns to the paused run and remembers the preference'
   const runUrl = page.url()
   const reference = page.locator('.app-header').getByRole('link', { name: 'Controls & Settings Reference' })
   await expect(reference).not.toHaveAttribute('target', '_blank')
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   await page.getByRole('button', { name: 'Step one tick', exact: true }).click()
   await expect(elapsed(page)).toHaveAttribute('aria-valuenow', '0.1')
   await reference.press('Enter')

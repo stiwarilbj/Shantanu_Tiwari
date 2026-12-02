@@ -72,7 +72,7 @@ test('simulator popups remain keyboard accessible below the shared navbar @pages
 
   const view = page.getByRole('button', { name: 'View options' })
   await view.press('Enter')
-  await page.getByRole('button', { name: 'Fit board' }).press('Enter')
+  await page.getByRole('button', { name: 'Restore default view' }).press('Enter')
   await expect(view).toHaveAttribute('aria-expanded', 'false')
 })
 
@@ -344,7 +344,7 @@ test.describe('short touch viewports', () => {
 
 test('playback actions stay below the run controls in a short split screen @pages', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 320 })
-  await page.getByRole('button', { name: 'Playback actions' }).click()
+  await page.getByRole('button', { name: 'More playback actions' }).click()
   const menu = page.locator('.player-menu')
   const [menuBox, controlsBox, playbackBox] = await Promise.all(
     [menu, page.locator('.run-center'), page.locator('.player-actions')].map(locator => locator.boundingBox())
