@@ -6,7 +6,7 @@ Project Lab is a place to test ideas, learn by doing, play games, and revisit ol
 
 ### [Evolution Simulator](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/)
 
-Watch blobs hunt, gather food, and pass on traits like size and speed. Use Quick Sim to skip ahead, then compare population, births, deaths, and meals in Trends. Your run saves in the browser so you can pick up where you left off.
+Watch blobs hunt, gather food, and pass on traits like size and speed. Use Quick Sim to skip ahead and follow how the population changes in Trends. Open Family in Creature Details to compare a parent and its offspring or replay a birth.
 
 [Controls and settings reference](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/reference.html)
 

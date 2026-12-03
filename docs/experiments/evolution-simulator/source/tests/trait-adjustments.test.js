@@ -46,6 +46,24 @@ test('changes living blobs across species and refuge without touching deaths, en
   assert.equal(applyTraitAdjustment(state, setup, { speed: 1, size: 1, sense: 1 }), 0)
 })
 
+test('birth history records each parent’s traits at birth after live adjustments', () => {
+  const setup = starter()
+  setup.species[0].count = 2
+  setup.species[0].mutation = { speed: false, size: false, sense: false }
+  setup.reproduction.parentMode = 'pair'
+  const state = dawnForRun(setup, [], 1, founders(setup))
+  state.tick = 12
+  applyTraitAdjustment(state, setup, { speed: 2, size: 4, sense: -6 }, [1])
+  for (const blob of state.blobs) Object.assign(blob, { home: true, state: 5, credits: 2 })
+  const { summary } = dusk(state, setup)
+  assert.deepEqual(summary.births, [{
+    id: 3,
+    time: state.events.find(event => event.type === 'birth').time,
+    traits: [11, 12, 17],
+    parents: [{ id: 1, traits: [12, 14, 14] }, { id: 2, traits: [10, 10, 20] }],
+  }])
+})
+
 test('live, resumed, batched, and forecast runs apply each intervention at the same tick', () => {
   const setup = { ...starter(), food: 500, predation: false, days: 10, endMode: 'timed', duration: 100 }
   setup.species[1].enabled = true

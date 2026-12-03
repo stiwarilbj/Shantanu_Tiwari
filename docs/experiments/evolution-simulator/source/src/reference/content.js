@@ -103,6 +103,7 @@ export const groups = [
         ['Age, Food credits, Speed, Size, and Sense range', 'Read the creature’s current age, meals earned, and three inherited traits at the displayed moment.'],
         ['Travel rate, Body radius, and Energy cost', 'See its actual movement speed, body radius in field units, and the cost of moving under the current rules.'],
         ['Born and Parent or Parents', 'Show the birth day and the IDs of known parents.'],
+        ['Family', 'See parents, siblings, and offspring from completed days. Expand a group and select a blob ID to center its family. Select a connection to compare speed, size, and sense range at birth, replay the moment of birth, or follow the offspring on the next day.'],
         ['Filter creature events', 'Choose all events or narrow to plants, hunts, refuge, deaths, births, trait adjustments, introductions, or species transfers. Select a replay event to pause at its time.'],
       ]],
       ['World → Generations and Current Generation Stats', [

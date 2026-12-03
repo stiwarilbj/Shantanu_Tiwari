@@ -4324,6 +4324,97 @@ test('choosing a Creature Details event pauses the replay at that event @pages',
   await expect.poll(async () => Math.abs(Number(await replayTime.inputValue()) - eventTime)).toBeLessThanOrEqual(0.025)
 })
 
+for (const parentMode of ['single', 'pair']) {
+  test(`Family traces ${parentMode} births and follows offspring across generations @pages`, async ({ page }) => {
+    if (parentMode === 'pair') await page.setViewportSize({ width: 480, height: 620 })
+    await openSimulator(page)
+    const setup = { ...starter(), name: 'Family test', days: 10, mode: 'live' }
+    setup.reproduction = { ...setup.reproduction, parentMode, twinChance: 100 }
+    await openRunLibrary(page)
+    await page.getByRole('dialog', { name: 'Run Library' }).locator('input[type=file]').setInputFiles({
+      name: 'family.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setup)),
+    })
+    await page.getByRole('button', { name: 'Evolve!' }).click()
+    await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Ready')
+    await quickThrough(page, 3)
+    await expect(batchStatus(page, 'Saved through')).toHaveText('Day 3')
+    await page.getByRole('button', { name: 'Watch last day' }).click()
+    await expect.poll(async () => (await savedManualProgress(page))?.days).toEqual([1, 2, 3])
+
+    if (parentMode === 'pair') {
+      // A save created before family records existed only has the aggregate birth counts.
+      await page.evaluate(() => new Promise((resolve, reject) => {
+        const open = indexedDB.open('evolution-simulator')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('runHistory', 'readwrite')
+          tx.oncomplete = () => { db.close(); resolve() }
+          tx.onabort = () => { db.close(); reject(tx.error) }
+          const rows = tx.objectStore('runHistory').openCursor()
+          rows.onsuccess = () => {
+            const cursor = rows.result
+            if (!cursor) return
+            const row = cursor.value
+            if (row.kind === 'summaries' && row.runId === localStorage.getItem('evolution.active')) {
+              delete row.value.births
+              cursor.update(row)
+            }
+            cursor.continue()
+          }
+        }
+      }))
+      await page.reload()
+    }
+    await dayTile(page, 2).click()
+    await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 2 / 10 · Replay')
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.getByRole('button', { name: 'Creatures', exact: true }).click()
+    const details = page.getByRole('complementary', { name: 'Creature details' })
+    const creature = details.getByRole('combobox', { name: 'Creature', exact: true })
+    await creature.selectOption('11')
+    const stats = details.getByRole('tab', { name: 'Stats' })
+    await stats.focus()
+    await stats.press('ArrowRight')
+    const family = details.getByRole('tabpanel', { name: 'Family' })
+    await expect(family.getByText('Born · Day 1')).toBeVisible()
+    const parents = family.getByRole('region', { name: 'Parents' })
+    await expect(parents.getByRole('button', { name: 'Center family on #4' })).toHaveCount(parentMode === 'pair' ? 1 : 0)
+
+    const siblings = family.getByRole('region', { name: 'Siblings' })
+    const sibling = siblings.getByRole('button', { name: 'Center family on #12' })
+    await expect(sibling).toHaveCount(0)
+    await siblings.getByRole('button', { name: /^Siblings/ }).click()
+    await expect(sibling).toBeVisible()
+    await sibling.click()
+    await expect(family.locator('.family-center strong')).toHaveText('#12')
+    await family.getByRole('button', { name: 'Back to #11', exact: true }).click()
+    await expect(family.locator('.family-center strong')).toHaveText('#11')
+    await parents.getByRole('button', { name: 'Center family on #1' }).click()
+    const offspring = family.getByRole('region', { name: 'Offspring' })
+    await offspring.getByRole('button', { name: /^Offspring/ }).click()
+    await expect(offspring.getByRole('button', { name: 'Center family on #11' })).toBeVisible()
+    await offspring.getByRole('button', { name: 'Compare #1 to #11' }).click()
+    const comparison = family.getByRole('table', { name: 'Inherited traits at birth' })
+    await expect(comparison.getByRole('row', { name: 'Speed 10.00 10.05 +0.05' })).toBeVisible()
+    await expect(comparison.getByRole('row', { name: 'Size 10.00 10.71 +0.71' })).toBeVisible()
+    await expect(comparison.getByRole('row', { name: 'Sense range 20.00 21.30 +1.30' })).toBeVisible()
+    expect(await details.evaluate(panel => panel.scrollWidth)).toBeLessThanOrEqual(await details.evaluate(panel => panel.clientWidth))
+
+    await family.getByRole('button', { name: 'Replay birth' }).click()
+    await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 1 / 10 · Replay')
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Replay time' })).toHaveValue('4')
+    await expect(page.getByRole('button', { name: 'Replay day', exact: true })).toBeVisible()
+    await expect(creature).toHaveValue('11')
+    await expect(family.locator('.family-center strong')).toHaveText('#11')
+    await family.getByRole('button', { name: 'Follow later' }).click()
+    await expect(page.getByRole('button', { name: 'Run options' })).toHaveText('Day 2 / 10 · Replay')
+    await expect(page.getByRole('slider', { name: 'Replay time' })).toHaveValue('0')
+    await expect(family.getByRole('status')).toHaveText('Following #11 on Day 2.')
+  })
+}
+
 test('Creature Details copies the selected creature and day as plain text @pages', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await openSimulator(page)

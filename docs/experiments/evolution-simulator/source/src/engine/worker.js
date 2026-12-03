@@ -140,6 +140,35 @@ async function replay(message) {
     opening, plants, width, foodWeb: startFrame.foodWeb, speciesEdits: startFrame.speciesEdits, frames: used, events: state.events, checkpoint: state.settled.checkpoint, final } }, [used.buffer])
 }
 
+function reconstructFamily({ setup, checkpoints, records, traitAdjustments, speciesActions, missing }) {
+  let point = checkpoints[0]
+  let lastProgress = performance.now()
+  for (const { day, count } of missing) {
+    const start = checkpoints.findLast(checkpoint => checkpoint.day < day)
+    if (start && start.day > point.day) point = start
+    while (point.day < day) {
+      const next = point.day + 1
+      const state = dawnForRun(setup, records, next, point, traitAdjustments, speciesActions)
+      const rules = rulesFor(setup, records, next)
+      while (!state.settled) {
+        step(state, rules, 20, true)
+        const now = performance.now()
+        if (now - lastProgress >= 1000) {
+          emit('family-progress')
+          lastProgress = now
+        }
+      }
+      if (next === day) {
+        const births = state.settled.summary.births ?? []
+        if (births.length !== count) throw new Error('Reconstructed births disagree with the saved history.')
+        emit('family-day', { day, births })
+      }
+      point = { day: next, ...state.settled.checkpoint }
+    }
+  }
+  emit('family-done')
+}
+
 function adjustTraits({ day, tick, changes, group = {} }) {
   if (busy || !canAdvance() || day !== committed + 1 || tick !== current().tick) {
     emit('trait-adjustment', { error: 'The live day has moved on. Check the preview and try again.' })
@@ -194,6 +223,7 @@ self.onmessage = async ({ data }) => {
         break
       }
       case 'replay': await replay(data); break
+      case 'family': reconstructFamily(data); break
       case 'init': {
         config = data.config
         records = data.records ?? []

@@ -165,6 +165,46 @@ input[type=range]{accent-color:var(--focus)}
 dd{margin:0;font-family:var(--mono);color:var(--cream);text-align:right}
 .event-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--subtle);width:100%;text-align:left;padding:6px 0}
 .event-row time{font:12px var(--mono);color:var(--focus)}
+.details.details-family{width:min(358px,calc(100% - 48px))}
+.details-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin:3px 0 12px}
+.details-tabs button{color:var(--muted);min-height:34px;border-bottom:2px solid transparent;padding:4px 8px}
+.details-tabs button:hover,.details-tabs button[aria-selected=true]{color:var(--cream);background:#ffffff08}
+.details-tabs button[aria-selected=true]{border-bottom-color:var(--focus)}
+.family-map{display:grid;gap:6px}
+.family-group{min-width:0;border:1px solid var(--line);border-radius:6px;background:#ffffff04}
+.family-group-trigger{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;min-height:34px;width:100%;padding:4px 9px;text-align:left;border-radius:5px;color:var(--cream)}
+.family-group-trigger:hover,.family-relative:hover:not(:disabled),.family-connection:hover:not(:disabled){background:#71d2c014;color:var(--focus)}
+.family-group-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.family-count{min-width:19px;padding:1px 4px;border-radius:8px;background:#ffffff0e;text-align:center;font:11px var(--mono)}
+.family-group p{padding:0 9px;font-size:12px}
+.family-center{position:relative;justify-self:center;display:grid;gap:2px;justify-items:center;width:max-content;max-width:100%;margin:6px 0;padding:6px 15px;border:1px solid #71d2c05e;border-radius:6px;background:var(--select);color:var(--focus)}
+.family-center::before,.family-center::after{content:'';position:absolute;left:50%;width:1px;height:13px;background:#71d2c05e}
+.family-center::before{bottom:100%}
+.family-center::after{top:100%}
+.family-center strong{font:600 17px var(--mono)}
+.family-center span,.family-center small{font-size:11px;color:var(--cream)}
+.family-center .family-back{min-height:25px;padding:2px;font-size:11px}
+.family-relatives{list-style:none;padding:0;margin:0}
+.family-relatives li{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:5px 8px;padding:4px 7px;border-top:1px solid var(--subtle)}
+.family-relative,.family-connection{padding:4px 6px;border-radius:4px;min-height:27px}
+.family-relative{display:flex;align-items:center;gap:7px;color:var(--cream);font:13px var(--mono)}
+.family-relative small{color:var(--quiet);font:11px var(--sans)}
+.family-connections{display:flex;gap:4px;flex-wrap:wrap}
+.family-connection{display:inline-flex;align-items:center;gap:4px;color:var(--focus);font:11px var(--mono);background:#ffffff06}
+.family-connection[aria-pressed=true]{background:#71d2c02b}
+.family-show-more{width:100%;font-size:12px}
+.family-comparison{margin-top:12px;padding:8px;border:1px solid var(--line);border-radius:6px;background:#ffffff05}
+.family-comparison h3{font:600 14px var(--mono);color:var(--cream);margin:0}
+.family-comparison p,.family-status{font-size:12px}
+.family-comparison table{width:100%;border-collapse:collapse;font-size:12px}
+.family-comparison th,.family-comparison td{text-align:right;padding:5px 3px;border-bottom:1px solid var(--subtle)}
+.family-comparison th:first-child{text-align:left}
+.family-comparison td{font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.family-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.family-actions button{gap:4px;flex:1 0 auto;min-height:32px;padding:3px 6px;font-size:12px}
+@container (height < 300px){
+  .details.details-family{top:min(55px,20cqh);bottom:8px}
+}
 .time-rail{display:flex;flex:none;position:relative;z-index:6;width:100%;box-sizing:border-box}
 .world-food-season{flex:none;margin:0;padding:5px 12px 2px;color:var(--muted);font:11px/1.4 var(--mono);text-align:center}
 .time-track{flex:1;min-width:0;position:relative;margin-right:10px;padding-bottom:2px;background:linear-gradient(to top,#35534c 2px,transparent 2px)}

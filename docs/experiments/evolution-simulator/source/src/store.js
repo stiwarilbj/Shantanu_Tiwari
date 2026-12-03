@@ -150,7 +150,7 @@ export const useLab = defineStore('lab', () => {
   let writer, ticket = 0, cache = new Map(), track, epoch = 0, finishConnection
   const pendingTracks = new Map()
   let runRequest = 0, request = 0, batchViewRequest = 0, replayStepToken = 0
-  let playThroughRequest = null
+  let playThroughRequest = null, replayStopTime = null
   let requestedDawn = false, autoPrepare = false, restorePlay = false, adjustmentTimer
   let cursor = 0, previous = 0, remainder = 0, renderAt = 0
   let raf, initialised = false
@@ -304,6 +304,7 @@ export const useLab = defineStore('lab', () => {
     autoPrepare = false
     waitingDay.value = null
     batch.value = null
+    replayStopTime = null
     playing.value = false
     if (modal.value === 'quick-progress') modal.value = null
   }
@@ -726,6 +727,7 @@ export const useLab = defineStore('lab', () => {
   }
 
   function stopPlayback({ checkpoint = true } = {}) {
+    replayStopTime = null
     if (playThroughRequest === request) cancelReplay()
     waitingDay.value = null
     queuedStepDay.value = null
@@ -773,6 +775,7 @@ export const useLab = defineStore('lab', () => {
 
   function seek(time) {
     if (!replay.value || loading.value || !track) return
+    if (replayStopTime != null) stopPlayback()
     cursor = clamp(time, 0, track.duration)
     frame.value = trackFrame(track, cursor)
     rememberView()
@@ -835,6 +838,15 @@ export const useLab = defineStore('lab', () => {
     } finally {
       if (current()) replayDay.value = null
     }
+  }
+
+  function playBirth(time, id) {
+    if (!replay.value || loading.value || !track?.events.some(event => event.type === 'birth' && event.id === id && event.time === time)) return false
+    if (cursor < time) {
+      replayStopTime = Math.min(time, track.duration)
+      playing.value = true
+    }
+    return true
   }
 
   function play() {
@@ -910,12 +922,14 @@ export const useLab = defineStore('lab', () => {
     if (playing.value && !loading.value && !requestedDawn) {
       const delta = elapsed * playbackSpeed.value
       if (replay.value && track) {
-        cursor = Math.min(track.duration, cursor + delta)
-        if (now - renderAt >= 16 || cursor === track.duration) {
+        const end = replayStopTime ?? track.duration
+        cursor = Math.min(end, cursor + delta)
+        if (now - renderAt >= 16 || cursor === end) {
           frame.value = trackFrame(track, cursor)
           renderAt = now
         }
-        if (cursor >= track.duration) {
+        if (replayStopTime != null && cursor === end) stopPlayback()
+        else if (cursor >= track.duration) {
           playing.value = false
           rememberView()
           if (through.value && track.day < completed.value) void openDay(track.day + 1, 0, true)
@@ -1206,7 +1220,7 @@ export const useLab = defineStore('lab', () => {
     canOpenTraitAdjustment, canAdjustTraits, openTraitAdjustment, adjustTraits, adjustingTraits, traitAdjustmentError,
     error, workerReady, connecting, workerError, retrySimulation, replayDay, replayFailure, cancelReplay, retryReplay,
     canEnterLive, canQuickSim, canExtend, atScheduleEnd, canMoveNext, selected, following, settings, draft, modal,
-    completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play,
+    completed, extinctDay, latestBranchDay, dayEnded, displayDuration, status, init, openDay, goLive, seek, play, playBirth,
     stopPlayback, toggleThrough, stepOnce, stepReplayFrame, moveDay, simulate, stopBatch, extend, openSettings, closeSettings, draftChanged, resetDraft, evolve, resetWorld, switchRun, rename, saveCurrent, saveProgress,
     remove, toggleBookmark, getTrack, checkpointAt, branch, cancelBranch, branchPreparing, prepareOrLive, targetDay, quickForDay, branchFrom, importBranch, preparePair, openDownload, downloadRange, downloadKind }
 })

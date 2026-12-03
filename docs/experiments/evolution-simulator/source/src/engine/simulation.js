@@ -571,8 +571,19 @@ export function dusk(ctx, config) {
     }
   }
   ctx.events.sort((a, b) => a.time - b.time)
-  ctx.settled = { summary: summaries(ctx.day, config, ctx.opening, closing, ctx.events, ctx.plants.length,
-    ctx.plants.filter(p => !p.eaten).length, !!ctx.speciesEdits), checkpoint: { roster: closing, nextId: ctx.nextId,
+  const summary = summaries(ctx.day, config, ctx.opening, closing, ctx.events, ctx.plants.length,
+    ctx.plants.filter(p => !p.eaten).length, !!ctx.speciesEdits)
+  if (ctx.newborns?.length) {
+    // Dusk is the birth moment. Use the parents' current traits, including any in-day edits.
+    const adults = new Map(ctx.blobs.map(blob => [blob.id, blob]))
+    summary.births = ctx.newborns.map(child => ({
+      id: child.id, time, traits: TRAITS.map(trait => child[trait]),
+      parents: [child.parent, child.secondParent].filter(id => id != null).map(id => ({
+        id, traits: TRAITS.map(trait => adults.get(id)[trait]),
+      })),
+    }))
+  }
+  ctx.settled = { summary, checkpoint: { roster: closing, nextId: ctx.nextId,
       ...(ctx.foodWeb && { foodWeb: ctx.foodWeb }),
       ...(ctx.speciesEdits && { speciesEdits: ctx.speciesEdits }) } }
   return ctx.settled

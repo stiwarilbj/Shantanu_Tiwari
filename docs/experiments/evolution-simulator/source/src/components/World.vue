@@ -14,6 +14,7 @@ import { cost, edgePoint, homePoints, radius, refugeDistance, travel, walkthroug
 import { boardSpeciesColor } from '../species-colors.js'
 import Board from './Board.vue'
 import Flower from './Flower.vue'
+import FamilyTree from './FamilyTree.vue'
 import Ribbon from './Ribbon.vue'
 import { runSpecies, speciesWithEdits } from '../engine/species-actions.js'
 import SpeciesEditor from './SpeciesEditor.vue'
@@ -28,6 +29,16 @@ const toolButtons = { layers: layersButton, 'layer-options': layersButton, view:
 const tool = ref(null), camera = ref('board'), quality = ref('auto'), details = ref(false)
 const copyState = shallowRef(null)
 const eventFilter = ref('all')
+const detailsTab = ref('stats')
+const detailsTabs = [['stats', 'Stats'], ['family', 'Family']]
+function moveDetailsTab(event) {
+  const index = detailsTabs.findIndex(([key]) => key === detailsTab.value)
+  const next = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key]
+  if (next == null) return
+  event.preventDefault()
+  detailsTab.value = detailsTabs[next][0]
+  event.currentTarget.querySelectorAll('[role="tab"]')[next].focus()
+}
 const dim = ref(false), hud = ref(false), rateReadout = ref(false), wasPlaying = ref(false)
 const layers = ref({ sense:false, speed:false, energy:false, credits:false, homes:false, selected:false, vision:false, cohortSense:false })
 const fallback = ref(false)
@@ -231,6 +242,7 @@ async function copyStats() {
   catch { status = 'manual' }
   if (copyState.value === attempt) copyState.value = { status, text }
 }
+watch(details, open => { if (!open) detailsTab.value = 'stats' })
 watch([details, () => lab.run.id, () => lab.frame?.day, () => visible.value?.id], () => { copyState.value = null })
 watch(() => lab.run.id, () => { details.value=false; tool.value=null; layers.value.cohortSense=false; fit() })
 watch(() => lab.modal, async (current, previous) => {
@@ -386,44 +398,57 @@ defineExpose({ select, overhead })
         <input id="play-rate" v-model.number="lab.rate" type="range" min="0" max="12" aria-label="Viewing speed multiplier" :aria-valuetext="rateText">
         <div class="rate-ticks" aria-hidden="true"><span>0.125×</span><span>1×</span><span>8×</span></div>
       </div>
-      <aside v-if="details" ref="detailsPanel" class="details" aria-label="Creature details">
+      <aside v-if="details" ref="detailsPanel" class="details" :class="{ 'details-family': detailsTab === 'family' }" aria-label="Creature details">
         <header><strong>{{ visible ? (species?.name+' · #'+visible.id) : 'Creatures' }}</strong><button class="icon" aria-label="Close creature details" @click="details=false"><X :size="19"/></button></header>
         <label>Creature <select :value="lab.selected ?? ''" @change="select(Number($event.target.value) || null)">
           <option value="">Choose a creature</option>
           <option v-if="visible && !visible.alive" :value="visible.id">#{{ visible.id }} · Deceased</option>
+          <option v-if="lab.selected != null && !visible" :value="lab.selected">#{{ lab.selected }} · Outside this frame</option>
           <option v-for="b in living" :key="b.id" :value="b.id">#{{ b.id }} · {{ fieldSpecies.find(s=>s.id===b.species)?.name }}</option>
         </select></label>
-        <template v-if="visible">
-          <div class="creature-copy">
-            <button type="button" class="secondary" :disabled="copyState?.status==='pending'" @click="copyStats">
-              <Copy :size="14" aria-hidden="true"/> Copy stats
+        <div class="details-tabs" role="tablist" aria-label="Creature information" @keydown="moveDetailsTab">
+          <button v-for="[key, label] in detailsTabs" :id="'creature-tab-' + key" :key="key" type="button" role="tab"
+            :aria-selected="detailsTab === key" :tabindex="detailsTab === key ? 0 : -1"
+            :aria-controls="'creature-panel-' + key" @click="detailsTab = key">{{ label }}</button>
+        </div>
+        <div v-show="detailsTab === 'stats'" id="creature-panel-stats" role="tabpanel" aria-labelledby="creature-tab-stats">
+          <template v-if="visible">
+            <div class="creature-copy">
+              <button type="button" class="secondary" :disabled="copyState?.status==='pending'" @click="copyStats">
+                <Copy :size="14" aria-hidden="true"/> Copy stats
+              </button>
+              <span role="status" :class="copyState?.status==='copied' ? 'teal' : 'quiet'">
+                {{ copyState?.status==='copied' ? 'Stats copied' : copyState?.status==='manual' ? 'Clipboard unavailable. Copy the text below.' : '' }}
+              </span>
+            </div>
+            <textarea v-if="copyState?.status==='manual'" class="creature-copy-text" aria-label="Creature stats to copy"
+              rows="6" readonly :value="copyState.text" @focus="$event.target.select()"></textarea>
+            <p>{{ creatureState }} <span v-if="!visible.alive">· {{ creatureEvents.find(e=>e.type==='death')?.cause }}</span></p>
+            <p v-if="foragingDecision" class="foraging-decision"><strong>Foraging decision</strong> {{ foragingDecision }}</p>
+            <p v-if="creatureState === 'Returning'" class="quiet">{{ format(distanceHome,1) }} units from the nearest refuge</p>
+            <progress :value="visible.energy" :max="visible.capacity" aria-label="Remaining energy"></progress>
+            <small>{{ format(visible.energy,1) }} / {{ visible.capacity }} energy</small>
+            <dl><template v-for="[name,value] in [
+              ['Age',visible.age+' days'],['Food credits',visible.credits],...traitStats,
+              ['Travel rate',format(visible.speedWorld ?? travel(visible,rules),1)+' units/s'],
+              ['Body radius',format(radius(visible.size),2)],['Energy cost',movementCost],
+              ['Born', 'Day '+visible.born],[visible.secondParent != null ? 'Parents' : 'Parent',parentNames(visible)]
+            ]" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template></dl>
+            <h3>Events</h3>
+            <select v-model="eventFilter" aria-label="Filter creature events">
+              <option v-for="[type,label] in [['all','All events'],['plant','Plants'],['prey','Hunts'],['home','Refuge'],['death','Deaths'],['birth','Births'],['traits','Trait adjustments'],['introduced','Introductions'],['transferred','Species transfers']]" :key="type" :value="type">{{ label }}</option>
+            </select>
+            <p v-if="!visibleEvents.length" class="quiet">No matching events at this point in the day.</p>
+            <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="seekEvent(event.time)">
+              <time>{{ format(event.time) }} s</time>{{ eventName(event) }}
             </button>
-            <span role="status" :class="copyState?.status==='copied' ? 'teal' : 'quiet'">
-              {{ copyState?.status==='copied' ? 'Stats copied' : copyState?.status==='manual' ? 'Clipboard unavailable. Copy the text below.' : '' }}
-            </span>
-          </div>
-          <textarea v-if="copyState?.status==='manual'" class="creature-copy-text" aria-label="Creature stats to copy"
-            rows="6" readonly :value="copyState.text" @focus="$event.target.select()"></textarea>
-          <p>{{ creatureState }} <span v-if="!visible.alive">· {{ creatureEvents.find(e=>e.type==='death')?.cause }}</span></p>
-          <p v-if="foragingDecision" class="foraging-decision"><strong>Foraging decision</strong> {{ foragingDecision }}</p>
-          <p v-if="creatureState === 'Returning'" class="quiet">{{ format(distanceHome,1) }} units from the nearest refuge</p>
-          <progress :value="visible.energy" :max="visible.capacity" aria-label="Remaining energy"></progress>
-          <small>{{ format(visible.energy,1) }} / {{ visible.capacity }} energy</small>
-          <dl><template v-for="[name,value] in [
-            ['Age',visible.age+' days'],['Food credits',visible.credits],...traitStats,
-            ['Travel rate',format(visible.speedWorld ?? travel(visible,rules),1)+' units/s'],
-            ['Body radius',format(radius(visible.size),2)],['Energy cost',movementCost],
-            ['Born', 'Day '+visible.born],[visible.secondParent != null ? 'Parents' : 'Parent',parentNames(visible)]
-          ]" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template></dl>
-          <h3>Events</h3>
-          <select v-model="eventFilter" aria-label="Filter creature events">
-            <option v-for="[type,label] in [['all','All events'],['plant','Plants'],['prey','Hunts'],['home','Refuge'],['death','Deaths'],['birth','Births'],['traits','Trait adjustments'],['introduced','Introductions'],['transferred','Species transfers']]" :key="type" :value="type">{{ label }}</option>
-          </select>
-          <p v-if="!visibleEvents.length" class="quiet">No matching events at this point in the day.</p>
-          <button v-for="(event,index) in visibleEvents" :key="index" class="event-row" :disabled="!lab.replay" @click="seekEvent(event.time)">
-            <time>{{ format(event.time) }} s</time>{{ eventName(event) }}
-          </button>
-        </template>
+          </template>
+          <p v-else class="quiet">Choose a creature in this frame to see its stats.</p>
+        </div>
+        <div v-show="detailsTab === 'family'" id="creature-panel-family" role="tabpanel" aria-labelledby="creature-tab-family">
+          <FamilyTree v-if="detailsTab === 'family' && lab.selected != null" @select="select"/>
+          <p v-else class="quiet">Choose a creature to see its family.</p>
+        </div>
       </aside>
     </section>
     <div class="time-rail" :class="{ seekable:replayCanSeek, 'open-ended':lab.displayDuration == null }" :style="{ '--elapsed':fraction*100+'%' }"
