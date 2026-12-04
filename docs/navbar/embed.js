@@ -225,7 +225,7 @@ function setupNavbar(header, searchModuleURL) {
 
 const header = document.querySelector("[data-project-lab-embed]");
 if (header) {
-  const stylesheets = await Promise.all(["../navbar/navbar.css?v=4866b50d42b20e2d","../navbar/dropdown.css?v=fb3dc37eda28619e","../navbar/search.css?v=75a0ec9e3e2a738a"].map((path) =>
+  const stylesheets = await Promise.all(["../navbar/navbar.css?v=4866b50d42b20e2d","../navbar/dropdown.css?v=c2af85b14f6738cf","../navbar/search.css?v=75a0ec9e3e2a738a"].map((path) =>
     new Promise((resolve) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";

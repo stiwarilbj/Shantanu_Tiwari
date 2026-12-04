@@ -53,7 +53,7 @@
   min-block-size: 3.875rem;
   justify-content: center;
   text-align: center;
-  font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
+  font-size: clamp(0.875rem, 1vw, 0.9375rem);
   overflow-wrap: anywhere;
 }
 
