@@ -1869,6 +1869,16 @@ preferencesBtn.addEventListener('click', () => {
     preferencesDialog.showModal();
 });
 
+preferencesDialog.addEventListener('click', event => {
+    if (event.target !== preferencesDialog) return;
+
+    const bounds = preferencesDialog.getBoundingClientRect();
+    const clickedBackdrop = event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom;
+
+    if (clickedBackdrop) preferencesDialog.close();
+});
+
 document.getElementById('saveSetupForm').addEventListener('submit', event => {
     event.preventDefault();
     if (sharedSetupIssues.size) return;
