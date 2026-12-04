@@ -79,6 +79,14 @@
     linear-gradient(112deg, #bde4ff, #cfe2ff 48%, #e1d4ff);
 }
 
+/* Expanded menus must sit above positioned controls in the page. */
+[data-site-navbar]:has(
+  :is(.category-link, .menu-toggle)[aria-expanded="true"],
+  .nav-search-results:not([hidden])
+) {
+  z-index: 1100;
+}
+
 .site-nav {
   --nav-gutter: clamp(1rem, 3vw, 3rem);
   --nav-link-padding: clamp(0.375rem, calc(1.8vw - 0.25rem), 0.9rem);
