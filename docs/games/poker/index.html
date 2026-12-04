@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Texas Hold’em Poker | Project Lab</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
+        /* Generated using AppDeploy UI skill */
         #archive-app, #archive-app :is(button, input, select, textarea) {
             font-family: 'Press Start 2P', cursive;
         }
@@ -102,6 +103,601 @@
         .active-player {
              border: 3px solid #facc15;
              box-shadow: 0 0 10px #facc15;
+        }
+
+        :root {
+            color-scheme: dark;
+        }
+
+        #archive-app {
+            --table-ink: #e9eee4;
+            --table-muted: #aab8ac;
+            --felt-deep: #071613;
+            --felt: #0d2822;
+            --felt-raised: #15382e;
+            --felt-line: rgba(181, 202, 152, 0.24);
+            --brass: #d2b36b;
+            --brass-bright: #ecd18d;
+            --chip-green: #a4df9b;
+            --panel-surface: linear-gradient(145deg, rgba(21, 52, 44, 0.98), rgba(11, 34, 29, 0.98));
+            --soft-shadow: 0 24px 70px rgba(0, 0, 0, 0.36);
+            box-sizing: border-box;
+            display: grid;
+            place-items: center;
+            min-inline-size: 0;
+            padding: clamp(26px, 5vh, 52px) clamp(16px, 4vw, 56px);
+            background-color: #091a17;
+            background-image:
+                radial-gradient(ellipse at 14% 14%, rgba(94, 144, 102, 0.24), transparent 35%),
+                radial-gradient(ellipse at 88% 88%, rgba(184, 145, 70, 0.12), transparent 34%),
+                linear-gradient(145deg, #0a1d19, #071411 68%, #10231d);
+            color: var(--table-ink);
+            font-family: 'IBM Plex Sans', sans-serif;
+        }
+
+        #archive-app :is(button, input, select, textarea) {
+            box-sizing: border-box;
+            font-family: 'IBM Plex Sans', sans-serif;
+        }
+
+        .poker-layout {
+            display: grid;
+            width: min(1160px, 100%);
+            min-inline-size: 0;
+            justify-items: center;
+        }
+
+        .poker-lobby {
+            position: relative;
+            display: flex;
+            width: min(650px, 100%);
+            min-height: clamp(500px, 68vh, 600px);
+            box-sizing: border-box;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 24px;
+            margin: 0;
+            padding: clamp(28px, 4.5vw, 48px);
+            overflow: hidden;
+            border: 1px solid rgba(222, 197, 130, 0.44);
+            border-radius: 24px;
+            background:
+                radial-gradient(circle at 100% 0%, rgba(210, 179, 107, 0.13), transparent 30%),
+                linear-gradient(148deg, rgba(24, 57, 47, 0.98), rgba(10, 31, 27, 0.99));
+            box-shadow: var(--soft-shadow), inset 0 1px rgba(255, 255, 255, 0.08), inset 0 0 0 6px rgba(4, 19, 16, 0.28);
+            text-align: left;
+        }
+
+        .poker-lobby::before {
+            position: absolute;
+            inset: 12px;
+            border: 1px solid rgba(220, 193, 128, 0.12);
+            border-radius: 16px;
+            content: "";
+            pointer-events: none;
+        }
+
+        .lobby-header,
+        .lobby-setup,
+        .lobby-actions,
+        .lobby-footnote {
+            position: relative;
+            z-index: 1;
+        }
+
+        .lobby-header {
+            text-align: center;
+        }
+
+        .lobby-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            margin: 0 0 18px;
+            color: var(--brass-bright);
+            font: 9px/1.5 'Press Start 2P', monospace;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .lobby-kicker-mark {
+            display: inline-grid;
+            width: 30px;
+            height: 30px;
+            place-items: center;
+            border: 1px solid rgba(236, 209, 141, 0.52);
+            border-radius: 50%;
+            background: rgba(6, 24, 19, 0.56);
+            color: var(--brass-bright);
+            font: 17px/1 'Barlow Semi Condensed', sans-serif;
+        }
+
+        .lobby-header h1 {
+            margin: 0;
+            color: #f2f1e6;
+            font: 700 clamp(34px, 5vw, 48px)/1 'Barlow Semi Condensed', sans-serif;
+            letter-spacing: 0.01em;
+        }
+
+        .lobby-tagline {
+            max-width: 36ch;
+            margin: 13px auto 0;
+            color: #b6c7b9;
+            font-size: 15px;
+            line-height: 1.55;
+        }
+
+        .lobby-divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--brass);
+            font: 10px/1 'Press Start 2P', monospace;
+        }
+
+        .lobby-divider::before,
+        .lobby-divider::after {
+            height: 1px;
+            flex: 1;
+            background: linear-gradient(90deg, transparent, var(--felt-line));
+            content: "";
+        }
+
+        .lobby-divider::after {
+            background: linear-gradient(90deg, var(--felt-line), transparent);
+        }
+
+        .lobby-setup h2 {
+            margin: 0;
+            color: var(--table-ink);
+            font: 700 25px/1.15 'Barlow Semi Condensed', sans-serif;
+            letter-spacing: 0.01em;
+        }
+
+        .lobby-setup-copy {
+            margin: 6px 0 18px;
+            color: var(--table-muted);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .lobby-fields {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .lobby-field {
+            display: grid;
+            gap: 8px;
+            margin: 0;
+            color: #d9e4d8;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .lobby-field span {
+            color: var(--table-muted);
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+        }
+
+        .lobby-field select {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 13px;
+            border: 1px solid rgba(188, 211, 187, 0.23);
+            border-radius: 9px;
+            background: #0b211c;
+            color: #f1f5eb;
+            font-size: 15px;
+            font-weight: 500;
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.04);
+        }
+
+        .lobby-field select:hover {
+            border-color: rgba(210, 179, 107, 0.7);
+        }
+
+        #archive-app :is(button, input, select):focus-visible {
+            outline: 3px solid var(--brass-bright);
+            outline-offset: 3px;
+        }
+
+        .lobby-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        #archive-app button {
+            min-height: 48px;
+            padding: 11px 16px;
+            border: 1px solid rgba(236, 209, 141, 0.8);
+            border-radius: 9px;
+            background: linear-gradient(180deg, #d5ba78, #b79752);
+            box-shadow: 0 4px 0 #806633, 0 9px 18px rgba(0, 0, 0, 0.16);
+            color: #1b241b;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.025em;
+            transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+        }
+
+        #archive-app button:hover:not(:disabled) {
+            border-color: #f1dfa9;
+            background: linear-gradient(180deg, #e6cd8e, #c4a561);
+            transform: translateY(-1px);
+        }
+
+        #archive-app button:active:not(:disabled) {
+            box-shadow: 0 1px 0 #806633;
+            transform: translateY(3px);
+        }
+
+        #archive-app .lobby-actions button + button,
+        #archive-app .table-utility-actions button {
+            border-color: rgba(175, 202, 175, 0.4);
+            background: #19372e;
+            box-shadow: 0 4px 0 #10251f;
+            color: #e3eee0;
+        }
+
+        #archive-app .lobby-actions button + button:hover:not(:disabled),
+        #archive-app .table-utility-actions button:hover:not(:disabled) {
+            border-color: var(--brass);
+            background: #214439;
+        }
+
+        #archive-app button:disabled {
+            border-color: rgba(175, 202, 175, 0.14);
+            background: #1b2b27;
+            box-shadow: none;
+            color: #809087;
+            cursor: not-allowed;
+        }
+
+        .lobby-footnote {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            margin: 0;
+            color: #8fa89a;
+            font-size: 12px;
+            line-height: 1.4;
+            text-align: center;
+        }
+
+        .lobby-footnote::before {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--chip-green);
+            box-shadow: 0 0 9px rgba(164, 223, 155, 0.55);
+            content: "";
+        }
+
+        .poker-table {
+            width: 100%;
+            box-sizing: border-box;
+            padding: clamp(18px, 3vw, 32px);
+            border: 1px solid rgba(220, 193, 128, 0.45);
+            border-radius: 25px;
+            background:
+                radial-gradient(ellipse at 50% 35%, rgba(37, 91, 67, 0.9), transparent 65%),
+                linear-gradient(145deg, #174b39, #0c3028 55%, #09251e);
+            box-shadow: var(--soft-shadow), inset 0 0 0 7px rgba(6, 28, 21, 0.48), inset 0 0 0 8px rgba(220, 193, 128, 0.2);
+            color: var(--table-ink);
+        }
+
+        .table-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin: 0 0 20px;
+            padding: 0 4px 15px;
+            border-bottom: 1px solid rgba(225, 208, 161, 0.22);
+        }
+
+        .table-heading h1 {
+            margin: 0;
+            color: #f4f0df;
+            font: 700 28px/1 'Barlow Semi Condensed', sans-serif;
+        }
+
+        .table-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border: 1px solid rgba(203, 222, 189, 0.25);
+            border-radius: 99px;
+            background: rgba(5, 29, 22, 0.32);
+            color: #c2d9bd;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        #bots-area {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin: 0 0 16px;
+        }
+
+        #archive-app .bot-area {
+            display: grid;
+            min-width: 0;
+            min-height: 150px;
+            align-content: start;
+            gap: 8px;
+            margin: 0;
+            padding: 14px;
+            border: 1px solid rgba(220, 232, 203, 0.16);
+            border-radius: 14px;
+            background: rgba(5, 29, 23, 0.49);
+            color: #dbe8d6;
+        }
+
+        #archive-app .bot-area.active-player,
+        #archive-app #player-area.active-player {
+            border: 2px solid var(--brass);
+            box-shadow: 0 0 0 3px rgba(210, 179, 107, 0.11), 0 0 20px rgba(210, 179, 107, 0.16);
+        }
+
+        .bot-area h3 {
+            margin: 0;
+            color: #f4f0df;
+            font: 700 18px/1.2 'Barlow Semi Condensed', sans-serif;
+        }
+
+        .bot-area > div {
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .table-zones {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        #archive-app .community-area,
+        #archive-app .player-area {
+            min-width: 0;
+            min-height: 205px;
+            margin: 0;
+            padding: 18px;
+            border: 1px solid rgba(220, 232, 203, 0.2);
+            border-radius: 16px;
+            background: rgba(5, 29, 23, 0.56);
+            color: var(--table-ink);
+        }
+
+        .community-area h2,
+        .player-area h2 {
+            margin: 0 0 9px;
+            color: #f5f0df;
+            font: 700 20px/1.2 'Barlow Semi Condensed', sans-serif;
+        }
+
+        .pot-display,
+        .player-bank {
+            color: var(--table-muted);
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .pot-display {
+            margin-top: 8px;
+        }
+
+        .player-bank {
+            margin-top: -3px;
+        }
+
+        #community-cards,
+        #player-cards {
+            display: flex;
+            min-height: 94px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        #archive-app .card {
+            display: inline-flex;
+            width: 52px;
+            min-width: 52px;
+            height: 76px;
+            min-height: 76px;
+            flex: 0 0 auto;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            margin: 0;
+            padding: 7px 5px;
+            border: 1px solid #d6d4c8;
+            border-radius: 8px;
+            background: linear-gradient(145deg, #fffef8, #e8e6dc);
+            box-shadow: 0 5px 11px rgba(0, 0, 0, 0.23);
+            color: #17211c;
+            font: 500 14px/1 'IBM Plex Sans', sans-serif;
+            text-align: center;
+        }
+
+        #archive-app .card-rank {
+            font: 700 19px/1 'Barlow Semi Condensed', sans-serif;
+        }
+
+        #archive-app .card-suit {
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        #archive-app .card-back {
+            border-color: #d6bf80;
+            background:
+                repeating-linear-gradient(45deg, rgba(219, 198, 133, 0.12) 0 2px, transparent 2px 5px),
+                linear-gradient(145deg, #214f42, #133a31);
+            color: #ead9a5;
+        }
+
+        #archive-app .card-red {
+            color: #bd3939;
+        }
+
+        #archive-app .card-black {
+            color: #202a25;
+        }
+
+        #pot-amount,
+        #player-coins,
+        #player-current-bet {
+            color: var(--brass-bright);
+            font-weight: 700;
+        }
+
+        #player-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        #player-actions button {
+            min-width: 76px;
+            min-height: 40px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        #bet-amount {
+            width: 92px;
+            min-height: 40px;
+            padding: 8px 10px;
+            border: 1px solid rgba(220, 232, 203, 0.25);
+            border-radius: 8px;
+            background: #0a211b;
+            color: #f5f0df;
+            font-size: 14px;
+        }
+
+        #player-current-bet {
+            margin-top: 10px;
+            font-size: 12px;
+        }
+
+        #message-area {
+            margin-top: 15px;
+            padding: 14px 16px;
+            border: 1px solid rgba(220, 193, 128, 0.2);
+            border-radius: 11px;
+            background: rgba(4, 23, 18, 0.42);
+            color: #d7e2d1;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .table-utility-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 700px) {
+            #archive-app {
+                padding: 24px 14px;
+            }
+
+            .poker-lobby {
+                min-height: min(570px, calc(100dvh - 120px));
+                padding: 28px 24px;
+            }
+
+            .table-zones {
+                grid-template-columns: 1fr;
+            }
+
+            #bots-area {
+                grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+            }
+        }
+
+        @media (max-width: 460px) {
+            .poker-lobby {
+                min-height: min(560px, calc(100dvh - 100px));
+                gap: 19px;
+                padding: 25px 18px;
+                border-radius: 19px;
+            }
+
+            .lobby-kicker {
+                font-size: 7px;
+            }
+
+            .lobby-header h1 {
+                font-size: 36px;
+            }
+
+            .lobby-fields,
+            .lobby-actions {
+                grid-template-columns: 1fr;
+            }
+
+            .table-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .poker-table {
+                padding: 18px;
+            }
+
+            #archive-app .community-area,
+            #archive-app .player-area {
+                padding: 14px;
+            }
+
+            .table-utility-actions {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .table-utility-actions button {
+                padding-inline: 8px;
+                font-size: 12px;
+            }
+        }
+
+        @media (max-height: 640px) and (min-width: 461px) {
+            #archive-app {
+                padding-block: 16px;
+            }
+
+            .poker-lobby {
+                min-height: 0;
+                gap: 15px;
+                padding-block: 22px;
+            }
+
+            .lobby-kicker {
+                margin-bottom: 10px;
+            }
         }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
@@ -414,67 +1010,88 @@
       </nav>
       <script>document.currentScript.parentElement.dispatchEvent(new Event("navbar-parsed"));</script>
     </header>
-    <main id="archive-app" class="bg-gray-800 text-white p-4">
+    <main id="archive-app">
+      <div class="poker-layout">
+        <section id="settings-screen" class="poker-lobby" aria-labelledby="lobby-title">
+          <header class="lobby-header">
+            <p class="lobby-kicker"><span class="lobby-kicker-mark" aria-hidden="true">♠</span> The Green Felt Club</p>
+            <h1 id="lobby-title">Texas Hold’em</h1>
+            <p class="lobby-tagline">Take your seat, set the table, and see what the next hand brings</p>
+          </header>
 
-    <div id="settings-screen" class="game-container bg-gray-700 text-center p-6">
-        <h1 class="text-2xl mb-4">Texas Hold'em Settings</h1>
-        <div class="mb-4">
-            <label for="num-bots" class="mr-2">Number of Bots (1-4):</label>
-            <select id="num-bots" class="text-black p-2 text-base w-32">
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3" selected>3</option>
-                <option value="4">4</option>
-            </select>
-        </div>
-        <div class="mb-6">
-            <label for="difficulty" class="mr-2">Difficulty:</label>
-            <select id="difficulty" class="text-black p-2 text-base w-32">
-                <option value="easy">Easy</option>
-                <option value="medium" selected>Medium</option>
-                <option value="hard">Hard</option>
-            </select>
-        </div>
-        <button id="start-game-btn" class="mr-2">Start New Game</button>
-        <button id="load-game-btn">Load Saved Game</button>
-    </div>
+          <div class="lobby-divider" aria-hidden="true">♦</div>
 
-    <div id="game-screen" class="game-container hidden">
-        <div id="bots-area" class="flex justify-around mb-4">
-        </div>
-
-        <div class="community-area text-center mb-4">
-            <h2 class="text-lg mb-2">Community Cards</h2>
-            <div id="community-cards" class="flex justify-center items-center min-h-[70px]">
+          <section class="lobby-setup" aria-labelledby="setup-title">
+            <h2 id="setup-title">Set your table</h2>
+            <p class="lobby-setup-copy">Choose your opponents and how they play</p>
+            <div class="lobby-fields">
+              <label class="lobby-field" for="num-bots">
+                <span>Opponents</span>
+                <select id="num-bots">
+                  <option value="1">1 opponent</option>
+                  <option value="2">2 opponents</option>
+                  <option value="3" selected>3 opponents</option>
+                  <option value="4">4 opponents</option>
+                </select>
+              </label>
+              <label class="lobby-field" for="difficulty">
+                <span>Table pace</span>
+                <select id="difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
             </div>
-            <div class="mt-2">Pot: <span id="pot-amount">0</span> coins</div>
-        </div>
+          </section>
 
-        <div id="player-area" class="player-area text-center">
-            <h2 class="text-lg mb-2">Player 1 (You)</h2>
-            <div>Coins: <span id="player-coins">100</span></div>
-            <div id="player-cards" class="my-2 min-h-[70px]">
-            </div>
-            <div id="player-actions" class="mt-2 space-x-2">
-                <button id="fold-btn">Fold</button>
-                <button id="check-btn">Check</button>
-                <button id="call-btn">Call</button>
-                <button id="bet-btn">Bet</button>
-                <button id="raise-btn">Raise</button>
-                <input type="number" id="bet-amount" min="1" value="5" class="text-black w-20">
-            </div>
-            <div id="player-current-bet" class="mt-1 text-sm">Current Bet: 0</div>
-        </div>
+          <div class="lobby-actions">
+            <button id="start-game-btn" type="button">Deal me in</button>
+            <button id="load-game-btn" type="button">Load saved hand</button>
+          </div>
 
-        <div id="message-area" class="mt-4 text-center bg-gray-700 p-2 rounded-md min-h-[30px]">
-            Welcome to Texas Hold'em!
-        </div>
+          <p class="lobby-footnote">A fresh deck is shuffled for every new hand</p>
+        </section>
 
-        <div class="mt-4 text-center space-x-2">
-            <button id="save-game-btn">Save Game</button>
-            <button id="quit-game-btn">Quit to Settings</button>
-        </div>
-    </div>
+        <section id="game-screen" class="poker-table hidden" aria-labelledby="table-title">
+          <header class="table-heading">
+            <h1 id="table-title">Texas Hold’em</h1>
+            <span class="table-status"><span aria-hidden="true">●</span> At the table</span>
+          </header>
+
+          <div id="bots-area"></div>
+
+          <div class="table-zones">
+            <section class="community-area" aria-labelledby="community-title">
+              <h2 id="community-title">Community cards</h2>
+              <div id="community-cards"></div>
+              <div class="pot-display">Pot <span id="pot-amount">0</span> coins</div>
+            </section>
+
+            <section id="player-area" class="player-area" aria-labelledby="player-title">
+              <h2 id="player-title">Player 1 (You)</h2>
+              <div class="player-bank">Coins <span id="player-coins">100</span></div>
+              <div id="player-cards"></div>
+              <div id="player-actions">
+                <button id="fold-btn" type="button">Fold</button>
+                <button id="check-btn" type="button">Check</button>
+                <button id="call-btn" type="button">Call</button>
+                <button id="bet-btn" type="button">Bet</button>
+                <button id="raise-btn" type="button">Raise</button>
+                <input type="number" id="bet-amount" min="1" value="5" aria-label="Bet or raise amount">
+              </div>
+              <div id="player-current-bet">Current bet: 0</div>
+            </section>
+          </div>
+
+          <div id="message-area" role="status" aria-live="polite">Welcome to Texas Hold’em!</div>
+
+          <div class="table-utility-actions">
+            <button id="save-game-btn" type="button">Save hand</button>
+            <button id="quit-game-btn" type="button">Leave table</button>
+          </div>
+        </section>
+      </div>
 
     <script>
         const SUITS = ["♠", "♥", "♦", "♣"];
