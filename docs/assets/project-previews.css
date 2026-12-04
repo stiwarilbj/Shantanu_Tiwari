@@ -2,6 +2,11 @@
   align-items: stretch;
 }
 
+.showcase .project-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .project-preview {
   --preview-padding: clamp(0.75rem, 1.8vw, 1.5rem);
   position: relative;
@@ -141,7 +146,17 @@
   line-height: 1.5;
 }
 
+@media (max-width: 760px) {
+  .showcase .project-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 560px) {
+  .showcase .project-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .project-tiles .project-preview {
     flex-basis: 100%;
   }
