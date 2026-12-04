@@ -50,6 +50,7 @@ export function createAssetVersions() {
   }
 
   return {
+    assetVersion,
     updatedSources,
     versionPage(html, file) {
       return versionReferences(html, file, pageAssets);

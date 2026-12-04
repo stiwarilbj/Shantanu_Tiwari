@@ -1,9 +1,9 @@
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderProjectPreviews } from "../assets/project-previews.mjs";
 import { createAssetVersions } from "../assets/versions.mjs";
-import { renderNavbar } from "./render.mjs";
+import { renderNavbar, renderNavbarEmbed } from "./render.mjs";
 
 const pages = fileURLToPath(new URL("../", import.meta.url));
 const check = process.argv.includes("--check");
@@ -26,6 +26,13 @@ for (const page of [...publishedPages()].sort()) {
   const original = readFileSync(join(pages, page), "utf8");
   const rendered = renderNavbar(renderProjectPreviews(original, page), page, versions);
   if (original !== rendered) updatedPages.set(page, rendered);
+}
+
+const embedFile = "navbar/embed.js";
+const embedPath = join(pages, embedFile);
+const embed = renderNavbarEmbed(versions);
+if (!existsSync(embedPath) || readFileSync(embedPath, "utf8") !== embed) {
+  updatedPages.set(embedFile, embed);
 }
 
 for (const [file, contents] of [...versions.updatedSources, ...updatedPages]) {

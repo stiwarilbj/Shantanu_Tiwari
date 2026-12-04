@@ -1,5 +1,4 @@
-{
-  const header = document.currentScript.parentElement;
+function setupNavbar(header, searchModuleURL) {
   const compactLayout = window.matchMedia("(width < 35rem), (hover: none)");
   let menuOpenedOnHover = false;
   let openCategory;
@@ -215,7 +214,6 @@
     reservePanelSpace.observe(compactPanel, { box: "border-box" });
   }, { once: true });
 
-  const searchModuleURL = document.getElementById("navbar-search-module").href;
   import(searchModuleURL).then(({ setupNavbarSearch }) => {
     setupSearch = setupNavbarSearch;
     startSearch();

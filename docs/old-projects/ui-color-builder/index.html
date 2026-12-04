@@ -141,8 +141,7 @@
 <body class="archive-project-page">
     <header data-site-navbar>
       <script>
-    {
-      const header = document.currentScript.parentElement;
+    (function setupNavbar(header, searchModuleURL) {
       const compactLayout = window.matchMedia("(width < 35rem), (hover: none)");
       let menuOpenedOnHover = false;
       let openCategory;
@@ -358,14 +357,13 @@
         reservePanelSpace.observe(compactPanel, { box: "border-box" });
       }, { once: true });
 
-      const searchModuleURL = document.getElementById("navbar-search-module").href;
       import(searchModuleURL).then(({ setupNavbarSearch }) => {
         setupSearch = setupNavbarSearch;
         startSearch();
       }, () => {
         pendingSearch = undefined;
       });
-    }
+    })(document.currentScript.parentElement, document.getElementById("navbar-search-module").href);
       </script>
       <nav class="site-nav" aria-label="Main navigation">
         <a class="wordmark" href="../../">Project Lab</a>
@@ -401,6 +399,7 @@
               </a>
               <div class="nav-panel" id="learning-panel" hidden>
                 <ul class="nav-panel-links">
+                  <li><a href="https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning" data-nav-search>Learned Media</a></li>
                   <li><a href="../../learning/places-game/" data-nav-search>Place Name Game</a></li>
                 </ul>
               </div>

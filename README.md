@@ -12,6 +12,10 @@ Watch blobs hunt, gather food, and pass on traits like size and speed. Use Quick
 
 ## [Learning](https://stiwarilbj.github.io/Shantanu_Tiwari/learning/)
 
+### [Learned Media](https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning)
+
+Choose topics to make a feed of short facts based on Wikipedia. Explore the video library by topic or creator.
+
 ### [Place Naming Game](https://stiwarilbj.github.io/Shantanu_Tiwari/learning/places-game/)
 
 Race the clock or practice at your own pace by naming places with or without their countries. Make a setup to share with a friend or try the daily challenge in Preferences. Check the scorebook for personal bests and open Round review to see what scored.

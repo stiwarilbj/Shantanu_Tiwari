@@ -10,6 +10,10 @@ const projectPreviews = new Map([
       "Use charts to track changes and compare runs side by side.",
     ].join(" "),
   }],
+  ["learned-media", {
+    description: "Find quick facts and videos on topics you choose",
+    details: "Pick topics to build a feed of facts based on Wikipedia. You can also browse a curated video library by topic or creator.",
+  }],
   ["places-game", {
     description: "Name as many places as you can before the timer runs out",
     details: [
@@ -69,7 +73,7 @@ const projectPreviews = new Map([
 ]);
 
 const projects = new Map(sections.flatMap(([section, , entries = []]) =>
-  entries.map(([slug, title]) => [slug, { title, path: `${section}/${slug}` }])
+  entries.map(([slug, title, url]) => [slug, { title, path: `${section}/${slug}`, url }])
 ));
 const previewCard = /^([ \t]*)<article\b[^>]*\sdata-project-preview="([^"]+)"[^>]*>[\s\S]*?<\/article>/gm;
 
@@ -82,7 +86,7 @@ export function renderProjectPreviews(html, pageFile) {
     }
 
     const title = escapeHtml(project.title);
-    const href = escapeHtml(`${posix.relative(posix.dirname(pageFile), project.path)}/`);
+    const href = escapeHtml(project.url ?? `${posix.relative(posix.dirname(pageFile), project.path)}/`);
     const card = `<article class="tile project-tile project-preview" data-project-preview="${escapeHtml(slug)}">
   <a class="project-preview-link" href="${href}">
     <span class="project-preview-heading">
