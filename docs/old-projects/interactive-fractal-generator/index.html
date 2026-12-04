@@ -94,6 +94,19 @@
         .btn .lucide { margin-right: 0.5rem; }
         #loadingIndicator { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: rgba(255, 255, 255, 0.85); padding: 1rem 1.5rem; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); z-index: 10; text-align: center; color: #1f2937; flex-direction: column; align-items: center; justify-content: center; }
         #loadingIndicator .lucide { font-size: 1.5rem; margin-bottom: 0.5rem; }
+        @media (min-width: 768px) {
+            #archive-app { padding: 1rem; }
+            #archive-app h1 { margin-bottom: 1rem; }
+            .control-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.75rem; padding: 1rem; }
+            .control-panel > * { margin-top: 0 !important; }
+            .control-panel > h2, .control-panel > #juliaParams, .control-panel > .flex, .control-panel > #messageArea { grid-column: 1 / -1; }
+            .control-panel > h2 { margin-bottom: 0; }
+            .control-panel > .flex { flex-direction: row; gap: 0.75rem; padding-top: 0.75rem; }
+            .control-panel > .flex > * { flex: 1; margin: 0; }
+            .control-panel > .flex > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
+            .control-panel > .flex .btn { padding-inline: 0.5rem; }
+            #fractalCanvas { width: auto; max-height: calc(100dvh - 10rem); }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
