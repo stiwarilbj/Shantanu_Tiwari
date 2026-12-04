@@ -76,6 +76,18 @@
         background-size: 1.2em;
         padding-right: 2.5rem;
       }
+      #color-values .export-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      #color-values #copyButton,
+      #color-values #downloadButton {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        white-space: nowrap;
+      }
       #archive-app {
         --base-hue: 210;
         --base-saturation: 70%;
@@ -607,7 +619,7 @@
                          <option value="full_theme_css">Full Theme CSS (Root + Dark)</option>
                      </select>
                  </div>
-                 <div class="flex gap-2">
+                 <div class="export-actions flex gap-2">
                      <button id="copyButton" class="flex-1 px-4 py-2 text-sm rounded font-medium border transition-colors hover:opacity-80 flex items-center justify-center gap-2" style="color: var(--primary-color); border-color: var(--primary-color); background-color: transparent;">
                          <span class="lucide">&#xe09e;</span> Copy
                      </button>
