@@ -636,6 +636,30 @@ th{color:var(--muted);font-size:13px}td{font:14px var(--mono)}th:first-child,td:
 .habitat-preview h3{grid-column:1/-1}
 .habitat-preview .schedule-preview{display:grid;align-content:start;padding:0}
 .habitat-preview canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:5px}
+.field-layout-designer{grid-template-columns:auto minmax(0,1fr);gap:8px 16px}
+.field-layout-designer h3{grid-column:1/-1}
+.field-layout-designer .advanced-select{justify-content:flex-end}
+.habitat-preview-designer{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px 16px}
+.habitat-preview-designer .schedule-preview,.habitat-patch-counts{grid-column:1/-1}
+.habitat-preview-designer .schedule-preview{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.habitat-preview-designer .schedule-preview p,.habitat-preview-designer .season-preview-reading{flex-basis:100%}
+.habitat-preview-designer canvas{width:min(100%,260px);justify-self:center}
+.habitat-map-editable{cursor:grab;touch-action:none}
+.habitat-map-editable:active{cursor:grabbing}
+.habitat-editor{display:grid;gap:8px;min-width:0}
+.habitat-coordinates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.habitat-coordinates label{display:grid;gap:4px;font-size:13px;color:var(--cream)}
+.habitat-coordinates input{width:100%;min-width:0;padding-inline:5px}
+.habitat-patch-actions{flex-wrap:wrap}
+.habitat-types{min-width:0;margin:0;padding:4px 8px;border:1px solid var(--line);border-radius:5px}
+.habitat-types legend{padding-inline:4px;color:var(--muted);font-size:13px}
+.habitat-patch-counts h4{margin:0 0 6px;font-size:14px}
+.habitat-patch-counts ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px;margin:0;padding:0;list-style:none}
+.habitat-patch-counts li{display:grid;gap:3px;padding:7px 9px;border:1px solid var(--line);border-radius:5px;font-size:13px}
+@media(max-width:560px){
+  .habitat-preview-designer,.field-layout-designer{grid-template-columns:minmax(0,1fr)}
+  .field-layout-designer .advanced-select{justify-content:space-between}
+}
 .season-preview-reading{font:12px/1.5 var(--mono)}
 .season-plot{grid-column:1/-1;min-width:0;margin:4px 0 0;padding:10px;border:1px solid var(--line);border-radius:5px}
 .season-plot figcaption,.season-plot-key{color:var(--muted);font:11px/1.4 var(--mono)}

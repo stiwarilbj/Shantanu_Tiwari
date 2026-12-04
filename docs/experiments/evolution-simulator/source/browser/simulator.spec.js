@@ -2497,6 +2497,127 @@ test('food types keep independent diets and reconstruct the configured mix on re
   expect(await settings.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
 })
 
+test('Habitat Designer edits the dawn map and preserves pellets in replay and saved runs @pages', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends window.Worker {
+      constructor(...args) {
+        super(...args)
+        this.addEventListener('message', ({ data }) => {
+          if (data.type === 'track') window.habitatReplayPlants = data.track.plants
+        })
+      }
+    }
+  })
+  await openSimulator(page)
+  let center
+  await startRun(page, '10', async () => {
+    await fixedDay(page, '5')
+    await page.getByRole('spinbutton', { name: 'Food', exact: true }).fill('51')
+    await advancedSettings(page, 'Field layout')
+    const toggle = page.getByRole('checkbox', { name: 'Habitat Designer' })
+    await expect(toggle).not.toBeChecked()
+    await toggle.press('Space')
+    const counts = page.getByRole('list', { name: 'Dawn pellet counts' })
+    await expect(counts).toContainText('Patch 1 · 26 pellets')
+    await expect(counts).toContainText('Patch 2 · 25 pellets')
+    const map = page.locator('.habitat-map-editable')
+    await map.scrollIntoViewIfNeeded()
+    const bounds = await map.boundingBox()
+    const move = (x, y) => page.mouse.move(bounds.x + x * bounds.width / 500, bounds.y + y * bounds.height / 500)
+    const x = page.getByRole('spinbutton', { name: 'Center X' })
+    const y = page.getByRole('spinbutton', { name: 'Center Y' })
+    const radius = page.getByRole('spinbutton', { name: 'Radius', exact: true })
+    await move(125, 250)
+    await page.mouse.down()
+    await move(165, 207)
+    await page.mouse.up()
+    await expect(x).toHaveValue('165')
+    await expect(y).toHaveValue('207')
+    await move(207, 207)
+    await page.mouse.down()
+    await move(225, 207)
+    await page.mouse.up()
+    await expect(radius).toHaveValue('48')
+    await y.fill('160')
+    await y.press('Enter')
+    await expect(y).toHaveValue('160')
+    center = [165, 160, 48]
+
+    const foods = page.getByRole('switch', { name: 'Enable food types' })
+    await foods.check()
+    await page.getByLabel('Patch food mix').selectOption('custom')
+    await page.getByRole('checkbox', { name: 'Seeds', exact: true }).uncheck()
+    await page.getByRole('checkbox', { name: 'Mushrooms', exact: true }).uncheck()
+    await expect(counts.getByText('0 seeds · 26 berries · 0 mushrooms')).toBeVisible()
+    await foods.uncheck()
+    await expect(counts.getByText(/berries/)).toHaveCount(0)
+    await foods.check()
+    await expect(counts.getByText('0 seeds · 26 berries · 0 mushrooms')).toBeVisible()
+    await toggle.uncheck()
+    await expect(page.getByLabel('Food placement')).toBeVisible()
+    await toggle.check()
+    await expect(x).toHaveValue('165')
+    await expect(counts.getByText('0 seeds · 26 berries · 0 mushrooms')).toBeVisible()
+    await advancedSettings(page, 'Food types')
+    await expect(page.getByRole('switch', { name: 'Enable food types' })).toBeChecked()
+    await expect(page.getByText('34 on Day 1')).toBeVisible()
+  })
+
+  await quickThrough(page, 3)
+  await expect(batchStatus(page, 'Saved through')).toHaveText('Day 3')
+  await page.getByRole('button', { name: 'Watch last day' }).click()
+  await expect.poll(() => page.evaluate(() => window.habitatReplayPlants?.length)).toBe(51)
+  const plants = await page.evaluate(() => window.habitatReplayPlants)
+  expect(plants.filter(plant => plant.id % 2 === 0).every(plant =>
+    plant.type === 'berries' && Math.hypot(plant.x - center[0], plant.y - center[1]) <= center[2])).toBe(true)
+
+  await page.reload()
+  await expect(page.getByRole('slider', { name: 'Replay time' })).toBeVisible()
+  await openDayTwoBranch(page)
+  await page.getByRole('button', { name: 'Edit branch rules' }).click()
+  await advancedSettings(page, 'Field layout')
+  const x = page.getByRole('spinbutton', { name: 'Center X' })
+  await expect(x).toHaveValue('165')
+  await x.fill('230')
+  await x.press('Enter')
+  const day = page.getByRole('spinbutton', { name: 'Preview day' })
+  await day.fill('2')
+  await expect(page.locator('#food-preview-result')).toHaveText('Day 2 · 51 plants at dawn (saved)')
+  await expect(page.locator('.habitat-map-editable')).toHaveCount(0)
+  await expect(x).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit Day 3' }).click()
+  await expect(x).toHaveValue('230')
+  await page.getByRole('button', { name: 'Create branch', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Simulation Settings' })).toBeHidden()
+})
+
+test.describe('Habitat Designer on a phone', () => {
+  test.use({ viewport: { width: 390, height: 720 }, isMobile: true, hasTouch: true })
+
+  test('moves patches by touch and keeps the layout within the settings panel', async ({ page, context }) => {
+    await openSimulator(page)
+    await page.getByRole('button', { name: 'Simulation Settings' }).click()
+    await advancedSettings(page, 'Field layout')
+    await page.getByRole('checkbox', { name: 'Habitat Designer' }).check()
+    const map = page.locator('.habitat-map-editable')
+    await map.scrollIntoViewIfNeeded()
+    const bounds = await map.boundingBox()
+    const client = await context.newCDPSession(page)
+    const point = (x, y) => [{ x: bounds.x + x * bounds.width / 500, y: bounds.y + y * bounds.height / 500 }]
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(125, 250) })
+    await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(175, 275) })
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByRole('spinbutton', { name: 'Center X' })).toHaveValue('175')
+    await expect(page.getByRole('spinbutton', { name: 'Center Y' })).toHaveValue('275')
+    const settings = page.getByRole('dialog', { name: 'Simulation Settings' })
+    expect(await settings.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    await page.getByRole('button', { name: 'Add patch' }).tap()
+    await expect(page.getByRole('combobox', { name: 'Patch', exact: true })).toHaveValue('2')
+    await page.getByRole('button', { name: 'Remove patch' }).tap()
+    await expect(page.getByRole('list', { name: 'Dawn pellet counts' }).getByRole('listitem')).toHaveCount(2)
+  })
+})
+
 test('food seasons agree on dawn counts in the preview, World, Quick Sim, and Trends @pages', async ({ page }) => {
   await openSimulator(page)
   await startRun(page, '15', async () => {

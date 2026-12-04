@@ -1,10 +1,12 @@
 <script setup>
-import { computed, ref, watchEffect } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import { Trash2 } from 'lucide-vue-next'
-import { FOOD_SEASON_FIELDS, foodSupplyForDay, huntingOnDay, rulesFor, usesHabitatRules, validate } from '../engine/config.js'
-import { FIELD } from '../engine/geometry.js'
-import { openingHabitat } from '../engine/habitat.js'
-import { PLANT_FOOD_TYPES } from '../engine/plant-food.js'
+import { FOOD_SEASON_FIELDS, foodSupplyForDay, huntingOnDay, rulesFor, usesHabitatDesign, usesHabitatRules, validate } from '../engine/config.js'
+import { clamp, FIELD } from '../engine/geometry.js'
+import { automaticPatches, habitatPreviewIssue, openingHabitat } from '../engine/habitat.js'
+import { DEFAULT_PATCH_RADIUS, MAX_FOOD_PATCHES, MAX_PATCH_RADIUS, MIN_PATCH_RADIUS, patchBounds,
+  placePatch, plantMargin, refugeWidthFor } from '../engine/habitat-design.js'
+import { DEFAULT_PLANT_FOODS, PLANT_FOOD_TYPES, withPlantFoodsEnabled } from '../engine/plant-food.js'
 import { format } from '../engine/stats.js'
 import NumberField from './NumberField.vue'
 
@@ -15,6 +17,125 @@ const previewDay = defineModel('day')
 const map = ref(null)
 const custom = computed(() => usesHabitatRules(draft))
 const errors = computed(() => validate(draft))
+const design = computed(() => draft.habitatDesigner)
+const designer = computed(() => topic === 'habitat' && usesHabitatDesign(draft))
+const firstEditableDay = (fork ?? 0) + 1
+const savedDay = computed(() => fork != null && Number.isInteger(previewDay.value) && previewDay.value <= fork)
+const editing = computed(() => designer.value && !savedDay.value)
+const margin = computed(() => plantMargin(refugeWidthFor(draft.refugePercent)))
+const selectedIndex = ref(0)
+const selected = computed(() => design.value?.patches[selectedIndex.value])
+const foods = computed(() => draft.plantFoods ?? DEFAULT_PLANT_FOODS)
+
+watch(() => design.value?.patches.length, length => {
+  selectedIndex.value = Math.max(0, Math.min(selectedIndex.value, (length ?? 1) - 1))
+})
+watch(margin, value => {
+  if (!usesHabitatDesign(draft) || !Number.isFinite(value)) return
+  draft.habitatDesigner.patches = design.value.patches.map(patch => placePatch(patch, value))
+})
+
+function toggleDesign(event) {
+  if (!event.target.checked) {
+    design.value.enabled = false
+    return
+  }
+  if (savedDay.value || !Number.isInteger(previewDay.value) || previewDay.value > draft.days) {
+    previewDay.value = firstEditableDay
+  }
+  const autoIssues = ['seed', 'patchCount', 'patchRadius', 'patchRelocation', 'patchInterval']
+  const initial = draft.foodPlacement === 'patches' && !autoIssues.some(key => errors.value[key])
+    ? automaticPatches(draft, previewDay.value, margin.value)
+    : [FIELD / 4, 3 * FIELD / 4].map(x => ({ x, y: FIELD / 2, radius: DEFAULT_PATCH_RADIUS }))
+  const patches = design.value.patches.length ? design.value.patches : initial.map(patch => ({ ...patch, types: null }))
+  design.value.patches = patches.map(patch => placePatch(patch, margin.value))
+  design.value.enabled = true
+}
+
+function addPatch() {
+  const patches = design.value.patches
+  patches.push(placePatch({ x: FIELD / 2, y: FIELD / 2, radius: DEFAULT_PATCH_RADIUS, types: null }, margin.value))
+  selectedIndex.value = patches.length - 1
+}
+
+function removePatch() {
+  design.value.patches.splice(selectedIndex.value, 1)
+  selectedIndex.value = Math.min(selectedIndex.value, design.value.patches.length - 1)
+}
+
+function resizePatch(patch, value) {
+  const edge = margin.value
+  const max = Math.min(MAX_PATCH_RADIUS, patch.x - edge, patch.y - edge, FIELD - edge - patch.x, FIELD - edge - patch.y)
+  patch.radius = clamp(Math.round(value), MIN_PATCH_RADIUS, max)
+}
+
+function editPatch(key, event) {
+  const value = event.target.valueAsNumber
+  const patch = selected.value
+  if (Number.isFinite(value)) {
+    if (key === 'radius') resizePatch(patch, value)
+    else Object.assign(patch, placePatch({ ...patch, [key]: value }, margin.value))
+  }
+  event.target.value = patch[key]
+}
+
+function changePatchMix(event) {
+  if (event.target.value === 'overall') {
+    selected.value.types = null
+    return
+  }
+  const growing = PLANT_FOOD_TYPES.filter((_, index) => foods.value.weights[index] > 0)
+  selected.value.types = (growing.length ? growing : PLANT_FOOD_TYPES).map(type => type.id)
+}
+
+function changePatchType(type, checked) {
+  const types = selected.value.types
+  selected.value.types = PLANT_FOOD_TYPES.filter(({ id }) => id === type ? checked : types.includes(id)).map(({ id }) => id)
+}
+
+const resizeOffset = 12
+let drag = null
+function pointOnMap(event) {
+  const bounds = event.currentTarget.getBoundingClientRect()
+  return { x: (event.clientX - bounds.left) * FIELD / bounds.width,
+    y: (event.clientY - bounds.top) * FIELD / bounds.height }
+}
+
+function startDrag(event) {
+  if (!editing.value || drag || event.button !== 0) return
+  const { x, y } = pointOnMap(event)
+  let patch = selected.value
+  const resize = patch && Math.hypot(x - patch.x - patch.radius - resizeOffset, y - patch.y) <= 16
+  if (!resize) {
+    const patches = design.value.patches
+    const index = patches.reduce((closest, candidate, i) => {
+      const distance = Math.hypot(candidate.x - x, candidate.y - y)
+      return distance <= Math.max(17, candidate.radius) && distance < closest.distance
+        ? { index: i, distance } : closest
+    }, { index: -1, distance: Infinity }).index
+    if (index < 0) return
+    selectedIndex.value = index
+    patch = selected.value
+  }
+  event.preventDefault()
+  event.currentTarget.setPointerCapture(event.pointerId)
+  drag = { id: event.pointerId, patch, resize, x, y, original: { ...patch } }
+}
+
+function moveDrag(event) {
+  if (drag?.id !== event.pointerId) return
+  const { x, y } = pointOnMap(event)
+  const { patch, original } = drag
+  if (drag.resize) resizePatch(patch, original.radius + x - drag.x)
+  else Object.assign(patch, placePatch({ ...patch, x: original.x + x - drag.x, y: original.y + y - drag.y }, margin.value))
+}
+
+function finishDrag(event) {
+  if (drag?.id !== event.pointerId) return
+  if (event.type !== 'pointerup') Object.assign(drag.patch, drag.original)
+  drag = null
+}
+
 const supplyIssue = computed(() => {
   const issues = errors.value
   return issues.food || (draft.scheduleMode !== 'constant' && issues.schedule) ||
@@ -34,11 +155,8 @@ const preview = computed(() => {
   const saved = fork != null && day <= fork
   const rules = rulesAt(day)
   const issues = saved ? {} : errors.value
-  if (!saved) {
-    const keys = ['seed', 'foodPlacement', 'patchCount', 'patchRadius', 'patchRelocation', 'patchInterval', 'refugePercent', 'plantFoods']
-    const error = supplyIssue.value || issues[keys.find(key => issues[key])]
-    if (error) return { text: error }
-  }
+  const error = habitatPreviewIssue(rules, issues)
+  if (error) return { text: error }
   const habitat = openingHabitat(rules, day)
   const hunting = issues.firstHuntingDay || issues.huntingAdvantage ? 'Check hunting settings' :
     huntingOnDay(rules, day) ? 'Hunting active' : 'Hunting off'
@@ -91,6 +209,36 @@ watchEffect(() => {
   for (const plant of habitat.plants) {
     ctx.fillStyle = PLANT_FOOD_TYPES.find(type => type.id === plant.type)?.color ?? '#486337'
     circle(plant.x, plant.y, 3.5)
+  }
+  for (const [index, patch] of habitat.patches.entries()) {
+    if (patch.count === undefined) break
+    const active = editing.value && selectedIndex.value === index
+    ctx.lineWidth = active ? 4 : 2
+    ctx.strokeStyle = active ? '#205c54' : '#507a63'
+    ctx.beginPath()
+    ctx.arc(patch.x, patch.y, patch.radius, 0, 2 * Math.PI)
+    ctx.stroke()
+    ctx.fillStyle = active ? '#205c54' : '#355849'
+    circle(patch.x, patch.y, 12)
+    ctx.fillStyle = '#fff'
+    ctx.font = 'bold 16px system-ui'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(index + 1, patch.x, patch.y)
+  }
+  if (editing.value && selected.value) {
+    const { x, y, radius } = selected.value
+    const handleX = x + radius + resizeOffset
+    ctx.strokeStyle = '#205c54'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(x + radius, y)
+    ctx.lineTo(handleX, y)
+    ctx.stroke()
+    ctx.fillStyle = '#205c54'
+    circle(handleX, y, 11)
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(handleX - 5, y - 1, 10, 2)
   }
 }, { flush: 'post' })
 
@@ -156,15 +304,18 @@ function addAnchor() {
     </template>
     <p v-else class="quiet">This setup uses its original food rules.</p>
   </div>
-  <div v-else class="advanced-block">
+  <div v-else class="advanced-block" :class="{ 'field-layout-designer': designer }">
     <h3>Field layout</h3>
     <template v-if="custom">
-      <label class="advanced-select">Food placement
+      <label v-if="design" class="advanced-toggle">
+        <input id="habitatDesigner" type="checkbox" :checked="designer" @change="toggleDesign"> Habitat Designer
+      </label>
+      <label v-if="!designer" class="advanced-select">Food placement
         <select id="foodPlacement" v-model="draft.foodPlacement">
           <option value="scattered">Scattered (patches off)</option><option value="patches">Patches</option>
         </select>
       </label>
-      <template v-if="draft.foodPlacement === 'patches'">
+      <template v-if="!designer && draft.foodPlacement === 'patches'">
         <p class="quiet">The scheduled supply is divided as evenly as possible among the patches.</p>
         <NumberField id="patchCount" v-model="draft.patchCount" label="Number of patches" :min="1" :max="8" :error="issue.patchCount"/>
         <NumberField id="patchRadius" v-model="draft.patchRadius" label="Patch radius" :min="10" :max="60" :error="issue.patchRadius"/>
@@ -182,11 +333,11 @@ function addAnchor() {
           <option :value="10">Standard · 10%</option><option :value="15">Wide · 15%</option><option :value="20">Extra wide · 20%</option>
         </select>
       </label>
-      <p class="quiet">Measure from each edge. A wider home border leaves less space for plants.</p>
+      <p v-if="!designer" class="quiet">Measure from each edge. A wider home border leaves less space for plants.</p>
     </template>
     <p v-else class="quiet">This setup uses its original field layout.</p>
   </div>
-  <div class="advanced-block habitat-preview">
+  <div class="advanced-block habitat-preview" :class="{ 'habitat-preview-designer': designer }">
     <h3>Dawn preview</h3>
     <div class="schedule-preview">
       <label>Preview day
@@ -200,8 +351,68 @@ function addAnchor() {
         <template v-if="preview.supply.limit"> · {{ preview.supply.limit === 10 ? 'Minimum' : 'Maximum' }} of {{ format(preview.supply.limit, 0) }} applied</template>
       </output>
       <p v-if="preview.details" class="quiet">{{ preview.details }}</p>
+      <p v-if="editing" id="habitat-map-help" class="quiet">Drag a patch to move it or drag its side handle to resize it. You can also use the position and radius fields.</p>
+      <template v-else-if="designer">
+        <p class="quiet">Saved days are read-only. Layout changes begin on Day {{ firstEditableDay }}.</p>
+        <button type="button" class="secondary" @click="previewDay = firstEditableDay">Edit Day {{ firstEditableDay }}</button>
+      </template>
     </div>
-    <canvas v-if="preview.habitat" ref="map" width="320" height="320" aria-hidden="true"></canvas>
+    <canvas v-if="preview.habitat" ref="map" width="500" height="500"
+      :class="{ 'habitat-map-editable': editing }" aria-hidden="true"
+      @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag"
+      @pointercancel="finishDrag" @lostpointercapture="finishDrag"></canvas>
+    <div v-if="editing && selected" class="habitat-editor">
+      <label class="advanced-select">Patch
+        <select v-model.number="selectedIndex" aria-describedby="habitat-map-help">
+          <option v-for="(_, index) in design.patches" :key="index" :value="index">Patch {{ index + 1 }}</option>
+        </select>
+      </label>
+      <div class="habitat-coordinates">
+        <label v-for="axis in ['x', 'y']" :key="axis">Center {{ axis.toUpperCase() }}
+          <input type="number" :value="selected[axis]" :min="patchBounds(margin, selected.radius).min"
+            :max="patchBounds(margin, selected.radius).max" @change="editPatch(axis, $event)" @keydown.enter.prevent="$event.target.blur()">
+        </label>
+        <label>Radius
+          <input type="number" :value="selected.radius" :min="MIN_PATCH_RADIUS" :max="MAX_PATCH_RADIUS"
+            @change="editPatch('radius', $event)" @keydown.enter.prevent="$event.target.blur()">
+        </label>
+      </div>
+      <div class="advanced-actions habitat-patch-actions">
+        <button type="button" class="secondary" :disabled="design.patches.length >= MAX_FOOD_PATCHES" @click="addPatch">Add patch</button>
+        <button type="button" class="secondary" :disabled="design.patches.length <= 1" @click="removePatch">Remove patch</button>
+      </div>
+      <label class="advanced-toggle">
+        <input type="checkbox" role="switch" :checked="foods.enabled"
+          @change="draft.plantFoods = withPlantFoodsEnabled(foods, $event.target.checked)"> Enable food types
+      </label>
+      <template v-if="foods.enabled">
+        <label class="advanced-select">Patch food mix
+          <select :value="selected.types ? 'custom' : 'overall'" @change="changePatchMix">
+            <option value="overall">Overall mix</option>
+            <option value="custom">Choose types</option>
+          </select>
+        </label>
+        <fieldset v-if="selected.types" class="habitat-types">
+          <legend>Split evenly among</legend>
+          <label v-for="type in PLANT_FOOD_TYPES" :key="type.id" class="advanced-toggle">
+            <input type="checkbox" :checked="selected.types.includes(type.id)"
+              :disabled="selected.types.length === 1 && selected.types.includes(type.id)"
+              @change="changePatchType(type.id, $event.target.checked)"> {{ type.label }}
+          </label>
+        </fieldset>
+      </template>
+    </div>
+    <div v-if="preview.habitat?.patches[0]?.count !== undefined" class="habitat-patch-counts">
+      <h4>Pellets by patch</h4>
+      <ul aria-label="Dawn pellet counts">
+        <li v-for="(patch, index) in preview.habitat.patches" :key="index">
+          <strong>Patch {{ index + 1 }} · {{ patch.count }} {{ patch.count === 1 ? 'pellet' : 'pellets' }}</strong>
+          <span v-if="patch.typeCounts" class="quiet">
+            {{ PLANT_FOOD_TYPES.map((type, i) => patch.typeCounts[i] + ' ' + type.label.toLowerCase()).join(' · ') }}
+          </span>
+        </li>
+      </ul>
+    </div>
     <figure v-if="seasonPlot" class="season-plot">
       <figcaption>Food cycle · {{ seasonPlot.first === seasonPlot.last ? 'Day ' + seasonPlot.first : 'Days ' + seasonPlot.first + '–' + seasonPlot.last }}</figcaption>
       <svg viewBox="0 0 320 82" aria-hidden="true">

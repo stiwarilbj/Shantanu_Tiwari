@@ -2,6 +2,7 @@
 import { computed, ref, shallowRef, watch, watchEffect } from 'vue'
 import { rulesFor, TERRITORY_EDGES, TERRITORY_FIELDS, validate } from '../engine/config.js'
 import { FIELD } from '../engine/geometry.js'
+import { habitatPreviewIssue } from '../engine/habitat.js'
 import { dawn, founders } from '../engine/simulation.js'
 import { startingEdge, territoryFor } from '../engine/starting-territories.js'
 import { speciesWithEdits } from '../engine/species-actions.js'
@@ -50,11 +51,8 @@ const preview = computed(() => {
   if (fork != null && !checkpoint.value) return { text: 'Loading the fork roster…' }
 
   const errors = validate(draft)
-  const habitatKeys = ['food', 'seed', 'foodPlacement', 'patchCount', 'patchRadius',
-    'patchRelocation', 'patchInterval', 'refugePercent']
-  if (draft.scheduleMode !== 'constant') habitatKeys.push('schedule')
   if (errors.days || day > draft.days) return { text: 'Set a run length that includes Day ' + day }
-  if (Object.keys(errors).some(key => territoryIssue(key) || habitatKeys.includes(key) || key.startsWith('foodSeasons.') ||
+  if (habitatPreviewIssue(draft, errors) || Object.keys(errors).some(key => territoryIssue(key) ||
       key === 'species' || /\.(count|size|name|color)$/.test(key))) {
     return { text: 'Check the territory, habitat, and species settings to preview Day ' + day }
   }

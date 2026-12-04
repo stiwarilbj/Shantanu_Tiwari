@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { plantsForDay } from '../engine/config.js'
+import { plantsForDay, usesHabitatDesign, validate } from '../engine/config.js'
 import { canEatPlants } from '../engine/food-web.js'
-import { DEFAULT_PLANT_FOODS, PLANT_FOOD_TYPES, plantDietFor, plantFoodCounts, validFoodWeight } from '../engine/plant-food.js'
+import { habitatPreviewIssue, openingHabitat } from '../engine/habitat.js'
+import { countPlantTypes, PLANT_FOOD_TYPES, plantDietFor, plantFoodCounts, validFoodWeight, withPlantFoodsEnabled } from '../engine/plant-food.js'
 
 const foods = defineModel({ required: true })
 const props = defineProps({
@@ -14,17 +15,20 @@ const eaterId = ref(props.species.find(item => item.enabled)?.id ?? props.specie
 const eater = computed(() => props.species.find(item => item.id === eaterId.value) ?? props.species[0])
 const allowed = computed(() => eater.value ? plantDietFor(foods.value, eater.value.id) : [])
 const validWeights = computed(() => foods.value.weights.every(validFoodWeight))
-const total = computed(() => {
-  const count = plantsForDay(props.rules, props.day)
-  return Number.isInteger(count) && count >= 0 ? count : null
-})
-const portion = computed(() => validWeights.value && total.value !== null ? plantFoodCounts(foods.value.weights, total.value) : null)
 const effectiveRules = computed(() => ({ ...props.rules, plantFoods: foods.value }))
+const designed = computed(() => usesHabitatDesign(effectiveRules.value))
+const portion = computed(() => {
+  if (!foods.value.enabled || !validWeights.value || !foods.value.weights.some(Boolean)) return null
+  if (designed.value) {
+    if (props.day > props.rules.days || habitatPreviewIssue(effectiveRules.value, validate(effectiveRules.value))) return null
+    return countPlantTypes(openingHabitat(effectiveRules.value, props.day).plants)
+  }
+  const count = plantsForDay(props.rules, props.day)
+  return Number.isInteger(count) && count >= 0 ? plantFoodCounts(foods.value.weights, count) : null
+})
 
 function enable(enabled) {
-  const weights = enabled ? foods.value.weights : foods.value.weights.map((value, index) =>
-    validFoodWeight(value) ? value : DEFAULT_PLANT_FOODS.weights[index])
-  foods.value = { ...foods.value, enabled, weights }
+  foods.value = withPlantFoodsEnabled(foods.value, enabled)
 }
 
 function changeWeight(index, input) {
@@ -54,7 +58,8 @@ function changeDiet(id, checked) {
 
     <fieldset v-if="foods.enabled" class="food-type-fields">
       <legend>Food mix</legend>
-      <p class="quiet">Higher weights spawn more of that food. A weight of zero stops it from spawning.</p>
+      <p v-if="designed" class="quiet">These weights apply to patches using the overall mix. Counts include every patch.</p>
+      <p v-else class="quiet">Higher weights spawn more of that food. A weight of zero stops it from spawning.</p>
       <div v-for="(type, index) of PLANT_FOOD_TYPES" :key="type.id" class="food-type-row">
         <label class="advanced-select">
           <span><i class="food-type-swatch" :style="{ backgroundColor: type.color }" aria-hidden="true"></i>{{ type.label }} weight</span>
@@ -81,7 +86,7 @@ function changeDiet(id, checked) {
         <i class="food-type-swatch" :style="{ backgroundColor: type.color }" aria-hidden="true"></i>{{ type.label }}
       </label>
       <p v-if="!canEatPlants({ species: eater.id }, effectiveRules)" class="quiet" role="status">The Species food web disables plants for this species.</p>
-      <p v-else-if="!allowed.some(id => foods.weights[PLANT_FOOD_TYPES.findIndex(type => type.id === id)] > 0)" class="quiet" role="status">
+      <p v-else-if="portion && !PLANT_FOOD_TYPES.some((type, index) => allowed.includes(type.id) && portion[index] > 0)" class="quiet" role="status">
         This species has no plant food in the mix. Its hunting rules still apply.
       </p>
     </fieldset>

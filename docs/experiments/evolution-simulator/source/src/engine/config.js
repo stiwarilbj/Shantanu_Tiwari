@@ -1,4 +1,5 @@
 import { DEFAULT_PLANT_FOODS, validPlantFoods } from './plant-food.js'
+import { validHabitatDesign } from './habitat-design.js'
 
 export const TRAITS = ['speed', 'size', 'sense']
 export const PALETTE = ['#406780', '#F47E18', '#CE6591', '#80A653', '#9B7ACA', '#46A49D', '#D5A84C', '#C76052']
@@ -17,7 +18,8 @@ export const PRECISE_THRESHOLDS_RULE_VERSION = 13
 export const FOOD_SEASONS_RULE_VERSION = 14
 export const FOOD_WEB_RULE_VERSION = 15
 export const PLANT_FOOD_RULE_VERSION = 16
-export const VERSION = PLANT_FOOD_RULE_VERSION
+export const HABITAT_DESIGN_RULE_VERSION = 17
+export const VERSION = HABITAT_DESIGN_RULE_VERSION
 export const MAX_SEED = 0xffffffff
 export const MAX_RUN_DAYS = 1000
 export const HABITAT_DEFAULTS = Object.freeze({
@@ -92,6 +94,8 @@ export const usesImprovedSteering = config => config.version >= STEERING_RULE_VE
 export const usesHabitatRules = config => config.version >= HABITAT_RULE_VERSION
 export const usesFoodSeasonsRules = config => config.version >= FOOD_SEASONS_RULE_VERSION
 export const usesPlantFoods = config => config.version >= PLANT_FOOD_RULE_VERSION && config.plantFoods?.enabled === true
+export const supportsHabitatDesign = config => config.version >= HABITAT_DESIGN_RULE_VERSION
+export const usesHabitatDesign = config => supportsHabitatDesign(config) && config.habitatDesigner?.enabled === true
 export const usesReproductionRules = config => config.version >= REPRODUCTION_RULE_VERSION
 export const usesAgingRules = config => config.version >= AGING_RULE_VERSION
 export const usesForagingDecisionRules = config => config.version >= FORAGING_DECISION_RULE_VERSION
@@ -108,6 +112,9 @@ export const huntingOnDay = (config, day) => config.predation &&
   (!usesHabitatRules(config) || day >= config.firstHuntingDay)
 
 export function setupWithRuleDefaults(setup) {
+  if (supportsHabitatDesign(setup) && setup.habitatDesigner === undefined) {
+    setup = { ...setup, habitatDesigner: { enabled: false, patches: [] } }
+  }
   if (setup.version >= PLANT_FOOD_RULE_VERSION && setup.plantFoods === undefined) {
     setup = { ...setup, plantFoods: DEFAULT_PLANT_FOODS }
   }
@@ -217,14 +224,19 @@ export function validate(config) {
       typeof config.sameSpecies !== 'boolean' ||
       (config.foraging !== undefined && !usesWalkthroughForaging(config))) errors.rules = 'Choose supported simulation rules.'
   if (usesHabitatRules(config)) {
-    if (!['scattered', 'patches'].includes(config.foodPlacement)) errors.foodPlacement = 'Choose scattered plants or patches.'
-    if (config.foodPlacement === 'patches') {
+    const designed = usesHabitatDesign(config)
+    if (!designed && !['scattered', 'patches'].includes(config.foodPlacement)) errors.foodPlacement = 'Choose scattered plants or patches.'
+    if (!designed && config.foodPlacement === 'patches') {
       number('patchCount', 'Number of patches', config.patchCount, 1, 8)
       number('patchRadius', 'Patch radius', config.patchRadius, 10, 60)
       if (!['fixed', 'interval'].includes(config.patchRelocation)) errors.patchRelocation = 'Choose when food patches move.'
       if (config.patchRelocation === 'interval') number('patchInterval', 'Generations between moves', config.patchInterval, 1, 100)
     }
     if (![10, 15, 20].includes(config.refugePercent)) errors.refugePercent = 'Choose a supported refuge width.'
+    if (supportsHabitatDesign(config) && config.habitatDesigner !== undefined && !errors.refugePercent &&
+        !validHabitatDesign(config.habitatDesigner, config.refugePercent)) {
+      errors.habitatDesigner = 'Use 1–8 patches inside the growing area, with a radius from 10 to 60 and valid food types.'
+    }
     if (config.predation) {
       number('huntingAdvantage', 'Minimum hunting size advantage', config.huntingAdvantage, 5, 100)
       number('firstHuntingDay', 'First hunting day', config.firstHuntingDay, 1, Number.isInteger(config.days) ? config.days : 1000)

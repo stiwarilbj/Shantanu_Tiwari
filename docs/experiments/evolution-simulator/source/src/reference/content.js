@@ -206,7 +206,7 @@ export const groups = [
       ]],
       ['Settings → Advanced → Field & food → Food types', [
         ['Enable food types', 'Turn on seeds, berries, and mushrooms. This starts off. Switching back to one food type keeps your mix and species diets for later.'],
-        ['Food mix', 'Use whole weights from 0 to 100. A weight of zero stops that food from growing. The counts show how the scheduled supply splits at the start of a new run or branch. All three foods give the usual plant meal and energy reward.'],
+        ['Food mix', 'Use whole weights from 0 to 100. A weight of zero leaves that food out of the overall mix. With Habitat Designer on, only patches using the overall mix follow these weights, and the counts include all patches. All three foods give the usual plant meal and energy reward.'],
         ['Species diets', 'Pick a species and check any foods it can eat. New species can eat all three unless you give them a different diet. The Species food web still decides whether a species can eat plants at all.'],
       ]],
       ['Settings → Advanced → Field & food → Field layout', [
@@ -216,6 +216,10 @@ export const groups = [
         ['Patch relocation', 'Fixed for the run keeps cluster centers in place. Move every N generations redraws the centers on a schedule.'],
         ['Generations between moves', 'Set the move interval to 1–100 generations.'],
         ['Refuge width', 'Set the safe border to 10%, 15%, or 20% of the field width, measured inward from each edge. Wider borders leave less growing space.'],
+        ['Habitat Designer', 'Turn this on to place 1–8 fixed food patches. Start with the automatic patches shown on the selected day, or with two patches when food is scattered. Turning the designer off restores the automatic layout and keeps your design.'],
+        ['Edit a patch', 'Drag a patch to move it and use the side handle to resize it. You can also select a patch and enter its center and radius. Patches can overlap and must fit inside the growing area.'],
+        ['Pellets by patch', 'Patches split the scheduled and seasonal supply evenly. If there are 51 pellets and two patches, the first patch gets 26 and the second gets 25. With food types enabled, use the overall mix or choose which foods split each patch’s share.'],
+        ['Compare patch spacing', 'Set food to 50, place two patches close together, and save the run. Start another with the same seed and settings, but move the patches apart. Use Compare runs to see how patch spacing affects survival.'],
       ]],
       ['Settings → Advanced → Field & food → Dawn preview in Plant supply, Food seasons, or Field layout', [
         ['Preview day', 'Enter a day to see the number of plants at dawn, where they grow, the refuge border, and whether hunting is active. At or before a branch point, the preview uses the saved rules.'],

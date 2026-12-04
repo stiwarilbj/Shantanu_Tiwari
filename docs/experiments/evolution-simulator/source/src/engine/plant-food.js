@@ -22,6 +22,21 @@ export function validPlantFoods(foods) {
 
 export const plantDietFor = (foods, id) => Object.hasOwn(foods.diets, id) ? foods.diets[id] : allTypes
 
+export function withPlantFoodsEnabled(foods, enabled) {
+  const weights = enabled ? foods.weights : foods.weights.map((value, index) =>
+    validFoodWeight(value) ? value : DEFAULT_PLANT_FOODS.weights[index])
+  return { ...foods, enabled, weights }
+}
+
+export function countPlantTypes(plants) {
+  const counts = allTypes.map(() => 0)
+  for (const plant of plants) {
+    const index = allTypes.indexOf(plant.type)
+    if (index !== -1) counts[index]++
+  }
+  return counts
+}
+
 export function plantFoodCounts(weights, count) {
   const sum = weights.reduce((total, weight) => total + weight, 0)
   if (!sum) return weights.map(() => 0)

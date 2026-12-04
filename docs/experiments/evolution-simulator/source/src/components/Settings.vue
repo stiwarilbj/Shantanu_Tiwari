@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, CircleX, Copy, Dices, Plus, Check } from 'lu
 import { useLab } from '../store.js'
 import { breedingCanProduceOffspring, endsWhenSettled, FOOD_WEB_RULE_VERSION, LEGACY_RULE_VERSION, MAX_SEED, mutationEnabled, PLANT_FOOD_RULE_VERSION,
   mutationProducesSpread, SETTLED_RULE_VERSION, TRAITS,
-  randomSeed, rulesFor, usesAgingRules, usesHabitatRules, usesReproductionRules,
+  randomSeed, rulesFor, usesAgingRules, usesHabitatDesign, usesHabitatRules, usesReproductionRules,
   usesOptionalRules, usesStandardDeviation, usesTerritoryRules, usesWalkthroughForaging, validate } from '../engine/config.js'
 import { copyDiet, dietFor, EMPTY_FOOD_WEB, setDiet } from '../engine/food-web.js'
 import { DEFAULT_PLANT_FOODS } from '../engine/plant-food.js'
@@ -100,7 +100,7 @@ function commitForecastCycles(event) {
 }
 const advancedFields = {
   schedule: 'food', plantFoods: 'plantFoods', foodSeasons: 'seasons', foodPlacement: 'habitat', patchCount: 'habitat', patchRadius: 'habitat',
-  patchRelocation: 'habitat', patchInterval: 'habitat', refugePercent: 'habitat',
+  patchRelocation: 'habitat', patchInterval: 'habitat', refugePercent: 'habitat', habitatDesigner: 'habitat',
   territories: 'territory', territory: 'territory',
   foodWeb: 'foodWeb', huntingAdvantage: 'hunting', firstHuntingDay: 'hunting',
   plantReward: 'movement', preyReward: 'movement', rules: 'movement', endMode: 'duration', duration: 'duration',
@@ -113,8 +113,9 @@ const previewDay = ref((fork ?? 0) + 1)
 const huntingAdvantage = computed(() => customHabitat.value ? draft.huntingAdvantage : draft.version === LEGACY_RULE_VERSION ? 20 : 25)
 const maxPrey = computed(() => (1000 / (100 + huntingAdvantage.value)).toLocaleString('en-US', { maximumFractionDigits: 2 }))
 const rulesSummary = computed(() => {
-  const food = customHabitat.value && draft.foodPlacement === 'patches'
-    ? `${draft.patchCount} food ${draft.patchCount === 1 ? 'patch' : 'patches'}` : 'Scattered food'
+  const patchCount = usesHabitatDesign(draft) ? draft.habitatDesigner.patches.length :
+    customHabitat.value && draft.foodPlacement === 'patches' ? draft.patchCount : null
+  const food = patchCount === null ? 'Scattered food' : `${patchCount} food ${patchCount === 1 ? 'patch' : 'patches'}`
   const hunting = !draft.predation ? 'Hunting off' : draft.firstHuntingDay > 1 ? `Hunting starts Day ${draft.firstHuntingDay}` : 'Hunting from Day 1'
   return [food, hunting].join(' · ')
 })

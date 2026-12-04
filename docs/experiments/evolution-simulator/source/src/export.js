@@ -4,7 +4,7 @@ import { runSpecies } from './engine/species-actions.js'
 import { DEATH_CAUSES, METRICS } from './engine/stats.js'
 import { ADVANCED_DEFAULTS, AGING_DEFAULTS, FOOD_SEASON_DEFAULTS, FOOD_WEB_RULE_VERSION, FORAGING_DEFAULTS, HABITAT_DEFAULTS, INHERITANCE_DEFAULTS,
   MUTATION_DEFAULTS, PLANT_FOOD_RULE_VERSION, REPRODUCTION_DEFAULTS, setupWithRuleDefaults, TERRITORY_DEFAULTS, TERRITORY_EDGES, usesAgingRules, usesFoodSeasonsRules,
-  usesForagingDecisionRules, usesOptionalRules, usesReproductionRules, usesTerritoryRules } from './engine/config.js'
+  supportsHabitatDesign, usesForagingDecisionRules, usesOptionalRules, usesReproductionRules, usesTerritoryRules } from './engine/config.js'
 
 function omitDefaults(values, defaults) {
   const entries = Object.entries(values ?? {}).filter(([key, value]) => value !== defaults[key])
@@ -117,6 +117,26 @@ function unpackPlantFoods({ pf, ...setup }) {
   return { ...setup, plantFoods: { enabled: enabled === 1, weights: weights ?? DEFAULT_PLANT_FOODS.weights, diets } }
 }
 
+function packHabitatDesign(design) {
+  if (!design || !design.patches.length) return undefined
+  return [Number(design.enabled), ...design.patches.map(({ x, y, radius, types }) => [
+    x, y, radius, PLANT_FOOD_TYPES.reduce((mask, type, i) => types?.includes(type.id) ? mask | (1 << i) : mask, 0),
+  ])]
+}
+
+function unpackHabitatDesign({ hd, ...setup }) {
+  if (hd === undefined) return setup
+  if (!Array.isArray(hd)) throw new Error('Invalid habitat design in setup link.')
+  const [enabled, ...rows] = hd
+  if (![0, 1].includes(enabled) || rows.some(row => !Array.isArray(row) || row.length !== 4 ||
+      !row.every(Number.isInteger) || row[3] < 0 || row[3] >= (1 << PLANT_FOOD_TYPES.length))) {
+    throw new Error('Invalid habitat design in setup link.')
+  }
+  return { ...setup, habitatDesigner: { enabled: enabled === 1, patches: rows.map(([x, y, radius, mask]) => ({
+    x, y, radius, types: mask ? PLANT_FOOD_TYPES.filter((_, i) => mask & (1 << i)).map(type => type.id) : null,
+  })) } }
+}
+
 export function setupLink(setup) {
   let compact = setup
   if (usesReproductionRules(setup)) {
@@ -133,6 +153,7 @@ export function setupLink(setup) {
       ...(usesFoodSeasonsRules(setup) && { foodSeasons: undefined, fs: packSeasons(setup.foodSeasons) }),
       ...(setup.version >= FOOD_WEB_RULE_VERSION && { foodWeb: undefined, fw: packFoodWeb(setup.foodWeb, setup.species) }),
       ...(setup.version >= PLANT_FOOD_RULE_VERSION && { plantFoods: undefined, pf: packPlantFoods(setup.plantFoods, setup.species) }),
+      ...(supportsHabitatDesign(setup) && { habitatDesigner: undefined, hd: packHabitatDesign(setup.habitatDesigner) }),
       reproduction: omitDefaults(setup.reproduction, REPRODUCTION_DEFAULTS),
       species: setup.species.map(item => {
         const mutationChance = omitDefaults(item.inheritance?.mutationChance, INHERITANCE_DEFAULTS.mutationChance)
@@ -172,7 +193,8 @@ export function setupFromLink(hash) {
   const withTerritories = { ...unpackTerritory(decoded, true), species: decoded.species.map(item => unpackTerritory(item)) }
   const withSeasons = usesFoodSeasonsRules(setup) ? unpackSeasons(withTerritories) : withTerritories
   const withFoodWeb = setup.version >= FOOD_WEB_RULE_VERSION ? unpackFoodWeb(withSeasons) : withSeasons
-  return setupWithRuleDefaults(setup.version >= PLANT_FOOD_RULE_VERSION ? unpackPlantFoods(withFoodWeb) : withFoodWeb)
+  const withPlantFoods = setup.version >= PLANT_FOOD_RULE_VERSION ? unpackPlantFoods(withFoodWeb) : withFoodWeb
+  return setupWithRuleDefaults(supportsHabitatDesign(setup) ? unpackHabitatDesign(withPlantFoods) : withPlantFoods)
 }
 
 export function download(name, mime, content) {
