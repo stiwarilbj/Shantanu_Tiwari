@@ -4,10 +4,11 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Pause, Play, Scan } from 'lu
 import Board from './Board.vue'
 import TrendPlot from './TrendPlot.vue'
 import ForecastStatus from './ForecastStatus.vue'
+import RepeatableTrials from './RepeatableTrials.vue'
 import { pairedForecastRows } from '../forecast.js'
 import { useForecast } from '../use-forecast.js'
 import { useLab } from '../store.js'
-import { summarizeRun } from '../archive.js'
+import { readTrialRun, summarizeRun } from '../archive.js'
 import { trackFrame } from '../track.js'
 import { rulesFor, usesWalkthroughForaging, WALKTHROUGH_RULE_VERSION } from '../engine/config.js'
 import { runSpecies, speciesWithEdits } from '../engine/species-actions.js'
@@ -24,19 +25,21 @@ const available=computed(()=>[
 ])
 const leftId=ref(props.initial?.left ?? null)
 const rightId=ref(props.initial?.right ?? null)
-watch(()=>lab.libraryLoading,loading=>{
-  if (loading) return
+function pickDefaultRuns() {
   const recorded=available.value.filter(run=>run.savedThrough>0)
   const candidates=recorded.length>=2 ? recorded : available.value
   leftId.value ??= candidates.find(run=>run.id!==rightId.value)?.id ?? ''
   const other=run=>run.id!==leftId.value
   rightId.value ??= recorded.find(other)?.id ?? available.value.find(other)?.id ?? ''
-},{immediate:true})
+}
+watch(()=>lab.libraryLoading,loading=>{ if (!loading) pickDefaultRuns() },{immediate:true})
 
 const archives=shallowReactive(new Map())
 const findRun=id=>id===lab.run.id ? lab.run : archives.get(id)?.run
 const left=computed(()=>findRun(leftId.value))
 const right=computed(()=>findRun(rightId.value))
+const trialOptions=computed(()=>[...new Set([left.value,right.value].filter(run=>run?.trialLabel))])
+const runLabel=run=>run.trialLabel ?? run.setup.name
 const loadingRuns=computed(()=>
   (lab.libraryLoading && (leftId.value==null || rightId.value==null)) ||
   [...archives.values()].some(entry=>entry.loading))
@@ -46,7 +49,7 @@ async function loadArchive(id,summary) {
   archives.set(id,entry)
   let run, error=''
   try {
-    run=await lab.loadRun(id)
+    run=await lab.loadRun(id) ?? await readTrialRun(id)
     if (!run) error='This saved run is no longer available.'
   } catch { error='Could not open the saved run.' }
   if (archives.get(id)===entry) archives.set(id,{ ...entry, run, error, loading:false })
@@ -78,6 +81,7 @@ const replayAvailable=computed(()=>leftId.value!==rightId.value && runs.value.ev
 const tracks=ref([null,null]), pending=ref([false,false]), errors=ref(['',''])
 const cameras=ref([props.initial?.leftCamera ?? 'board',props.initial?.rightCamera ?? 'board']), scope=ref('all'), layers=ref({sense:false}), focus=ref('')
 const reveal=ref(false), divider=ref(50), emphasis=ref('both')
+const trialsOpen=ref(false), compareSelectors=ref(null)
 const sequence=ref(false), sequenceStep=ref(0), videoPairProgress=ref(null), videoPairError=ref('')
 const sequenceButton=ref(null), sequenceStopButton=ref(null)
 const selections=ref([null,null]), boards=[]
@@ -282,6 +286,26 @@ function stageVideoDays(pair=videoPair.value) {
   reveal.value=false
   divider.value=50
 }
+function openTrialReplay(row) {
+  stopVideoSequence()
+  leftId.value=row.results[0].runId
+  rightId.value=row.results[1].runId
+  days.value=row.results.map(result=>result.replayDay)
+  day.value=Math.min(...days.value)
+  fractions.value=[0,0]
+  cameras.value=['board','board']
+  selections.value=[null,null]
+  emphasis.value='both'
+  reveal.value=false
+  divider.value=50
+  trialsOpen.value=false
+  nextTick(()=>compareSelectors.value?.focus())
+}
+function forgetTrialReplays(ids) {
+  if (ids.includes(leftId.value)) leftId.value=null
+  if (ids.includes(rightId.value)) rightId.value=null
+  pickDefaultRuns()
+}
 async function prepareVideoScene() {
   if (videoPairProgress.value) return
   if (videoPair.value) { stageVideoDays(videoPair.value); return }
@@ -412,11 +436,19 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
 <template>
   <Teleport :to="sequenceSurface" :disabled="!sequence">
   <main class="compare-page" :class="{ 'cinematic-sequence':sequence }" @keydown.esc="sequence ? stopVideoSequence() : focus=''">
-    <header><h1>Compare runs</h1><button class="secondary" @click="emit('library')">Run Library</button></header>
-    <div class="compare-selects">
+    <header>
+      <h1>Compare runs</h1>
+      <div class="trial-actions">
+        <button class="secondary" :aria-expanded="trialsOpen" aria-controls="repeatable-trials" @click="trialsOpen=!trialsOpen">Repeatable Trials</button>
+        <button class="secondary" @click="emit('library')">Run Library</button>
+      </div>
+    </header>
+    <RepeatableTrials :open="trialsOpen" :baselines="available" @replay="openTrialReplay" @deleted="forgetTrialReplays"/>
+    <div ref="compareSelectors" class="compare-selects" role="group" aria-label="Runs to compare" tabindex="-1">
       <label v-for="(name,index) in names" :key="name" :class="index===0 ? 'run-left' : 'run-right'">{{ name }}
         <select :value="(index===0 ? leftId : rightId) ?? ''" @change="index===0 ? leftId=$event.target.value : rightId=$event.target.value">
-          <option value="">Choose a run</option><option v-for="r in available" :key="r.id" :value="r.id">{{ r.setup.name }} · Seed {{ r.setup.seed }}</option>
+          <option value="">Choose a run</option>
+          <option v-for="r in [...trialOptions, ...available]" :key="r.id" :value="r.id">{{ runLabel(r) }} · Seed {{ r.setup.seed }}</option>
         </select>
       </label>
     </div>
@@ -465,7 +497,7 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
       <div class="paired-day-controls" aria-label="Independent board controls">
         <section v-for="(run,index) in runs" :key="index" :class="index===0?'run-left':'run-right'"
           :aria-label="index===0?'Left board controls':'Right board controls'">
-          <strong>{{ index===0?'Left':'Right' }} · {{ run.setup.name }}</strong>
+          <strong>{{ index===0?'Left':'Right' }} · {{ runLabel(run) }}</strong>
           <label>Day <input v-model.number="dayInputs[index]" type="number" min="1" :max="runDays[index]" :aria-label="(index===0?'Left':'Right')+' day'" @change="changeSideDay(index)"> of {{ runDays[index] }}</label>
           <label class="lane-camera">Camera <select v-model="cameras[index]" :aria-label="(index===0?'Left':'Right')+' camera angle'" @change="interruptSequence"><option value="board">Field view</option><option value="overhead">Overhead</option><option value="close">Close view</option></select></label>
           <button class="icon" :aria-label="playing[index]?'Pause '+(index===0?'left':'right')+' board':'Play '+(index===0?'left':'right')+' board'" :disabled="!tracks[index]" @click="toggleSidePlayback(index)">
@@ -486,7 +518,7 @@ watch(sequence,active=>{ if(active) nextTick(()=>sequenceStopButton.value?.focus
           :class="[index===0 ? 'run-left' : 'run-right', { 'quiet-board':emphasis!=='both' && emphasis!==(index===0 ? 'left' : 'right') }]">
           <Board v-show="frames[index]" :ref="element=>boards[index]=element" :active="!!frames[index] && !covered" :frame="frames[index]" :species="boardSpecies[index]" :style-run="run.id" :layers="layers"
             :camera="cameras[index]" :scope="scope" :dim="scope!=='all'" :selected="selections[index]" :follow="selections[index]!=null" @select="selections[index]=$event"/>
-          <h2>{{ run.setup.name }} <small>Day {{ days[index] }} · Seed {{ run.setup.seed }} · {{ format(frames[index]?.time,1) }} s</small></h2>
+          <h2>{{ runLabel(run) }} <small>Day {{ days[index] }} · Seed {{ run.setup.seed }} · {{ format(frames[index]?.time,1) }} s</small></h2>
         </section>
         <button v-if="sequence" ref="sequenceStopButton" class="primary sequence-stop" @click="stopVideoSequence">Stop video sequence</button>
       </div>

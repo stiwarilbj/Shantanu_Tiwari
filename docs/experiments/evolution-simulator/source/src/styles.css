@@ -773,6 +773,33 @@ th{color:var(--muted);font-size:13px}td{font:14px var(--mono)}th:first-child,td:
 .comparison-size h2{font-size:19px;margin-bottom:4px}
 .comparison-size th:first-child{text-align:left}.comparison-size tbody th{color:var(--run-color)}
 .run-left{--run-color:#83b3ce}.run-right{--run-color:#f6ad73}
+.trial-panel{margin:0 0 16px;padding:clamp(10px,2vw,20px);border:1px solid var(--line);border-radius:6px;background:var(--dock)}
+.trial-panel h2{font-size:23px;margin-bottom:12px}
+.trial-actions,.trial-progress{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.trial-panel>.trial-actions{margin-bottom:14px}
+.trial-form,.trial-results{display:grid;gap:12px;justify-items:start}
+.trial-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px 14px;width:100%}
+.trial-panel label{display:grid;gap:4px;min-width:0;max-width:100%;color:var(--muted)}
+.trial-panel label>select,.trial-panel label>input{width:100%;min-width:0}
+.trial-panel label>output{padding:5px 9px;border:1px solid var(--subtle);border-radius:5px;color:var(--cream)}
+.trial-seed-list{grid-column:span 2}
+.trial-seed-list textarea{min-width:0;resize:vertical;padding:5px 9px;background:#131313;border:1px solid #5b594f;border-radius:5px}
+.trial-progress{margin-bottom:10px;color:var(--muted)}
+.trial-progress progress{width:min(180px,100%)}
+.trial-panel>p,.trial-panel .trial-error{margin:10px 0;overflow-wrap:anywhere}
+.trial-error{color:#ffa89d}
+.trial-statistics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;width:100%}
+.trial-statistics section{padding:10px 12px;border:1px solid var(--subtle);border-radius:5px;background:var(--stage)}
+.trial-statistics h3{color:var(--run-color);font-size:17px;margin-bottom:5px}
+.trial-statistics strong{color:var(--cream);font-variant-numeric:tabular-nums}
+.trial-pairs{table-layout:fixed}
+.trial-pairs :is(th,td){white-space:normal;overflow-wrap:anywhere;padding-inline:clamp(3px,.8vw,9px)}
+.trial-pairs small{display:block;color:var(--muted);font:12px var(--sans)}
+.trial-pairs button{max-width:100%;padding-inline:6px;font-size:13px}
+@media(max-width:440px){
+  .trial-seed-list{grid-column:1/-1}
+  .trial-pairs :last-child:is(th,td){width:24%}
+}
 .compare-selects label[class]{color:var(--run-color)}
 .comparison-controls label{display:inline-flex;align-items:center;gap:5px;color:var(--muted)}.comparison-controls input{width:64px}
 .video-scene-tools{display:flex;align-items:center;flex-wrap:wrap;gap:7px 9px;margin:7px 0 9px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--dock)}

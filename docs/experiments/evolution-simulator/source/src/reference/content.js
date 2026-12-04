@@ -475,6 +475,11 @@ export const groups = [
         ['Largest hunt gap', 'Go to the shared day with the biggest difference in successful hunts for this scope.'],
         ['Watch left hunt and Watch right hunt', 'Jump to the first successful hunt for the selected day and scope on that side.'],
       ]],
+      ['Compare runs → Repeatable Trials', [
+        ['New trial', 'Choose a baseline run and change one setting. Enter an end day and a range or list of seeds. Both versions start with their founding populations and use each seed in the same order.'],
+        ['Saved trials', 'Review how many populations survived through the end day. The range includes zero for populations that went extinct. Only completed pairs are included, even when you cancel a trial.'],
+        ['Replay pair, Repeat with same seeds, and Delete trial', 'Open a seed pair in the Compare boards, run the same trial again, or delete the trial and its replays from this browser.'],
+      ]],
       ['Compare runs → Video scene controls', [
         ['Create seed 118 video pair · 100 days', 'Prepare the two sample runs used for comparing wide and narrow size mutation. Cancel setup stops preparation before the runs are saved.'],
         ['Stage video moments · Day 6 / 77', 'Set up the two boards at the example hunter and forager moments.'],

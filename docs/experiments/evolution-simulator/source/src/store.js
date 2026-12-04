@@ -35,7 +35,7 @@ function recordDay(run, { day, checkpoint, summary }) {
   return { ...run, summaries: [...run.summaries, summary], latest: checkpoint, partial: null, checkpoints }
 }
 
-export function prepareExperiment(setup, signal, progress) {
+export function prepareExperiment(setup, signal, progress, target = setup.days) {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const worker = createWorker()
@@ -64,7 +64,7 @@ export function prepareExperiment(setup, signal, progress) {
     worker.onmessage = ({ data }) => {
       if (data.type === 'ready') {
         clearTimeout(startupTimer)
-        send({ type:'batch', target:setup.days })
+        send({ type:'batch', target })
       }
       if (data.type === 'error') fail(new Error(data.message))
       if (data.type === 'commit') {
@@ -73,7 +73,7 @@ export function prepareExperiment(setup, signal, progress) {
       }
       if (data.type === 'done') {
         cleanup()
-        if (last(experiment) !== setup.days && !extinctionDay(experiment)) reject(new Error('The experiment ended before the requested day.'))
+        if (last(experiment) !== target && !extinctionDay(experiment)) reject(new Error('The experiment ended before the requested day.'))
         else resolve(experiment)
       }
     }

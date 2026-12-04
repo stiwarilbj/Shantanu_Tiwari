@@ -2,17 +2,21 @@ let database
 const libraryStores = ['runs', 'runSummaries']
 const historyStore = 'runHistory'
 const archiveStores = [...libraryStores, historyStore]
+const trialStores = ['trialSets', 'trialRuns']
 const migrationBatchSize = 8
 const savedHistories = new WeakMap()
 
 function db() {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('evolution-simulator', 3)
+    const request = indexedDB.open('evolution-simulator', 4)
     let blocked = false
     request.onupgradeneeded = event => {
       if (event.oldVersion === 0) request.result.createObjectStore('runs', { keyPath: 'id' })
       if (event.oldVersion < 2) request.result.createObjectStore('runSummaries', { keyPath: 'id' })
-      request.result.createObjectStore(historyStore, { keyPath: ['runId', 'day', 'kind'] })
+      if (event.oldVersion < 3) request.result.createObjectStore(historyStore, { keyPath: ['runId', 'day', 'kind'] })
+      if (event.oldVersion < 4) {
+        for (const store of trialStores) request.result.createObjectStore(store, { keyPath: 'id' })
+      }
     }
     request.onblocked = () => {
       blocked = true
@@ -177,4 +181,45 @@ export const saveRunPair = (left, right) => writeRuns(left, right)
 export const deleteRun = id => execute(archiveStores, 'readwrite', tx => {
   for (const store of libraryStores) tx.objectStore(store).delete(id)
   tx.objectStore(historyStore).delete(historyRange(id))
+})
+
+export const readTrialSets = () => execute(['trialSets'], 'readonly', tx => {
+  const request = tx.objectStore('trialSets').getAll()
+  return () => request.result.sort((a, b) => b.created - a.created)
+})
+
+export const readTrialRun = id => execute(['trialRuns'], 'readonly', tx => {
+  const request = tx.objectStore('trialRuns').get(id)
+  return () => request.result
+})
+
+export const saveTrialPair = (set, runs) => execute(trialStores, 'readwrite', tx => {
+  const sets = tx.objectStore('trialSets')
+  const records = tx.objectStore('trialRuns')
+  function write() {
+    sets.put(set)
+    for (const run of runs) records.add(run)
+  }
+  if (set.rows.length === 1) write()
+  else {
+    const request = sets.getKey(set.id)
+    request.onsuccess = () => {
+      // A deletion in another tab takes precedence over further trial results.
+      if (request.result === undefined) tx.abort()
+      else write()
+    }
+  }
+})
+
+export const deleteTrialSet = id => execute(trialStores, 'readwrite', tx => {
+  const sets = tx.objectStore('trialSets')
+  const records = tx.objectStore('trialRuns')
+  const request = sets.get(id)
+  request.onsuccess = () => {
+    for (const row of request.result?.rows ?? []) {
+      for (const result of row.results) records.delete(result.runId)
+    }
+    sets.delete(id)
+  }
+  return () => request.result
 })
