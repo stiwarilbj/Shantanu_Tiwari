@@ -4911,6 +4911,13 @@
                 display: none;
             }
         }
+
+        /* Leave a clearer cushion below the game panels on regular screens. */
+        @media (min-height: 42.01rem) {
+            #archive-app {
+                padding-block-end: clamp(2.5rem, 5vh, 3rem);
+            }
+        }
     </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
