@@ -8,105 +8,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        #archive-app {
-            font-family: 'Inter', sans-serif;
-            width: min(calc(100% - 2rem), 1040px);
-            min-height: 0;
-            max-height: none;
-            overflow: visible;
-            margin: auto;
-            box-sizing: border-box;
-            position: relative;
-        }
-        .task-tracker-page #archive-app {
-            flex: 0 1 auto;
-        }
-        .tab-content { display: none; }
-        .tab-content.active { display: block; }
-        .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-        .calendar-day { text-align: center; padding: 8px 4px; border-radius: 4px; font-size: 0.875rem; min-height: 40px; position: relative; }
-        .calendar-day-header { font-weight: 600; color: #6b7280; padding: 4px; }
-        .calendar-day.other-month { color: #d1d5db; cursor: default; }
-        .calendar-day.today { background-color: #bfdbfe; font-weight: 600; }
-        .calendar-day.has-task .task-dot { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; background-color: #ef4444; border-radius: 50%; }
-        .calendar-day.has-schedule .schedule-dot { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; background-color: #22c55e; border-radius: 50%; }
-        .calendar-day.has-task.has-schedule .task-dot { left: calc(50% - 4px); }
-        .calendar-day.has-task.has-schedule .schedule-dot { left: calc(50% + 4px); }
-        .modal { display: none; position: fixed; z-index: 10; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
-        .modal-content { background-color: #fefefe; margin: 15% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 400px; border-radius: 8px; }
-        .close-button { color: #aaa; float: right; font-size: 28px; font-weight: bold; }
-        .close-button:hover, .close-button:focus { color: black; text-decoration: none; cursor: pointer; }
-
-        #notification-area {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 10px 20px;
-            border-radius: 6px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            z-index: 1000;
-            display: none;
-            font-size: 0.875rem;
-            font-weight: 500;
-            max-width: 90%;
-            text-align: center;
-            cursor: pointer;
-        }
-        .notification-success { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; }
-        .notification-error { background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-        .notification-info { background-color: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
-
-        @media (min-width: 60rem) and (min-height: 44rem) {
-            #tasks-tab.active,
-            #schedule-tab.active {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 1rem;
-                align-content: center;
-            }
-
-            #tasks-tab.active > *,
-            #schedule-tab.active > * {
-                min-width: 0;
-                margin: 0;
-            }
-
-            #tasks-tab.active {
-                grid-template-areas:
-                    "heading heading"
-                    "entry calendar"
-                    "view calendar"
-                    "list calendar";
-            }
-
-            #tasks-tab > h2,
-            #schedule-tab > h2 { grid-area: heading; }
-            #task-entry-panel { grid-area: entry; }
-            #task-view-header { grid-area: view; }
-            #task-list-container { grid-area: list; }
-            #task-calendar-panel { grid-area: calendar; }
-
-            #schedule-tab.active {
-                grid-template-areas:
-                    "heading heading"
-                    "entry calendar"
-                    ". list";
-            }
-
-            #schedule-entry-panel { grid-area: entry; }
-            #schedule-calendar-panel { grid-area: calendar; }
-            #schedule-list-container { grid-area: list; }
-        }
-
-    </style>
     <link rel="stylesheet" href="../../assets/archived-project.css?v=6f9138e605560c08">
     <link rel="icon" href="../../assets/favicon.ico?v=a78741d1382b69e1" sizes="16x16 32x32 48x48 64x64">
   <!-- Shared navbar assets -->
   <link rel="stylesheet" href="../../navbar/navbar.css?v=4866b50d42b20e2d">
   <link rel="stylesheet" href="../../navbar/dropdown.css?v=9cbbdf6b4869e279">
   <link rel="stylesheet" href="../../navbar/search.css?v=75a0ec9e3e2a738a">
+  <link rel="stylesheet" href="task-tracker.css">
   <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
   <!-- End shared navbar assets -->
 </head>
@@ -415,19 +323,19 @@
 
     <div id="notification-area"></div>
 
-    <div class="flex border-b border-gray-200 mb-4">
+    <div id="tracker-toolbar" class="flex border-b border-gray-200 mb-4">
         <button data-tab="tasks" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Tasks</button>
         <button data-tab="schedule" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Schedule</button>
     </div>
 
-    <div class="flex justify-center gap-4 mb-4">
+    <div id="data-actions" class="flex justify-center gap-4 mb-4">
         <button id="download-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Download Data</button>
         <button id="upload-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Upload Data</button>
         <input type="file" id="upload-file-input" accept=".json" class="hidden">
     </div>
 
     <div id="tasks-tab" class="tab-content space-y-4">
-        <h2 class="text-xl font-semibold text-gray-700">Manage Tasks</h2>
+        <h2 class="text-xl font-semibold text-gray-700"><svg class="tracker-heading-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 9h6m-6 4 2 2 4-4"/></svg><span>Manage Tasks</span></h2>
         <div id="task-entry-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3">
             <h3 class="text-lg font-medium">Add New Task</h3>
             <div>
@@ -479,7 +387,7 @@
     </div>
 
     <div id="schedule-tab" class="tab-content space-y-4">
-        <h2 class="text-xl font-semibold text-gray-700">Manage Schedule</h2>
+        <h2 class="text-xl font-semibold text-gray-700"><svg class="tracker-heading-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><rect x="4.5" y="5.5" width="15" height="14" rx="2"/><path d="M8 3.5v4m8-4v4m-11.5 2h15M8.5 13h2m3.5 0h2"/></svg><span>Manage Schedule</span></h2>
         <div id="schedule-entry-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3">
              <h3 class="text-lg font-medium">Add Schedule Item</h3>
              <div>
