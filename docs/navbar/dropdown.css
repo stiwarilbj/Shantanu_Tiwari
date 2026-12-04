@@ -8,8 +8,6 @@
   --dropdown-hover: #dceaff;
   --dropdown-divider-color: #bdcfe8;
   --dropdown-divider: 1px solid var(--dropdown-divider-color);
-  --dropdown-link-inline-padding: clamp(1.25rem, 3vw, 3rem);
-  --dropdown-link-block-padding: clamp(0.875rem, 1.25vw, 1.125rem);
   --dropdown-shadow: 0 16px 30px -14px rgb(29 61 117 / 38%), 0 4px 12px -6px rgb(29 61 117 / 18%);
 }
 
@@ -23,8 +21,6 @@
   overflow-y: auto;
   background-color: var(--dropdown-surface);
   background-image: var(--dropdown-wash);
-  box-shadow: var(--dropdown-shadow);
-  border-block-start: var(--dropdown-divider);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -47,10 +43,6 @@
   min-inline-size: 0;
 }
 
-.site-nav .nav-panel-links li + li {
-  border-block-start: var(--dropdown-divider);
-}
-
 .site-nav .nav-panel-links a {
   display: flex;
   flex: 1 1 auto;
@@ -59,10 +51,8 @@
   min-inline-size: 0;
   block-size: 3.875rem;
   min-block-size: 3.875rem;
-  padding: var(--dropdown-link-block-padding) var(--dropdown-link-inline-padding);
   justify-content: center;
   text-align: center;
-  white-space: nowrap;
   font-size: clamp(0.9375rem, 1.1vw, 1.0625rem);
   overflow-wrap: anywhere;
 }
@@ -79,11 +69,15 @@
   .site-nav .nav-panel {
     border-end-start-radius: 1.5rem;
     border-end-end-radius: 1.5rem;
-    box-shadow: inset 0 -1px rgb(29 61 117 / 15%);
+  }
+
+  .site-nav .nav-panel-links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .site-nav .nav-panel-links a {
-    padding-block: 1rem;
+    padding: 1rem clamp(0.375rem, 1.5vw, 1.25rem);
   }
 
   :where(.site-nav) .nav-links:has(.category-link[aria-expanded="true"]:hover) {
@@ -104,27 +98,6 @@
   :where(.site-nav .nav-item:not(:last-child)) .category-link {
     margin-inline-end: var(--nav-hover-inset, 0px);
     padding-inline-end: calc(var(--nav-link-padding) - var(--nav-hover-inset, 0px));
-  }
-}
-
-@media (width >= 45rem) and (hover: hover) {
-  .site-nav :is(#games-panel, #old-projects-panel) .nav-panel-links {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .site-nav :is(#games-panel, #old-projects-panel) .nav-panel-links li {
-    border-block-end: var(--dropdown-divider);
-  }
-
-  .site-nav :is(#games-panel, #old-projects-panel) .nav-panel-links li + li {
-    border-block-start: 0;
-  }
-}
-
-@media (width >= 72rem) and (hover: hover) {
-  .site-nav :is(#games-panel, #old-projects-panel) .nav-panel-links {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -167,13 +140,16 @@
     max-inline-size: none;
     max-block-size: none;
     overflow: visible;
-    border: 0;
     background: none;
-    box-shadow: none;
+  }
+
+  .site-nav .nav-panel-links li + li {
+    border-block-start: var(--dropdown-divider);
   }
 
   .site-nav .nav-panel-links a {
     padding: 0.875rem calc(var(--nav-gutter) + 1rem);
     font-size: 0.9375rem;
+    white-space: nowrap;
   }
 }
