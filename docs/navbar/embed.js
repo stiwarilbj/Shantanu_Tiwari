@@ -273,7 +273,7 @@ if (header) {
           <div class="nav-panel" id="learning-panel" hidden>
             <ul class="nav-panel-links">
               <li><a href="https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning" data-nav-search>Learned Media</a></li>
-              <li><a href="https://stiwarilbj.github.io/Shantanu_Tiwari/learning/places-game/" data-nav-search>Place Name Game</a></li>
+              <li><a href="https://stiwarilbj.github.io/Shantanu_Tiwari/learning/places-game/" data-nav-search>Name the Place</a></li>
             </ul>
           </div>
         </li>

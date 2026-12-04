@@ -1,4 +1,4 @@
-# Place Naming Game
+# Name the Place
 
 Choose a country and letters. The game checks your filters right away and asks you to change them if no places match. Places load automatically in the background; select **Start Game** to begin. Search, examples, and clues also load places when needed.
 

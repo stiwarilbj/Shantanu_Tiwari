@@ -5,7 +5,7 @@ export const sections = [
   ["experiments", "Experiments", [["evolution-simulator", "Evolution Lab"]]],
   ["learning", "Learning", [
     ["learned-media", "Learned Media", "https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning"],
-    ["places-game", "Place Name Game"],
+    ["places-game", "Name the Place"],
   ]],
   ["games", "Games", [
     ["minesweeper", "Minesweeper"],
