@@ -424,6 +424,32 @@
             display: grid;
             gap: 0.35rem;
         }
+        #archive-app .conversion-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.65rem;
+            min-width: 0;
+        }
+        #archive-app .conversion-status {
+            color: #637b96;
+            font-size: 0.76rem;
+            text-align: right;
+        }
+        #archive-app .conversion-status[data-state="working"] { color: #2878b7; }
+        #archive-app .conversion-status[data-state="error"] { color: #b42318; }
+        #archive-app .conversion-cancel-button {
+            border: 1px solid #c5d8eb;
+            border-radius: 999px;
+            padding: 0.3rem 0.65rem;
+            color: #426586;
+            background: #f4f8fc;
+            font-size: 0.72rem;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+        #archive-app .conversion-cancel-button:hover { background: #e9f2fb; }
         #archive-app .output-kicker {
             margin: 0;
             color: #7290ad;
@@ -674,6 +700,15 @@
         .dark #archive-app .output-heading {
             border-bottom-color: #35465c;
         }
+        .dark #archive-app .conversion-status { color: #a9bfd6; }
+        .dark #archive-app .conversion-status[data-state="working"] { color: #86c7ff; }
+        .dark #archive-app .conversion-status[data-state="error"] { color: #fda4af; }
+        .dark #archive-app .conversion-cancel-button {
+            border-color: #49617b;
+            color: #c7d9eb;
+            background: #23364b;
+        }
+        .dark #archive-app .conversion-cancel-button:hover { background: #2c4560; }
         .dark #archive-app .output-kicker {
             color: #91aac5;
         }
@@ -793,6 +828,12 @@
         @media (max-width: 26rem) {
             #archive-app .output-heading {
                 align-items: flex-start;
+            }
+            #archive-app .conversion-controls {
+                justify-content: flex-start;
+            }
+            #archive-app .conversion-status {
+                text-align: left;
             }
             #archive-app .ascii-empty-state {
                 max-width: 17rem;
@@ -1335,6 +1376,10 @@
                         <p class="output-kicker">Preview</p>
                         <h2>ASCII art</h2>
                     </div>
+                    <div class="conversion-controls">
+                        <span id="conversionStatus" class="conversion-status" data-state="idle" role="status" aria-live="polite">Choose an image to get started</span>
+                        <button id="cancelConversionButton" type="button" class="conversion-cancel-button hidden" aria-label="Cancel preview conversion">Cancel</button>
+                    </div>
                  </div>
                  <div class="flex flex-col min-h-[18rem] md:min-h-0 overflow-hidden flex-grow">
                     <pre id="asciiOutput" class="text-xs leading-tight is-empty"><span class="ascii-empty-state" aria-live="polite"><span class="ascii-empty-mark" aria-hidden="true">Aa</span><span class="ascii-empty-title">Choose an image to get started</span><span class="ascii-empty-copy">Your ASCII preview appears here as you fine-tune the settings</span></span></pre>
@@ -1398,6 +1443,8 @@
         const dogOptionsDiv = document.getElementById('dogOptions');
         const resetSettingsButton = document.getElementById('resetSettings');
         const asciiOutputPre = document.getElementById('asciiOutput');
+        const conversionStatus = document.getElementById('conversionStatus');
+        const cancelConversionButton = document.getElementById('cancelConversionButton');
         const copyButton = document.getElementById('copyButton');
         const downloadButton = document.getElementById('downloadButton');
         const copyMessage = document.getElementById('copyMessage');
@@ -1417,6 +1464,13 @@
             asciiOutputPre.classList.add('is-empty');
             copyButton.disabled = true;
             downloadButton.disabled = true;
+        }
+
+        function setConversionStatus(message, isWorking = false, state = isWorking ? 'working' : 'idle') {
+            conversionStatus.textContent = message;
+            conversionStatus.dataset.state = state;
+            cancelConversionButton.classList.toggle('hidden', !isWorking);
+            asciiOutputPre.setAttribute('aria-busy', String(isWorking));
         }
 
         const charSets = {
@@ -1439,6 +1493,13 @@
         let currentImage = null;
         let normalizedImageUrl = null;
         let uploadRequestId = 0;
+        let conversionWorker = null;
+        let conversionWorkerUnavailable = false;
+        let conversionJobCounter = 0;
+        let latestConversionJobId = 0;
+        let activeConversionJobId = null;
+        let latestConversionRequest = null;
+        let conversionDebounceTimer = null;
         const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
         const MAX_SOURCE_PIXELS = 40_000_000;
         const MAX_SOURCE_EDGE = 20_000;
@@ -2060,39 +2121,81 @@
              }
         }
 
-        function processAndGenerateASCII() {
-            clearTimeout(window.asciiRegenTimeout);
-            window.asciiRegenTimeout = setTimeout(() => {
-                if (!currentImage || !currentImage.complete || currentImage.naturalWidth === 0) {
-                    console.warn("Image not ready or invalid for processing.");
-                    return;
-                }
+        function createConversionWorker() {
+            if (conversionWorkerUnavailable || typeof Worker === 'undefined') return null;
+            if (conversionWorker) return conversionWorker;
 
-                const settings = getSettings();
-                const charRamp = buildCharacterRamp(settings);
-                if (charRamp.length < 2) {
-                    updateCharacterRampPreview();
-                    setAsciiOutputText('Enter at least two characters to make a custom set.');
-                    return;
+            try {
+                conversionWorker = new Worker(new URL('./ascii-art-worker.js', document.baseURI));
+                conversionWorker.addEventListener('message', handleConversionWorkerMessage);
+                conversionWorker.addEventListener('error', handleConversionWorkerError);
+                return conversionWorker;
+            } catch (error) {
+                console.warn('Background conversion is unavailable; using the local fallback.', error);
+                conversionWorkerUnavailable = true;
+                return null;
+            }
+        }
+
+        function handleConversionWorkerMessage(event) {
+            const message = event.data;
+            if (!message) return;
+
+            if (message.type === 'progress') {
+                if (message.jobId === latestConversionJobId) {
+                    setConversionStatus(`${message.stage} · ${Math.round(message.progress)}%`, true);
                 }
+                return;
+            }
+
+            if (message.jobId !== latestConversionJobId) return;
+            if (message.type === 'complete') {
+                activeConversionJobId = null;
+                latestConversionRequest = null;
+                setAsciiOutputText(message.ascii, true);
+                applyZoom(getSettings().zoom);
+                setConversionStatus('Preview ready');
+            } else if (message.type === 'error') {
+                activeConversionJobId = null;
+                latestConversionRequest = null;
+                setConversionStatus(message.message || 'Conversion failed. Try another setting.', false, 'error');
+            } else if (message.type === 'cancelled') {
+                activeConversionJobId = null;
+            }
+        }
+
+        function handleConversionWorkerError(event) {
+            event.preventDefault();
+            const failedRequest = latestConversionRequest;
+            conversionWorker?.terminate();
+            conversionWorker = null;
+            conversionWorkerUnavailable = true;
+            activeConversionJobId = null;
+
+            if (failedRequest && failedRequest.jobId === latestConversionJobId) {
+                console.warn('Background conversion failed; retrying this preview locally.', event.message);
+                runMainThreadConversion(failedRequest);
+            }
+        }
+
+        function runMainThreadConversion(request) {
+            if (request.jobId !== latestConversionJobId || !currentImage) return;
+            setConversionStatus('Updating preview on this device…', false, 'working');
+
+            try {
+                const { settings, charRamp, targetWidth, targetHeight } = request;
                 const whiteIndex = charRamp.length - 1;
-
-                const targetWidth = settings.outputWidth;
-                const imageAspectRatio = currentImage.naturalWidth / currentImage.naturalHeight;
-                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * settings.characterProportions));
-
                 let imageData = drawImageToCanvasAndGetData(currentImage, targetWidth, targetHeight, settings.blur, settings.mirrorHorizontal, settings.flipVertical);
                 if (!imageData) {
+                    latestConversionRequest = null;
+                    setConversionStatus('Could not read this image', false, 'error');
                     return;
                 }
 
                 if (settings.brightness !== 0 || settings.contrast !== 0) {
-                     imageData = applyBrightnessContrast(imageData, settings.brightness, settings.contrast);
+                    imageData = applyBrightnessContrast(imageData, settings.brightness, settings.contrast);
                 }
-
-                if (settings.invertColors) {
-                    imageData = applyInvert(imageData);
-                }
+                if (settings.invertColors) imageData = applyInvert(imageData);
 
                 let isEdgeDetected = false;
                 if (settings.edgeDetection === 'sobel') {
@@ -2103,30 +2206,121 @@
                     isEdgeDetected = true;
                 }
 
-                let asciiString = "";
+                let asciiString = '';
                 if (settings.enableDithering && !isEdgeDetected) {
                     asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex);
                 } else {
                     const data = imageData.data;
                     for (let y = 0; y < targetHeight; y++) {
-                        let rowString = "";
+                        let rowString = '';
                         for (let x = 0; x < targetWidth; x++) {
                             const i = (y * targetWidth + x) * 4;
-                            const gray = data[i];
-                            rowString += mapGrayToChar(gray, charRamp, settings.ignoreWhite, whiteIndex);
+                            rowString += mapGrayToChar(data[i], charRamp, settings.ignoreWhite, whiteIndex);
                         }
-                        asciiString += rowString + "\n";
+                        asciiString += `${rowString}\n`;
                     }
                 }
 
                 if (settings.trimLineSpaces) {
                     asciiString = asciiString.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
                 }
-
+                if (request.jobId !== latestConversionJobId) return;
+                latestConversionRequest = null;
                 setAsciiOutputText(asciiString, true);
                 applyZoom(settings.zoom);
+                setConversionStatus('Preview ready');
+            } catch (error) {
+                latestConversionRequest = null;
+                setConversionStatus(error.message || 'Conversion failed. Try another setting.', false, 'error');
+            }
+        }
 
+        function dispatchConversionRequest(request) {
+            const worker = createConversionWorker();
+            latestConversionRequest = request;
+            if (!worker) {
+                runMainThreadConversion(request);
+                return;
+            }
+
+            const imageData = drawImageToCanvasAndGetData(
+                currentImage,
+                request.targetWidth,
+                request.targetHeight,
+                request.settings.blur,
+                request.settings.mirrorHorizontal,
+                request.settings.flipVertical
+            );
+            if (!imageData) {
+                latestConversionRequest = null;
+                setConversionStatus('Could not read this image', false, 'error');
+                return;
+            }
+
+            try {
+                activeConversionJobId = request.jobId;
+                worker.postMessage({
+                    type: 'process',
+                    jobId: request.jobId,
+                    width: request.targetWidth,
+                    height: request.targetHeight,
+                    pixels: imageData.data.buffer,
+                    settings: request.settings,
+                    charRamp: request.charRamp
+                }, [imageData.data.buffer]);
+            } catch (error) {
+                console.warn('Could not send this preview to the worker; using the local fallback.', error);
+                activeConversionJobId = null;
+                conversionWorker?.terminate();
+                conversionWorker = null;
+                conversionWorkerUnavailable = true;
+                runMainThreadConversion(request);
+            }
+        }
+
+        function processAndGenerateASCII() {
+            clearTimeout(conversionDebounceTimer);
+            const jobId = ++conversionJobCounter;
+            latestConversionJobId = jobId;
+            if (conversionWorker && activeConversionJobId !== null) {
+                conversionWorker.postMessage({ type: 'cancel', jobId: activeConversionJobId });
+            }
+            activeConversionJobId = null;
+            latestConversionRequest = null;
+
+            if (!currentImage || !currentImage.complete || currentImage.naturalWidth === 0) {
+                setConversionStatus('Choose an image to get started');
+                return;
+            }
+
+            setConversionStatus('Preparing preview…', true);
+            conversionDebounceTimer = setTimeout(() => {
+                if (jobId !== latestConversionJobId) return;
+                const settings = getSettings();
+                const charRamp = buildCharacterRamp(settings);
+                if (charRamp.length < 2) {
+                    updateCharacterRampPreview();
+                    setAsciiOutputText('Enter at least two characters to make a custom set.');
+                    setConversionStatus('Add at least two characters to continue', false, 'error');
+                    return;
+                }
+
+                const targetWidth = settings.outputWidth;
+                const imageAspectRatio = currentImage.naturalWidth / currentImage.naturalHeight;
+                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * settings.characterProportions));
+                dispatchConversionRequest({ jobId, settings, charRamp, targetWidth, targetHeight });
             }, 150);
+        }
+
+        function cancelConversion() {
+            clearTimeout(conversionDebounceTimer);
+            latestConversionJobId = ++conversionJobCounter;
+            if (conversionWorker && activeConversionJobId !== null) {
+                conversionWorker.postMessage({ type: 'cancel', jobId: activeConversionJobId });
+            }
+            activeConversionJobId = null;
+            latestConversionRequest = null;
+            setConversionStatus('Preview update canceled');
         }
 
         function copyToClipboard() {
@@ -2299,6 +2493,7 @@
 
         copyButton.addEventListener('click', copyToClipboard);
         downloadButton.addEventListener('click', downloadAsciiAsPng);
+        cancelConversionButton.addEventListener('click', cancelConversion);
 
         applyTheme(defaultSettings.theme);
         resetControlsToDefaults();
