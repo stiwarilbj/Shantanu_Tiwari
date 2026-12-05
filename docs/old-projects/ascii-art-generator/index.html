@@ -124,6 +124,16 @@
             box-shadow: 0 4px 10px rgba(39, 101, 159, 0.2);
             transform: translateY(-1px);
         }
+        #archive-app .source-upload-feedback {
+            min-height: 1.25rem;
+            margin-top: 0.5rem;
+            color: #536f8e;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+        .dark #archive-app .source-upload-feedback { color: #b8cce4; }
+        #archive-app .source-upload-feedback[data-state="error"] { color: #b42318; }
+        .dark #archive-app .source-upload-feedback[data-state="error"] { color: #fda4af; }
         #archive-app .source-preview-frame {
             display: grid;
             min-height: 10rem;
@@ -1132,9 +1142,10 @@
                 <div class="settings-section border-b dark:border-gray-700 pb-4">
                     <h2 class="text-lg font-semibold mb-3">Source image</h2>
                     <label for="fileUpload" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Image file</label>
-                    <input type="file" id="fileUpload" name="fileUpload" accept="image/*"
+                    <input type="file" id="fileUpload" name="fileUpload" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
                            class="mt-2 block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800 cursor-pointer"
                     >
+                    <p id="uploadFeedback" class="source-upload-feedback" role="status" aria-live="polite"></p>
                     <div id="sourcePreviewFrame" class="source-preview-frame is-empty mt-4">
                         <img id="preview" alt="Source image preview">
                         <div class="source-empty-state" aria-hidden="true">
@@ -1349,6 +1360,7 @@
         const themeSelector = document.getElementById('theme');
         const ignoreWhiteCheckbox = document.getElementById('ignoreWhite');
         const fileUpload = document.getElementById('fileUpload');
+        const uploadFeedback = document.getElementById('uploadFeedback');
         const previewImage = document.getElementById('preview');
         const sourcePreviewFrame = document.getElementById('sourcePreviewFrame');
         const outputWidthSlider = document.getElementById('outputWidth');
@@ -1425,6 +1437,14 @@
         };
 
         let currentImage = null;
+        let normalizedImageUrl = null;
+        let uploadRequestId = 0;
+        const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+        const MAX_SOURCE_PIXELS = 40_000_000;
+        const MAX_SOURCE_EDGE = 20_000;
+        const MAX_NORMALIZED_EDGE = 2_400;
+        const MAX_NORMALIZED_PIXELS = 5_760_000;
+        const IMAGE_HEADER_LIMIT = 1024 * 1024;
         const defaultSettings = {
             theme: 'light',
             ignoreWhite: true,
@@ -1588,28 +1608,180 @@
             fileUpload.value = '';
         }
 
-        function handleFileUpload(event) {
-            const file = event.target.files[0];
-            if (file && file.type.startsWith('image/')) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    previewImage.src = e.target.result;
-                    sourcePreviewFrame.classList.remove('is-empty');
-                    currentImage = new Image();
-                    currentImage.onload = () => {
-                        processAndGenerateASCII();
-                    };
-                    currentImage.onerror = () => {
-                        alert("Error loading image. Please try a different file.");
-                        currentImage = null;
-                        resetControlsToDefaults();
-                    };
-                    currentImage.src = e.target.result;
+        function setUploadFeedback(message, state = 'info') {
+            uploadFeedback.textContent = message;
+            uploadFeedback.dataset.state = state;
+        }
+
+        function getImageFileInfo(bytes) {
+            const hasBytes = (offset, values) => values.every((value, index) => bytes[offset + index] === value);
+            const hasText = (offset, value) => Array.from(value, (char, index) => bytes[offset + index] === char.charCodeAt(0)).every(Boolean);
+            const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            let format = null;
+            let width = 0;
+            let height = 0;
+
+            if (bytes.length >= 24 && hasBytes(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) && hasText(12, 'IHDR')) {
+                format = 'PNG';
+                width = view.getUint32(16, false);
+                height = view.getUint32(20, false);
+            } else if (bytes.length >= 10 && (hasText(0, 'GIF87a') || hasText(0, 'GIF89a'))) {
+                format = 'GIF';
+                width = view.getUint16(6, true);
+                height = view.getUint16(8, true);
+            } else if (bytes.length >= 26 && hasText(0, 'BM')) {
+                format = 'BMP';
+                width = Math.abs(view.getInt32(18, true));
+                height = Math.abs(view.getInt32(22, true));
+            } else if (bytes.length >= 30 && hasText(0, 'RIFF') && hasText(8, 'WEBP')) {
+                format = 'WebP';
+                if (hasText(12, 'VP8X')) {
+                    width = 1 + bytes[24] + (bytes[25] << 8) + (bytes[26] << 16);
+                    height = 1 + bytes[27] + (bytes[28] << 8) + (bytes[29] << 16);
+                } else if (hasText(12, 'VP8L') && bytes[20] === 0x2f) {
+                    width = 1 + bytes[21] + ((bytes[22] & 0x3f) << 8);
+                    height = 1 + ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0f) << 10));
+                } else if (hasText(12, 'VP8 ') && hasBytes(23, [0x9d, 0x01, 0x2a])) {
+                    width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+                    height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
                 }
-                reader.readAsDataURL(file);
-            } else if (file) {
-                alert("Please upload a valid image file (e.g., JPG, PNG, GIF).");
-                event.target.value = null;
+            } else if (bytes.length >= 4 && hasBytes(0, [0xff, 0xd8, 0xff])) {
+                format = 'JPEG';
+                const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+                let offset = 2;
+                while (offset + 4 <= bytes.length) {
+                    if (bytes[offset] !== 0xff) { offset += 1; continue; }
+                    while (bytes[offset] === 0xff) offset += 1;
+                    const marker = bytes[offset++];
+                    if (marker === 0xd9 || marker === 0xda) break;
+                    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+                    if (offset + 2 > bytes.length) break;
+                    const segmentLength = view.getUint16(offset, false);
+                    if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+                    if (frameMarkers.has(marker) && segmentLength >= 7) {
+                        height = view.getUint16(offset + 3, false);
+                        width = view.getUint16(offset + 5, false);
+                        break;
+                    }
+                    offset += segmentLength;
+                }
+            }
+
+            if (!format || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return null;
+            return { format, width, height };
+        }
+
+        async function decodeAndNormalizeImage(file) {
+            let bitmap;
+            let fallbackUrl = null;
+            if (typeof createImageBitmap === 'function') {
+                try {
+                    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                } catch {
+                    bitmap = await createImageBitmap(file);
+                }
+            } else {
+                fallbackUrl = URL.createObjectURL(file);
+                bitmap = new Image();
+                try {
+                    await new Promise((resolve, reject) => {
+                        bitmap.onload = resolve;
+                        bitmap.onerror = () => reject(new Error('Your browser could not decode this image. Try saving it as a PNG or JPEG.'));
+                        bitmap.src = fallbackUrl;
+                    });
+                } catch (error) {
+                    URL.revokeObjectURL(fallbackUrl);
+                    throw error;
+                }
+            }
+
+            try {
+                const sourceWidth = bitmap.width || bitmap.naturalWidth;
+                const sourceHeight = bitmap.height || bitmap.naturalHeight;
+                if (!sourceWidth || !sourceHeight || sourceWidth > MAX_SOURCE_EDGE || sourceHeight > MAX_SOURCE_EDGE || sourceWidth * sourceHeight > MAX_SOURCE_PIXELS) {
+                    throw new Error('This image is too large to process safely. Choose one under 40 megapixels and 20,000 pixels per side.');
+                }
+
+                const scale = Math.min(
+                    1,
+                    MAX_NORMALIZED_EDGE / Math.max(sourceWidth, sourceHeight),
+                    Math.sqrt(MAX_NORMALIZED_PIXELS / (sourceWidth * sourceHeight))
+                );
+                const width = Math.max(1, Math.round(sourceWidth * scale));
+                const height = Math.max(1, Math.round(sourceHeight * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('The browser could not prepare this image. Please try again.');
+                context.imageSmoothingEnabled = true;
+                context.imageSmoothingQuality = 'high';
+                context.drawImage(bitmap, 0, 0, width, height);
+
+                const blob = await new Promise((resolve, reject) => {
+                    canvas.toBlob(result => result ? resolve(result) : reject(new Error('The browser could not normalize this image. Please try another file.')), 'image/png');
+                });
+                canvas.width = 0;
+                canvas.height = 0;
+                return { blob, width, height, sourceWidth, sourceHeight };
+            } finally {
+                if (typeof bitmap.close === 'function') bitmap.close();
+                if (fallbackUrl) URL.revokeObjectURL(fallbackUrl);
+            }
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files?.[0];
+            const requestId = ++uploadRequestId;
+            let pendingUrl = null;
+            if (!file) return;
+            setUploadFeedback('Checking image format and dimensions…');
+
+            try {
+                if (file.size === 0) throw new Error('This file is empty. Choose a different image.');
+                if (file.size > MAX_UPLOAD_BYTES) throw new Error('This image is over the 25 MB limit. Choose a smaller file.');
+
+                const header = new Uint8Array(await file.slice(0, Math.min(file.size, IMAGE_HEADER_LIMIT)).arrayBuffer());
+                const imageInfo = getImageFileInfo(header);
+                if (!imageInfo) throw new Error('This file is not a supported raster image. Choose a JPEG, PNG, GIF, WebP, or BMP file.');
+                if (imageInfo.width > MAX_SOURCE_EDGE || imageInfo.height > MAX_SOURCE_EDGE || imageInfo.width * imageInfo.height > MAX_SOURCE_PIXELS) {
+                    throw new Error('This image is too large to process safely. Choose one under 40 megapixels and 20,000 pixels per side.');
+                }
+
+                const normalized = await decodeAndNormalizeImage(file);
+                if (requestId !== uploadRequestId) return;
+
+                const nextUrl = URL.createObjectURL(normalized.blob);
+                pendingUrl = nextUrl;
+                const nextImage = new Image();
+                await new Promise((resolve, reject) => {
+                    nextImage.onload = resolve;
+                    nextImage.onerror = () => reject(new Error('The normalized image could not be opened. Please try a different file.'));
+                    nextImage.src = nextUrl;
+                });
+                if (requestId !== uploadRequestId) {
+                    URL.revokeObjectURL(nextUrl);
+                    pendingUrl = null;
+                    return;
+                }
+
+                const previousUrl = normalizedImageUrl;
+                normalizedImageUrl = nextUrl;
+                pendingUrl = null;
+                currentImage = nextImage;
+                previewImage.src = nextUrl;
+                sourcePreviewFrame.classList.remove('is-empty');
+                if (previousUrl) URL.revokeObjectURL(previousUrl);
+
+                const wasResized = normalized.width !== normalized.sourceWidth || normalized.height !== normalized.sourceHeight;
+                const resizedNote = wasResized ? ` Resized to ${normalized.width} × ${normalized.height}.` : '';
+                setUploadFeedback(`Ready: ${imageInfo.format}, ${normalized.sourceWidth} × ${normalized.sourceHeight} px → normalized PNG.${resizedNote} Orientation applied and metadata removed.`, 'success');
+                processAndGenerateASCII();
+            } catch (error) {
+                if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+                if (requestId !== uploadRequestId) return;
+                fileUpload.value = '';
+                setUploadFeedback(error.message || 'This image could not be processed. Choose a JPEG, PNG, GIF, WebP, or BMP file.', 'error');
             }
         }
 
