@@ -23,6 +23,18 @@
     },
     "api/validate-css.js": {
       "maxDuration": 10
+    },
+    "api/fonts.js": {
+      "maxDuration": 10
+    },
+    "api/fonts/refresh.js": {
+      "maxDuration": 30
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/fonts/refresh",
+      "schedule": "0 4 * * 1"
+    }
+  ]
 }

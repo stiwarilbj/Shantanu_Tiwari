@@ -8,6 +8,8 @@
     <meta name="google-docs-api-endpoint" content="">
     <!-- Optional override; otherwise CSS validation uses the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-validation-endpoint" content="">
+    <!-- Optional override; otherwise the font catalog uses the same Vercel deployment as cloud autosave. -->
+    <meta name="google-docs-font-catalog-endpoint" content="">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -489,7 +491,48 @@
     </div>
 
     <script>
-        const googleFonts = [ "Poppins", "Roboto", "Open Sans", "Noto Sans Japanese", "Montserrat", "Lato", "Inter", "Roboto Condensed", "Roboto Mono", "Oswald", "Raleway", "Nunito Sans", "Nunito", "Ubuntu", "Rubik", "Playfair Display", "Merriweather", "Noto Sans Korean", "Roboto Slab", "PT Sans", "Kanit", "Work Sans", "Mulish", "Lora", "DM Sans", "Noto Sans Traditional Chinese", "Fira Sans", "Quicksand", "Barlow", "Inconsolata", "Manrope", "Hind Siliguri", "Heebo", "Titillium Web", "IBM Plex Sans", "PT Serif", "Noto Serif", "Karla", "Bebas Neue", "Nanum Gothic", "Schibsted Grotesk", "Libre Franklin", "Outfit", "Noto Color Emoji", "Josefin Sans", "Jost", "Libre Baskerville", "Source Sans 3", "Mukta", "Arial", "Verdana", "Tahoma", "Trebuchet MS", "Times New Roman", "Georgia", "Garamond", "Courier New", "Brush Script MT" ];
+        const LOCAL_GOOGLE_FONT_FAMILIES = [ "Poppins", "Roboto", "Open Sans", "Noto Sans Japanese", "Montserrat", "Lato", "Inter", "Roboto Condensed", "Roboto Mono", "Oswald", "Raleway", "Nunito Sans", "Nunito", "Ubuntu", "Rubik", "Playfair Display", "Merriweather", "Noto Sans Korean", "Roboto Slab", "PT Sans", "Kanit", "Work Sans", "Mulish", "Lora", "DM Sans", "Noto Sans Traditional Chinese", "Fira Sans", "Quicksand", "Barlow", "Inconsolata", "Manrope", "Hind Siliguri", "Heebo", "Titillium Web", "IBM Plex Sans", "PT Serif", "Noto Serif", "Karla", "Bebas Neue", "Nanum Gothic", "Schibsted Grotesk", "Libre Franklin", "Outfit", "Noto Color Emoji", "Josefin Sans", "Jost", "Libre Baskerville", "Source Sans 3", "Mukta" ];
+        const SYSTEM_FONT_NAMES = ["Arial", "Verdana", "Tahoma", "Trebuchet MS", "Times New Roman", "Georgia", "Garamond", "Courier New", "Brush Script MT"];
+        const SYSTEM_FONT_FALLBACKS = {
+            'Arial': ['Helvetica', 'sans-serif'], 'Verdana': ['Arial', 'sans-serif'],
+            'Tahoma': ['Arial', 'sans-serif'], 'Trebuchet MS': ['Arial', 'sans-serif'],
+            'Times New Roman': ['Georgia', 'serif'], 'Georgia': ['Times New Roman', 'serif'],
+            'Garamond': ['Georgia', 'serif'], 'Courier New': ['monospace'],
+            'Brush Script MT': ['cursive']
+        };
+        const FONT_CATALOG_CACHE_KEY = 'project-lab.google-docs-style-editor.font-catalog.v1';
+        const FONT_FAMILY_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,79}$/u;
+        const makeBrowserBootstrapCatalog = () => ({
+            schemaVersion: 1,
+            catalogReady: false,
+            updatedAt: null,
+            fonts: [
+                ...LOCAL_GOOGLE_FONT_FAMILIES.map(family => ({
+                    family, category: 'sans-serif', source: 'google', verified: false,
+                    weights: [400, 700], italicStyles: ['normal', 'italic'],
+                    variants: [400, 700].flatMap(weight => ['normal', 'italic'].map(style => ({ weight, style }))),
+                    fallbacks: ['Arial', 'Helvetica', 'sans-serif']
+                })),
+                ...SYSTEM_FONT_NAMES.map(family => ({
+                    family, category: 'sans-serif', source: 'system', verified: true,
+                    weights: [400, 700], italicStyles: ['normal', 'italic'],
+                    variants: [400, 700].flatMap(weight => ['normal', 'italic'].map(style => ({ weight, style }))),
+                    fallbacks: SYSTEM_FONT_FALLBACKS[family]
+                }))
+            ]
+        });
+        const isFontCatalogPayload = value => Boolean(value && value.schemaVersion === 1 && Array.isArray(value.fonts)
+            && value.fonts.every(font => font && typeof font.family === 'string' && FONT_FAMILY_PATTERN.test(font.family)
+                && Array.isArray(font.variants) && Array.isArray(font.fallbacks)));
+        const readCachedFontCatalog = () => {
+            try {
+                const cached = JSON.parse(localStorage.getItem(FONT_CATALOG_CACHE_KEY) || 'null');
+                if (isFontCatalogPayload(cached?.catalog)) {
+                    return { catalog: cached.catalog, etag: typeof cached.etag === 'string' ? cached.etag : '' };
+                }
+            } catch { /* an unavailable or malformed cache falls back to the bundled family list */ }
+            return null;
+        };
         const fontSizes = [ "8px", "10px", "12px", "14px", "16px", "18px", "20px", "24px", "28px", "32px", "36px", "40px", "48px", "56px", "64px", "72px", "80px", "96px" ];
         const initialStyles = {
             h1: { fontFamily: 'Montserrat', fontSize: '48px', fontWeight: '700', color: 'rgb(30, 40, 60)', textAlign: 'left', fontStyle: 'normal', lineHeight: '1.2' },
@@ -504,6 +547,20 @@
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
         const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
         const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const FONT_CATALOG_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-font-catalog-endpoint"]')?.content.trim() || '';
+        const FONT_CATALOG_ENDPOINT = (() => {
+            try {
+                if (FONT_CATALOG_ENDPOINT_OVERRIDE) return new URL(FONT_CATALOG_ENDPOINT_OVERRIDE, window.location.href).toString();
+                if (!CLOUD_API_ENDPOINT) return '';
+                const endpoint = new URL(CLOUD_API_ENDPOINT, window.location.href);
+                const path = endpoint.pathname.replace(/\/+$/, '');
+                if (!path.endsWith('/api/documents')) return '';
+                endpoint.pathname = path.replace(/\/api\/documents$/, '/api/fonts');
+                endpoint.search = '';
+                endpoint.hash = '';
+                return endpoint.toString();
+            } catch { return ''; }
+        })();
         const CSS_VALIDATION_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-validation-endpoint"]')?.content.trim() || '';
         const CSS_VALIDATION_ENDPOINT = (() => {
             try {
@@ -523,6 +580,80 @@
         const DOCUMENT_SCHEMA_VERSION = 2;
         const SECTION_ID_PATTERN = /^[a-f0-9]{12}$/;
         let statusTimeout = null;
+        const cachedFontCatalog = readCachedFontCatalog();
+        let fontCatalog = cachedFontCatalog?.catalog || makeBrowserBootstrapCatalog();
+        let fontCatalogEtag = cachedFontCatalog?.etag || '';
+
+        function isValidFontFamilyName(value) {
+            return typeof value === 'string' && FONT_FAMILY_PATTERN.test(value);
+        }
+
+        function findBrowserFont(family) {
+            const exact = fontCatalog.fonts.find(font => font.family === family);
+            if (exact) return exact;
+            if (!fontCatalog.catalogReady) return makeBrowserBootstrapCatalog().fonts.find(font => font.family === family) || null;
+            return null;
+        }
+
+        function supportsBrowserFontVariant(font, weight, style) {
+            return Boolean(font?.variants?.some(variant => Number(variant.weight) === Number(weight) && variant.style === style));
+        }
+
+        function fontVariantNotice(style) {
+            const font = findBrowserFont(style.fontFamily);
+            if (!font) return `“${style.fontFamily}” is not in the refreshed catalog. Choose an available font before export.`;
+            if (font.source === 'google' && !fontCatalog.catalogReady) {
+                return FONT_CATALOG_ENDPOINT
+                    ? 'Font support is not confirmed until the catalog refreshes; export validation will check this selection.'
+                    : 'Google font variants are not verified in local mode; connect the font catalog and CSS validation services before export.';
+            }
+            if (!supportsBrowserFontVariant(font, style.fontWeight, style.fontStyle)) {
+                return `${font.family} does not provide ${style.fontWeight} ${style.fontStyle}. Choose a supported variant before export.`;
+            }
+            return '';
+        }
+
+        function fontSelectOptions(currentFamily) {
+            const catalogFonts = fontCatalog.catalogReady
+                ? fontCatalog.fonts
+                : [...fontCatalog.fonts.filter(font => font.source === 'system'), ...makeBrowserBootstrapCatalog().fonts.filter(font => font.source === 'google')];
+            const options = catalogFonts.map(font => ({ value: font.family, name: font.family }));
+            if (!catalogFonts.some(font => font.family === currentFamily)) {
+                options.unshift({ value: currentFamily, name: `${currentFamily} · unavailable`, disabled: true });
+            }
+            return options;
+        }
+
+        function applyFontCatalog(catalog, etag) {
+            fontCatalog = catalog;
+            fontCatalogEtag = etag || fontCatalogEtag;
+            try {
+                const serialized = JSON.stringify({ catalog, etag: fontCatalogEtag });
+                if (serialized.length < 3_000_000) localStorage.setItem(FONT_CATALOG_CACHE_KEY, serialized);
+            } catch { /* font metadata stays available in memory if browser storage is full */ }
+
+            updateGoogleFontsLink();
+            applyAllInitialStyles();
+            generateAndDisplayCss();
+            if (selectedElementType) createControls(selectedElementType);
+        }
+
+        async function initializeFontCatalog() {
+            if (!FONT_CATALOG_ENDPOINT) return;
+            const headers = new Headers();
+            if (fontCatalogEtag) headers.set('If-None-Match', fontCatalogEtag);
+            try {
+                const response = await fetch(FONT_CATALOG_ENDPOINT, { method: 'GET', headers, cache: 'no-cache' });
+                if (response.status === 304) return;
+                if (!response.ok) throw new Error(`Font catalog request failed (${response.status}).`);
+                const catalog = await response.json();
+                if (!isFontCatalogPayload(catalog)) throw new Error('The font catalog response has an unsupported format.');
+                applyFontCatalog(catalog, response.headers.get('ETag') || '');
+            } catch (error) {
+                if (fontCatalog.catalogReady) return;
+                console.warn('The refreshed font catalog could not be loaded:', error);
+            }
+        }
 
         const controlsContainer = document.getElementById('controlsContainer');
         const previewArea = document.getElementById('previewArea');
@@ -799,7 +930,7 @@
             for (const type of Object.keys(currentStyles)) {
                 const saved = documentData.styles[type];
                 if (!saved) continue;
-                if (googleFonts.includes(saved.fontFamily)) currentStyles[type].fontFamily = saved.fontFamily;
+                if (isValidFontFamilyName(saved.fontFamily)) currentStyles[type].fontFamily = saved.fontFamily;
                 if (fontSizes.includes(saved.fontSize)) currentStyles[type].fontSize = saved.fontSize;
                 if (['400', '700'].includes(saved.fontWeight)) currentStyles[type].fontWeight = saved.fontWeight;
                 if (['normal', 'italic'].includes(saved.fontStyle)) currentStyles[type].fontStyle = saved.fontStyle;
@@ -1102,7 +1233,7 @@
                     for (const [type, style] of Object.entries(currentStyles)) {
                         const saved = state.styles?.[type];
                         if (!saved) continue;
-                        if (googleFonts.includes(saved.fontFamily)) style.fontFamily = saved.fontFamily;
+                        if (isValidFontFamilyName(saved.fontFamily)) style.fontFamily = saved.fontFamily;
                         if (fontSizes.includes(saved.fontSize)) style.fontSize = saved.fontSize;
                         if (['400', '700'].includes(saved.fontWeight)) style.fontWeight = saved.fontWeight;
                         if (['normal', 'italic'].includes(saved.fontStyle)) style.fontStyle = saved.fontStyle;
@@ -1154,7 +1285,15 @@
             title.textContent = `Editing Style: ${elementType.toUpperCase()}`;
             controlWrapper.appendChild(title);
 
-            controlWrapper.appendChild(createSelect('Font Family', 'fontFamily', googleFonts, styles.fontFamily, elementType));
+            controlWrapper.appendChild(createSelect('Font Family', 'fontFamily', fontSelectOptions(styles.fontFamily), styles.fontFamily, elementType));
+            const fontNoticeText = fontVariantNotice(styles);
+            const fontNotice = document.createElement('p');
+            fontNotice.dataset.fontVariantNotice = 'true';
+            fontNotice.className = 'text-xs text-amber-700';
+            fontNotice.setAttribute('role', 'status');
+            fontNotice.textContent = fontNoticeText;
+            fontNotice.hidden = !fontNoticeText;
+            controlWrapper.appendChild(fontNotice);
             controlWrapper.appendChild(createSelect('Font Size', 'fontSize', fontSizes, styles.fontSize, elementType));
             controlWrapper.appendChild(createColorInput('Color', 'color', styles.color, elementType));
 
@@ -1213,6 +1352,7 @@
                 const name = (typeof option === 'object') ? option.name : option;
                 optionEl.value = value;
                 optionEl.textContent = name;
+                if (typeof option === 'object' && option.disabled) optionEl.disabled = true;
                 if (value === currentValue) {
                     optionEl.selected = true;
                 }
@@ -1353,6 +1493,7 @@
 
             if (property === 'fontFamily' || property === 'fontWeight' || property === 'fontStyle') {
                 updateGoogleFontsLink();
+                refreshFontVariantNotice(elementType);
             }
 
             generateAndDisplayCss();
@@ -1392,7 +1533,7 @@
 
         function applyInlineStylesToElement(element, styles) {
             if (!element || !styles) return;
-             element.style.fontFamily = `'${styles.fontFamily}', sans-serif`;
+             element.style.fontFamily = getCssFontStack(styles.fontFamily);
              element.style.fontSize = styles.fontSize;
              element.style.fontWeight = styles.fontWeight;
              element.style.color = styles.color;
@@ -1451,20 +1592,50 @@
 
 
          function updateGoogleFontsLink() {
-            const families = new Set();
-            Object.values(currentStyles).forEach(style => {
-                 if (googleFonts.includes(style.fontFamily) && !["Arial", "Verdana", "Tahoma", "Trebuchet MS", "Times New Roman", "Georgia", "Garamond", "Courier New", "Brush Script MT"].includes(style.fontFamily)) {
-                     families.add(style.fontFamily.replace(/ /g, '+'));
-                 }
+            const variantsByFamily = new Map();
+            const activeTypes = [...new Set(Array.from(previewArea.children, element => element.dataset.elementType))];
+            activeTypes.forEach(type => {
+                const style = currentStyles[type];
+                const font = findBrowserFont(style.fontFamily);
+                if (!font || font.source !== 'google' || !supportsBrowserFontVariant(font, style.fontWeight, style.fontStyle)) return;
+                if (!variantsByFamily.has(font.family)) variantsByFamily.set(font.family, new Set());
+                variantsByFamily.get(font.family).add(`${style.fontStyle === 'italic' ? 1 : 0},${style.fontWeight}`);
             });
 
-            if (families.size === 0) {
-                googleFontsLink.href = ""; return;
+            if (!variantsByFamily.size) {
+                googleFontsLink.href = '';
+                return;
             }
 
-            const familyParams = Array.from(families).map(font => `family=${font}:ital,wght@0,400;0,700;1,400;1,700`).join('&');
-            const url = `https://fonts.googleapis.com/css2?${familyParams}&display=swap`;
-            googleFontsLink.href = url;
+            const familyParams = [...variantsByFamily.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([family, variants]) => {
+                const values = [...variants].sort((left, right) => {
+                    const [leftStyle, leftWeight] = left.split(',').map(Number);
+                    const [rightStyle, rightWeight] = right.split(',').map(Number);
+                    return leftStyle - rightStyle || leftWeight - rightWeight;
+                });
+                const includesItalic = values.some(value => value.startsWith('1,'));
+                const axis = includesItalic ? 'ital,wght' : 'wght';
+                const coordinates = values.map(value => includesItalic ? value : value.split(',')[1]).join(';');
+                return `family=${encodeURIComponent(family).replace(/%20/g, '+')}:${axis}@${coordinates}`;
+            });
+            googleFontsLink.href = `https://fonts.googleapis.com/css2?${familyParams.join('&')}&display=swap`;
+        }
+
+        function refreshFontVariantNotice(elementType) {
+            const notice = controlsContainer.querySelector('[data-font-variant-notice="true"]');
+            if (!notice || selectedElementType !== elementType) return;
+            const message = fontVariantNotice(currentStyles[elementType]);
+            notice.textContent = message;
+            notice.hidden = !message;
+        }
+
+        function getCssFontStack(family) {
+            const font = findBrowserFont(family);
+            const fallbackNames = Array.isArray(font?.fallbacks) && font.fallbacks.length ? font.fallbacks : ['sans-serif'];
+            return [family, ...fallbackNames].map(name => {
+                if (name === 'serif' || name === 'sans-serif' || name === 'monospace' || name === 'cursive' || name === 'fantasy' || name === 'system-ui') return name;
+                return `'${name}'`;
+            }).join(', ');
         }
 
         function clearIndexedClasses(element) {
@@ -1480,7 +1651,7 @@
 
         function generateAndDisplayCss() {
             let cssString = "";
-            const importUrl = googleFontsLink.href;
+            const importUrl = googleFontsLink.getAttribute('href') || '';
             if (importUrl) {
                 cssString += `@import url('${importUrl}');\n\n`;
             }
@@ -1497,7 +1668,7 @@
                 elements.forEach(el => {
                     const selector = `.${getSectionExportClass(elementType, el.dataset.sectionId)}`;
                     cssString += `${selector} {\n`;
-                    cssString += `  font-family: '${styles.fontFamily}', sans-serif;\n`;
+                    cssString += `  font-family: ${getCssFontStack(styles.fontFamily)};\n`;
                     cssString += `  font-size: ${styles.fontSize};\n`;
                     cssString += `  font-weight: ${styles.fontWeight};\n`;
                     cssString += `  line-height: ${styles.lineHeight};\n`;
@@ -1715,6 +1886,7 @@
             refreshRevisionHistoryButton.addEventListener('click', loadRevisionHistory);
             loadState();
             initializeCloudDocument();
+            initializeFontCatalog();
         });
 
         window.addEventListener('online', () => {

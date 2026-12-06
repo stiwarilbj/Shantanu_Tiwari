@@ -9,6 +9,12 @@ import {
   validateDocument,
   MAX_SECTION_COUNT
 } from '../lib/google-documents.js';
+import {
+  buildGoogleFontsImportUrl,
+  createFontStack,
+  loadFontCatalog,
+  validateSelectedFonts
+} from '../lib/google-fonts.js';
 
 export const config = {
   api: {
@@ -21,10 +27,6 @@ export const config = {
 const SECTION_TYPES = ['h1', 'h2', 'p'];
 const FONT_PROPERTIES = ['fontFamily', 'fontSize', 'fontWeight', 'color', 'textAlign', 'fontStyle', 'lineHeight'];
 const CSS_PROPERTIES = new Set(['font-family', 'font-size', 'font-weight', 'line-height', 'color', 'text-align', 'font-style']);
-const SYSTEM_FONTS = new Set([
-  'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Times New Roman', 'Georgia',
-  'Garamond', 'Courier New', 'Brush Script MT'
-]);
 const SECTION_CLASS_NAMES = { h1: 'heading', h2: 'subheading', p: 'paragraph' };
 
 function validateRequest(body) {
@@ -71,19 +73,14 @@ function validateRequest(body) {
   };
 }
 
-function buildFontImport(styles) {
-  const families = [...new Set(SECTION_TYPES
-    .map(type => styles[type].fontFamily)
-    .filter(font => !SYSTEM_FONTS.has(font)))];
-  if (!families.length) return '';
-  const params = families
-    .map(font => `family=${font.replace(/ /g, '+')}:ital,wght@0,400;0,700;1,400;1,700`)
-    .join('&');
-  return `@import url('https://fonts.googleapis.com/css2?${params}&display=swap');\n\n`;
+function buildFontImport(styles, catalog, activeTypes) {
+  const url = buildGoogleFontsImportUrl(styles, catalog, activeTypes);
+  return url ? `@import url('${url}');\n\n` : '';
 }
 
-function generateCss(document, { legacySelectors = false } = {}) {
-  let css = buildFontImport(document.styles);
+function generateCss(document, catalog, { legacySelectors = false } = {}) {
+  const activeTypes = [...new Set(document.sections.map(section => section.type))];
+  let css = buildFontImport(document.styles, catalog, activeTypes);
   const counts = Object.fromEntries(SECTION_TYPES.map(type => [
     type,
     document.sections.filter(section => section.type === type).length
@@ -100,7 +97,7 @@ function generateCss(document, { legacySelectors = false } = {}) {
         : `.doc-${SECTION_CLASS_NAMES[type]}-${section.id}`;
       expectedRules.set(selector, style);
       css += `${selector} {\n`;
-      css += `  font-family: '${style.fontFamily}', sans-serif;\n`;
+      css += `  font-family: ${createFontStack(style.fontFamily, catalog)};\n`;
       css += `  font-size: ${style.fontSize};\n`;
       css += `  font-weight: ${style.fontWeight};\n`;
       css += `  line-height: ${style.lineHeight};\n`;
@@ -114,7 +111,7 @@ function generateCss(document, { legacySelectors = false } = {}) {
   return { css: css.trim(), counts, expectedRules };
 }
 
-function validateGeneratedCss(css, expectedRules, expectedFontImport, counts) {
+function validateGeneratedCss(css, expectedRules, expectedFontImport, counts, catalog) {
   const errors = [];
   const warnings = [];
   let root;
@@ -161,7 +158,7 @@ function validateGeneratedCss(css, expectedRules, expectedFontImport, counts) {
     seenSelectors.add(selector);
 
     const expectedDeclarations = {
-      'font-family': `'${expectedStyle.fontFamily}', sans-serif`,
+      'font-family': createFontStack(expectedStyle.fontFamily, catalog),
       'font-size': expectedStyle.fontSize,
       'font-weight': expectedStyle.fontWeight,
       'line-height': expectedStyle.lineHeight,
@@ -238,14 +235,18 @@ export default async function handler(request, response) {
     if (!await checkRateLimit(services.limiters.read, getClientIdentifier(request), response)) return;
 
     const { document, legacySelectors } = validateRequest(request.body);
-    const { css, counts, expectedRules } = generateCss(document, { legacySelectors });
-    const fontsImport = buildFontImport(document.styles).trim();
+    const catalog = await loadFontCatalog(services.redis);
+    const activeTypes = [...new Set(document.sections.map(section => section.type))];
+    const fontErrors = validateSelectedFonts(document.styles, catalog, activeTypes);
+    const { css, counts, expectedRules } = generateCss(document, catalog, { legacySelectors });
+    const fontsImport = buildFontImport(document.styles, catalog, activeTypes).trim();
     let expectedFontImport = '';
     if (fontsImport) {
       const parsedImport = postcss.parse(fontsImport, { from: undefined }).first;
       expectedFontImport = parsedImport.params.match(/^url\('([^']+)'\)$/)?.[1] || '';
     }
-    const { errors, warnings } = validateGeneratedCss(css, expectedRules, expectedFontImport, counts);
+    const { errors: cssErrors, warnings } = validateGeneratedCss(css, expectedRules, expectedFontImport, counts, catalog);
+    const errors = [...fontErrors, ...cssErrors];
     return sendJson(response, 200, {
       valid: errors.length === 0,
       css,
