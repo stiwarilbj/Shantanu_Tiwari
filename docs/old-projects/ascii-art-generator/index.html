@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Set to the deployed PNG API URL to use server rendering; empty keeps the local GitHub Pages renderer. -->
     <meta name="ascii-png-render-endpoint" content="">
+    <!-- Set to the deployed preset API URL to enable short-code settings links. -->
+    <meta name="ascii-preset-api-endpoint" content="">
     <title>ASCII Art Generator | Project Lab</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -1376,11 +1378,16 @@
 
                 <div class="settings-section pb-4 space-y-3">
                     <h2 class="text-lg font-semibold mb-3">Conversion recipe</h2>
-                    <p class="character-ramp-help">Save the API and algorithm versions with these settings and the noise seed. Re-upload the same image to recreate its preview.</p>
+                    <p class="character-ramp-help">Save or share the settings and noise seed. A share link never includes an image; each person uploads their own.</p>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" id="saveRecipeButton" class="character-ramp-customize">Save recipe</button>
                         <button type="button" id="loadRecipeButton" class="character-ramp-customize">Load recipe</button>
+                        <button type="button" id="sharePresetButton" class="character-ramp-customize">Create share link</button>
                         <input type="file" id="recipeFileInput" accept="application/json,.json" class="hidden">
+                    </div>
+                    <div id="sharePresetLinkArea" class="hidden flex flex-wrap gap-2">
+                        <input id="sharePresetLink" type="url" readonly aria-label="Shareable settings link" class="min-w-0 flex-1 rounded-md border border-blue-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+                        <button type="button" id="copyPresetLinkButton" class="character-ramp-customize">Copy link</button>
                     </div>
                     <p id="recipeFeedback" class="character-ramp-help" role="status" aria-live="polite"></p>
                 </div>
@@ -1473,6 +1480,10 @@
         const cancelConversionButton = document.getElementById('cancelConversionButton');
         const saveRecipeButton = document.getElementById('saveRecipeButton');
         const loadRecipeButton = document.getElementById('loadRecipeButton');
+        const sharePresetButton = document.getElementById('sharePresetButton');
+        const copyPresetLinkButton = document.getElementById('copyPresetLinkButton');
+        const sharePresetLinkArea = document.getElementById('sharePresetLinkArea');
+        const sharePresetLinkInput = document.getElementById('sharePresetLink');
         const recipeFileInput = document.getElementById('recipeFileInput');
         const recipeFeedback = document.getElementById('recipeFeedback');
         const copyButton = document.getElementById('copyButton');
@@ -2672,7 +2683,7 @@
             return createNoiseSeed();
         }
 
-        async function saveConversionRecipe() {
+        async function buildCurrentConversionRecipe() {
             let settings = getSettings();
             if (settings.calibrateCharacterRamp && glyphFontStatus === 'loading') await glyphFontReady;
             settings = getSettings();
@@ -2682,10 +2693,10 @@
                 : visibleCharacterRamp;
             if (characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => /[\r\n\0]/u.test(character))) {
                 recipeFeedback.textContent = 'Add a valid character ramp before saving a recipe.';
-                return;
+                return null;
             }
 
-            const recipe = {
+            return {
                 format: 'ascii-art-conversion-recipe',
                 recipeVersion: 1,
                 apiVersion: CONVERSION_API_VERSION,
@@ -2695,6 +2706,11 @@
                 settings,
                 characterRamp
             };
+        }
+
+        async function saveConversionRecipe() {
+            const recipe = await buildCurrentConversionRecipe();
+            if (!recipe) return;
             const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -2705,6 +2721,68 @@
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             recipeFeedback.textContent = 'Recipe saved with its algorithm version and noise seed. Use the same image to reproduce the preview.';
+        }
+
+        async function createShareablePreset() {
+            const endpoint = document.querySelector('meta[name="ascii-preset-api-endpoint"]')?.content.trim();
+            if (!endpoint) {
+                recipeFeedback.textContent = 'Share links are not configured yet. You can still save a recipe file.';
+                return;
+            }
+
+            sharePresetButton.disabled = true;
+            sharePresetLinkArea.classList.add('hidden');
+            recipeFeedback.textContent = 'Creating a settings-only share link…';
+            try {
+                const recipe = await buildCurrentConversionRecipe();
+                if (!recipe) return;
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(recipe)
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || `The preset service returned an error (${response.status}).`);
+                if (typeof result.code !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(result.code)) {
+                    throw new Error('The preset service returned an invalid share code.');
+                }
+
+                const shareUrl = new URL(window.location.href);
+                shareUrl.search = '';
+                shareUrl.hash = '';
+                shareUrl.searchParams.set('preset', result.code);
+                sharePresetLinkInput.value = shareUrl.toString();
+                sharePresetLinkArea.classList.remove('hidden');
+
+                const expiration = result.expiresAt ? new Date(result.expiresAt).toLocaleDateString() : 'in 30 days';
+                try {
+                    await navigator.clipboard.writeText(shareUrl.toString());
+                    recipeFeedback.textContent = `Settings link copied. It expires ${expiration}; the recipient uploads their own image.`;
+                } catch (_) {
+                    sharePresetLinkInput.focus();
+                    sharePresetLinkInput.select();
+                    recipeFeedback.textContent = `Settings link ready to copy. It expires ${expiration}; no image is included.`;
+                }
+            } catch (error) {
+                recipeFeedback.textContent = error.message || 'A share link could not be created.';
+            } finally {
+                sharePresetButton.disabled = false;
+            }
+        }
+
+        async function copyShareablePresetLink() {
+            const value = sharePresetLinkInput.value;
+            if (!value) return;
+            try {
+                await navigator.clipboard.writeText(value);
+                recipeFeedback.textContent = 'Settings link copied. It contains no image.';
+            } catch (_) {
+                sharePresetLinkInput.focus();
+                sharePresetLinkInput.select();
+                const copied = document.execCommand('copy');
+                recipeFeedback.textContent = copied ? 'Settings link copied. It contains no image.' : 'Select and copy the settings link from the field.';
+            }
         }
 
         function normalizeRecipeNumber(value, fallback, min, max, step, name, warnings) {
@@ -2802,39 +2880,69 @@
             updateCharacterRampPreview();
         }
 
+        function applyConversionRecipe(recipe, loadedMessage = 'Recipe loaded.') {
+            if (recipe.format !== 'ascii-art-conversion-recipe' || recipe.recipeVersion !== 1) {
+                throw new Error('This recipe format is not supported.');
+            }
+            if (recipe.apiVersion !== CONVERSION_API_VERSION || recipe.algorithmVersion !== CONVERSION_ALGORITHM_VERSION) {
+                throw new Error('This recipe uses a conversion version that this page does not support.');
+            }
+            const characterRamp = recipe.characterRamp;
+            if (!Array.isArray(characterRamp) || characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => typeof character !== 'string' || Array.from(character).length !== 1 || /[\r\n\0]/u.test(character))) {
+                throw new Error('This recipe contains an invalid character ramp.');
+            }
+            const noiseSeed = Number(recipe.noiseSeed);
+            if (!Number.isInteger(noiseSeed) || noiseSeed < 0 || noiseSeed > 0xffffffff) {
+                throw new Error('This recipe contains an invalid noise seed.');
+            }
+
+            const normalized = normalizeRecipeSettings(recipe.settings, characterRamp);
+            recipeNoiseSeedForNextConversion = noiseSeed >>> 0;
+            applyRecipeSettings(normalized.settings);
+            processAndGenerateASCII();
+            const adjustmentNote = normalized.warnings.length ? ' Some unsupported values were reset to supported choices.' : '';
+            recipeFeedback.textContent = currentImage
+                ? `${loadedMessage} The preview is updating.${adjustmentNote}`
+                : `${loadedMessage} Upload your own image to create the preview.${adjustmentNote}`;
+        }
+
         async function loadConversionRecipe(event) {
             const file = event.target.files?.[0];
             if (!file) return;
             try {
                 if (file.size > MAX_RECIPE_BYTES) throw new Error('This recipe file is too large.');
                 const recipe = JSON.parse(await file.text());
-                if (recipe.format !== 'ascii-art-conversion-recipe' || recipe.recipeVersion !== 1) {
-                    throw new Error('This recipe format is not supported.');
-                }
-                if (recipe.apiVersion !== CONVERSION_API_VERSION || recipe.algorithmVersion !== CONVERSION_ALGORITHM_VERSION) {
-                    throw new Error('This recipe uses a conversion version that this page does not support.');
-                }
-                const characterRamp = recipe.characterRamp;
-                if (!Array.isArray(characterRamp) || characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => typeof character !== 'string' || Array.from(character).length !== 1 || /[\r\n\0]/u.test(character))) {
-                    throw new Error('This recipe contains an invalid character ramp.');
-                }
-                const noiseSeed = Number(recipe.noiseSeed);
-                if (!Number.isInteger(noiseSeed) || noiseSeed < 0 || noiseSeed > 0xffffffff) {
-                    throw new Error('This recipe contains an invalid noise seed.');
-                }
-
-                const normalized = normalizeRecipeSettings(recipe.settings, characterRamp);
-                recipeNoiseSeedForNextConversion = noiseSeed >>> 0;
-                applyRecipeSettings(normalized.settings);
-                processAndGenerateASCII();
-                const adjustmentNote = normalized.warnings.length ? ' Some unsupported values were reset to supported choices.' : '';
-                recipeFeedback.textContent = currentImage
-                    ? `Recipe loaded. The preview is updating.${adjustmentNote}`
-                    : `Recipe loaded. Choose the same image to recreate its preview.${adjustmentNote}`;
+                applyConversionRecipe(recipe);
             } catch (error) {
                 recipeFeedback.textContent = error.message || 'This recipe could not be loaded.';
             } finally {
                 recipeFileInput.value = '';
+            }
+        }
+
+        async function loadSharedPresetFromUrl() {
+            const code = new URLSearchParams(window.location.search).get('preset');
+            if (!code) return;
+            if (!/^[A-Za-z0-9_-]{11}$/.test(code)) {
+                recipeFeedback.textContent = 'This settings link has an invalid share code.';
+                return;
+            }
+
+            const endpoint = document.querySelector('meta[name="ascii-preset-api-endpoint"]')?.content.trim();
+            if (!endpoint) {
+                recipeFeedback.textContent = 'This settings link needs the shared preset service to be configured.';
+                return;
+            }
+
+            try {
+                const presetUrl = new URL(endpoint, window.location.href);
+                presetUrl.searchParams.set('code', code);
+                const response = await fetch(presetUrl);
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || `The preset service returned an error (${response.status}).`);
+                applyConversionRecipe(result.recipe, 'Shared settings loaded.');
+            } catch (error) {
+                recipeFeedback.textContent = error.message || 'These shared settings could not be loaded.';
             }
         }
 
@@ -3043,11 +3151,14 @@
         downloadButton.addEventListener('click', downloadAsciiAsPng);
         cancelConversionButton.addEventListener('click', cancelConversion);
         saveRecipeButton.addEventListener('click', saveConversionRecipe);
+        sharePresetButton.addEventListener('click', createShareablePreset);
+        copyPresetLinkButton.addEventListener('click', copyShareablePresetLink);
         loadRecipeButton.addEventListener('click', () => recipeFileInput.click());
         recipeFileInput.addEventListener('change', loadConversionRecipe);
 
         applyTheme(defaultSettings.theme);
         resetControlsToDefaults();
+        loadSharedPresetFromUrl();
 
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
              applyTheme(event.matches ? 'dark' : 'light');

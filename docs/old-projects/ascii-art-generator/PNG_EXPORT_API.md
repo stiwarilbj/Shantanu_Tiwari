@@ -27,6 +27,14 @@ The function hashes line-ending-normalized ASCII text together with canonicalize
 
 The cache stores only rendered PNG bytes, never uploaded photos. This endpoint receives the already-generated ASCII text rather than the source image. Cache memory is isolated to a warm function instance and is discarded on cold starts or deployments; requests routed to separate instances may render independently. Bump the renderer version when output behavior changes.
 
+## Shareable settings presets
+
+`POST /api/presets` accepts the existing versioned conversion recipe format, validates its version, ramp, and supported setting ranges, then stores only the settings, ramp, and deterministic noise seed. It does not accept image fields. The response contains an 11-character random code and its expiration time. Build a page link with `?preset=<code>`; the page reads it with `GET /api/presets?code=<code>`, applies the recipe, and waits for the recipient to upload an image.
+
+Presets expire after 30 days. The Redis key is set with that TTL, so the record is automatically removed. Rate limits are 30 preset creations per IP per hour and 120 reads per IP per hour. The service hashes IP identifiers for limiter keys. Configure a shared Upstash Redis database on the Vercel project with `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. The allowlist defaults to `https://stiwarilbj.github.io`; add preview origins with `ASCII_PRESET_ALLOWED_ORIGINS` as a comma-separated list. Without the Redis variables, the API returns a clear `503` and the page keeps local recipe file save/load available.
+
+This endpoint uses shared Redis storage because Vercel function memory is not shared reliably between instances. GitHub Pages cannot run the endpoint; deploy the Vercel functions and configure the page's `ascii-preset-api-endpoint` meta tag with the deployed `/api/presets` URL to enable cross-user links.
+
 ## Response and limits
 
 Success returns the PNG bytes directly with `Content-Type: image/png` and an attachment filename. Errors return JSON with an `error` message. The endpoint limits requests to 4 MB, text to 1,000,000 UTF-16 code units, canvas dimensions to 16,384 pixels, canvas area to 16 million pixels, and encoded PNG responses to 4 MB. Oversized requests receive a clear `413` error before the full canvas is created when their dimensions exceed the limits.

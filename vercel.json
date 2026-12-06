@@ -5,6 +5,9 @@
     "api/render-png.js": {
       "includeFiles": "docs/assets/ascii-art-noto-sans-mono.ttf",
       "maxDuration": 30
+    },
+    "api/presets.js": {
+      "maxDuration": 10
     }
   }
 }

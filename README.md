@@ -38,7 +38,7 @@ Play Texas Hold’em against computer opponents and choose when to check, call, 
 
 ### [ASCII Art Generator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/ascii-art-generator/)
 
-Upload a photo and adjust the width, contrast, or character set to bring out the details. Copy the finished text or export a PNG with measured glyph spacing and the bundled monospace font.
+Upload a photo and tune its conversion settings. Save recipes locally, or create 30-day settings-only share links when Upstash is configured. Export PNGs with measured glyph spacing and the bundled monospace font.
 
 ### [Google Docs Style Editor](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/google-docs-style-editor/)
 
