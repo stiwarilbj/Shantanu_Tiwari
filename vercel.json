@@ -6,6 +6,9 @@
       "includeFiles": "docs/assets/ascii-art-noto-sans-mono.ttf",
       "maxDuration": 30
     },
+    "api/render-document.js": {
+      "maxDuration": 60
+    },
     "api/presets.js": {
       "maxDuration": 10
     },

@@ -6,6 +6,8 @@
     <title>Docs Style Editor | Project Lab</title>
     <!-- Set this to the deployed Vercel /api/documents URL to enable cloud autosave. -->
     <meta name="google-docs-api-endpoint" content="">
+    <!-- Optional override; otherwise document previews use the same Vercel deployment as cloud autosave. -->
+    <meta name="google-docs-render-endpoint" content="">
     <!-- Optional override; otherwise CSS validation uses the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-validation-endpoint" content="">
     <!-- Optional override; otherwise the font catalog uses the same Vercel deployment as cloud autosave. -->
@@ -474,6 +476,12 @@
                         <button id="downloadCssButton" type="button" disabled class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Download CSS</button>
                         <p id="cssValidationStatus" class="text-sm text-slate-600" role="status" aria-live="polite">Preview updates instantly · validate before export</p>
                     </div>
+                    <div class="mt-5 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <span class="mr-1 text-sm font-medium text-slate-700">Rendered preview</span>
+                        <button id="downloadDocumentPdfButton" type="button" disabled class="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Download PDF</button>
+                        <button id="downloadDocumentPngButton" type="button" disabled class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50">Download PNG</button>
+                        <p id="documentRenderStatus" class="w-full text-sm text-slate-600" role="status" aria-live="polite">Rendered exports use fixed Letter pages and wait for selected fonts</p>
+                    </div>
                     <div id="cssValidationResults" class="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3" hidden>
                         <ul id="cssValidationMessages" class="space-y-1 text-sm"></ul>
                     </div>
@@ -559,6 +567,20 @@
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
         const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
         const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const DOCUMENT_RENDER_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-render-endpoint"]')?.content.trim() || '';
+        const DOCUMENT_RENDER_ENDPOINT = (() => {
+            try {
+                if (DOCUMENT_RENDER_ENDPOINT_OVERRIDE) return new URL(DOCUMENT_RENDER_ENDPOINT_OVERRIDE, window.location.href).toString();
+                if (!CLOUD_API_ENDPOINT) return '';
+                const endpoint = new URL(CLOUD_API_ENDPOINT, window.location.href);
+                const path = endpoint.pathname.replace(/\/+$/, '');
+                if (!path.endsWith('/api/documents')) return '';
+                endpoint.pathname = path.replace(/\/api\/documents$/, '/api/render-document');
+                endpoint.search = '';
+                endpoint.hash = '';
+                return endpoint.toString();
+            } catch { return ''; }
+        })();
         const HTML_IMPORT_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-import-endpoint"]')?.content.trim() || '';
         const HTML_IMPORT_ENDPOINT = (() => {
             try {
@@ -688,6 +710,9 @@
         const copyMessage = document.getElementById('copyMessage');
         const validateCssButton = document.getElementById('validateCssButton');
         const downloadCssButton = document.getElementById('downloadCssButton');
+        const downloadDocumentPdfButton = document.getElementById('downloadDocumentPdfButton');
+        const downloadDocumentPngButton = document.getElementById('downloadDocumentPngButton');
+        const documentRenderStatus = document.getElementById('documentRenderStatus');
         const cssValidationStatus = document.getElementById('cssValidationStatus');
         const cssValidationResults = document.getElementById('cssValidationResults');
         const cssValidationMessages = document.getElementById('cssValidationMessages');
@@ -2218,6 +2243,50 @@
             setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
         }
 
+        function setDocumentRenderStatus(message, isError = false) {
+            documentRenderStatus.textContent = message;
+            documentRenderStatus.classList.toggle('text-red-700', isError);
+            documentRenderStatus.classList.toggle('text-slate-600', !isError);
+        }
+
+        async function downloadDocumentPreview(format) {
+            if (!DOCUMENT_RENDER_ENDPOINT) {
+                setDocumentRenderStatus('Server rendering is not configured for this deployment', true);
+                return;
+            }
+
+            downloadDocumentPdfButton.disabled = true;
+            downloadDocumentPngButton.disabled = true;
+            setDocumentRenderStatus(`Preparing ${format.toUpperCase()} with the selected fonts…`);
+            try {
+                const response = await fetch(DOCUMENT_RENDER_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: JSON.stringify({ format, document: captureDocument() })
+                });
+                if (!response.ok) {
+                    let result = {};
+                    try { result = await response.json(); } catch { /* use the status fallback below */ }
+                    throw new Error(result.error || `The preview renderer returned an error (${response.status}).`);
+                }
+
+                const file = await response.blob();
+                const fileUrl = URL.createObjectURL(file);
+                const link = document.createElement('a');
+                link.href = fileUrl;
+                link.download = `document-preview.${format}`;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+                setDocumentRenderStatus(`${format.toUpperCase()} preview downloaded`);
+            } catch (error) {
+                setDocumentRenderStatus(error.message || 'The preview could not be rendered', true);
+            } finally {
+                downloadDocumentPdfButton.disabled = !DOCUMENT_RENDER_ENDPOINT;
+                downloadDocumentPngButton.disabled = !DOCUMENT_RENDER_ENDPOINT;
+            }
+        }
+
         function hexToRgb(hex) {
             let r = 0, g = 0, b = 0;
             if (hex.length == 4) { r = parseInt(hex[1] + hex[1], 16); g = parseInt(hex[2] + hex[2], 16); b = parseInt(hex[3] + hex[3], 16); }
@@ -2301,6 +2370,13 @@
             copyCssButton.addEventListener('click', copyCssToClipboard);
             validateCssButton.addEventListener('click', validateCurrentCss);
             downloadCssButton.addEventListener('click', downloadValidatedCss);
+            downloadDocumentPdfButton.disabled = !DOCUMENT_RENDER_ENDPOINT;
+            downloadDocumentPngButton.disabled = !DOCUMENT_RENDER_ENDPOINT;
+            if (!DOCUMENT_RENDER_ENDPOINT) {
+                setDocumentRenderStatus('Configure the document render endpoint to enable server exports');
+            }
+            downloadDocumentPdfButton.addEventListener('click', () => downloadDocumentPreview('pdf'));
+            downloadDocumentPngButton.addEventListener('click', () => downloadDocumentPreview('png'));
             cssOutput.addEventListener('copy', event => {
                 if (validatedCssRevision === cssRevision && validatedCss !== null) return;
                 event.preventDefault();

@@ -42,7 +42,7 @@ Upload a photo and tune its conversion settings. Save recipes locally, or create
 
 ### [Google Docs Style Editor](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/google-docs-style-editor/)
 
-Add a heading or paragraph, import supported HTML, then click a section to set its font, color, and spacing. The preview and CSS update as you work, and edits save in this browser immediately. A cached font catalog keeps family, weight, and italic choices accurate; validate generated CSS before copying or downloading it. When the cloud API is configured, autosave syncs after a short pause; copy a document link to open it elsewhere, review the latest 30 recoverable checkpoints, and restore an earlier version without losing later history. See the [cloud autosave, revision history, font catalog, HTML import, and CSS validation setup](docs/old-projects/google-docs-style-editor/CLOUD_AUTOSAVE_API.md) for deployment and limits.
+Add headings and paragraphs, import supported HTML, or change fonts, colors, and spacing. The preview updates as you work and saves in this browser; with the cloud API configured, it can sync revisions and restore earlier copies. Validate the generated CSS or download a server-rendered PDF or PNG preview with selected fonts; the [API setup guide](docs/old-projects/google-docs-style-editor/CLOUD_AUTOSAVE_API.md) explains deployment and limits.
 
 ### [Graphing Calculator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/graphing-calculator/)
 
