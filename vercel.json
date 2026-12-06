@@ -20,6 +20,9 @@
     },
     "api/documents/[id]/restore.js": {
       "maxDuration": 10
+    },
+    "api/validate-css.js": {
+      "maxDuration": 10
     }
   }
 }

@@ -8,6 +8,7 @@
   "dependencies": {
     "@napi-rs/canvas": "^1.2.0",
     "@upstash/ratelimit": "^2.2.4",
-    "@upstash/redis": "^1.41.1"
+    "@upstash/redis": "^1.41.1",
+    "postcss": "^8.5.34"
   }
 }
