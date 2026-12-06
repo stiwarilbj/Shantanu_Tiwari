@@ -1303,6 +1303,7 @@
                         <select id="edgeDetection" name="edgeDetection" class="mt-2 block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
                             <option value="none">Off</option>
                             <option value="sobel">Sobel edge map</option>
+                            <option value="dog">Difference of Gaussians (DoG)</option>
                             </select>
                     </div>
                     <div id="sobelOptions" class="hidden space-y-3 mt-2 border-t dark:border-gray-700 pt-3">
@@ -1318,7 +1319,7 @@
                              <input type="number" id="dogThresholdInput" name="dogThresholdInput" min="0" max="255" value="20" class="slider-value-input">
                         </label>
                         <input type="range" id="dogThreshold" name="dogThreshold" min="0" max="255" value="20" class="w-full">
-                        <p class="text-xs text-gray-500 dark:text-gray-400">Note: Currently applies threshold to Sobel magnitude (placeholder for full DoG).</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Highlights pixels where fine and broad Gaussian blurs differ by more than the threshold.</p>
                     </div>
                 </div>
 
@@ -1519,7 +1520,7 @@
         let latestScheduledConversionRecipe = null;
         let lastSuccessfulConversionRecipe = null;
         const CONVERSION_API_VERSION = 1;
-        const CONVERSION_ALGORITHM_VERSION = 'ascii-ramp-v1';
+        const CONVERSION_ALGORITHM_VERSION = 'ascii-ramp-v2';
         const MAX_OUTPUT_CHARACTERS = 1_000_000;
         const MAX_RECIPE_BYTES = 128 * 1024;
         const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -1571,6 +1572,7 @@
             [ 0,  0,  0],
             [ 1,  2,  1]
         ];
+        const gaussianKernelCache = new Map();
 
         function applyTheme(theme) {
             if (theme === 'dark') {
@@ -1994,9 +1996,71 @@
             return new ImageData(magnitudeData, width, height);
         }
 
-        function applyDoG_Placeholder(imageData, threshold) {
-             console.warn("Using placeholder DoG implementation (Sobel magnitude + DoG threshold).");
-             return applySobel(imageData, threshold);
+        function getGaussianKernel(sigma) {
+            if (gaussianKernelCache.has(sigma)) return gaussianKernelCache.get(sigma);
+            const radius = Math.ceil(sigma * 3);
+            const kernel = new Float32Array(radius * 2 + 1);
+            let total = 0;
+            for (let offset = -radius; offset <= radius; offset++) {
+                const weight = Math.exp(-(offset * offset) / (2 * sigma * sigma));
+                kernel[offset + radius] = weight;
+                total += weight;
+            }
+            for (let i = 0; i < kernel.length; i++) kernel[i] /= total;
+            gaussianKernelCache.set(sigma, kernel);
+            return kernel;
+        }
+
+        function blurGrayscale(grayValues, width, height, sigma) {
+            const kernel = getGaussianKernel(sigma);
+            const radius = (kernel.length - 1) / 2;
+            const horizontal = new Float32Array(width * height);
+            const blurred = new Float32Array(width * height);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let value = 0;
+                    for (let k = -radius; k <= radius; k++) {
+                        const sampleX = Math.min(width - 1, Math.max(0, x + k));
+                        value += grayValues[y * width + sampleX] * kernel[k + radius];
+                    }
+                    horizontal[y * width + x] = value;
+                }
+            }
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    let value = 0;
+                    for (let k = -radius; k <= radius; k++) {
+                        const sampleY = Math.min(height - 1, Math.max(0, y + k));
+                        value += horizontal[sampleY * width + x] * kernel[k + radius];
+                    }
+                    blurred[y * width + x] = value;
+                }
+            }
+            return blurred;
+        }
+
+        function applyDifferenceOfGaussians(imageData, threshold) {
+            const { width, height, data } = imageData;
+            const grayValues = new Float32Array(width * height);
+            for (let i = 0; i < grayValues.length; i++) {
+                const pixelIndex = i * 4;
+                grayValues[i] = getGrayscaleValue(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
+            }
+
+            const fineBlur = blurGrayscale(grayValues, width, height, 1);
+            const broadBlur = blurGrayscale(grayValues, width, height, 2);
+            const output = new Uint8ClampedArray(width * height * 4);
+            for (let i = 0; i < grayValues.length; i++) {
+                const edge = Math.abs(fineBlur[i] - broadBlur[i]) >= threshold ? 255 : 0;
+                const pixelIndex = i * 4;
+                output[pixelIndex] = edge;
+                output[pixelIndex + 1] = edge;
+                output[pixelIndex + 2] = edge;
+                output[pixelIndex + 3] = 255;
+            }
+            return new ImageData(output, width, height);
         }
 
         function findClosestCharIndex(gray, rampLength) {
@@ -2265,7 +2329,7 @@
                     imageData = applySobel(imageData, settings.sobelThreshold);
                     isEdgeDetected = true;
                 } else if (settings.edgeDetection === 'dog') {
-                    imageData = applyDoG_Placeholder(imageData, settings.dogThreshold);
+                    imageData = applyDifferenceOfGaussians(imageData, settings.dogThreshold);
                     isEdgeDetected = true;
                 }
 

@@ -1,9 +1,10 @@
-// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v1.
+// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v2.
 const CONVERSION_API_VERSION = 1;
-const ALGORITHM_VERSION = 'ascii-ramp-v1';
+const ALGORITHM_VERSION = 'ascii-ramp-v2';
 const CHUNK_ROWS = 12;
 const MAX_OUTPUT_CHARACTERS = 1_000_000;
 const cancelledJobs = new Set();
+const gaussianKernelCache = new Map();
 let activeJobId = null;
 let pendingJob = null;
 
@@ -235,8 +236,11 @@ async function convertImageToAscii(job) {
 
     let outputPixels = data;
     const edgeDetected = settings.edge.algorithm === 'sobel' || settings.edge.algorithm === 'dog';
-    if (edgeDetected) {
+    if (settings.edge.algorithm === 'sobel') {
         outputPixels = await applySobel(data, width, height, settings.edge.threshold, job.jobId);
+        if (!outputPixels) return null;
+    } else if (settings.edge.algorithm === 'dog') {
+        outputPixels = await applyDifferenceOfGaussians(data, width, height, settings.edge.threshold, job.jobId);
         if (!outputPixels) return null;
     }
 
@@ -296,6 +300,84 @@ async function applySobel(data, width, height, threshold, jobId) {
         output[index + 1] = value;
         output[index + 2] = value;
         output[index + 3] = 255;
+    }
+    return output;
+}
+
+function getGaussianKernel(sigma) {
+    if (gaussianKernelCache.has(sigma)) return gaussianKernelCache.get(sigma);
+    const radius = Math.ceil(sigma * 3);
+    const kernel = new Float32Array(radius * 2 + 1);
+    let total = 0;
+    for (let offset = -radius; offset <= radius; offset++) {
+        const weight = Math.exp(-(offset * offset) / (2 * sigma * sigma));
+        kernel[offset + radius] = weight;
+        total += weight;
+    }
+    for (let i = 0; i < kernel.length; i++) kernel[i] /= total;
+    gaussianKernelCache.set(sigma, kernel);
+    return kernel;
+}
+
+async function blurGrayscale(grayValues, width, height, sigma, jobId, progressStart, progressSpan) {
+    const kernel = getGaussianKernel(sigma);
+    const radius = (kernel.length - 1) / 2;
+    const horizontal = new Float32Array(width * height);
+    const blurred = new Float32Array(width * height);
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            let value = 0;
+            for (let k = -radius; k <= radius; k++) {
+                const sampleX = Math.min(width - 1, Math.max(0, x + k));
+                value += grayValues[y * width + sampleX] * kernel[k + radius];
+            }
+            horizontal[y * width + x] = value;
+        }
+        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, progressStart + progressSpan * 0.5 * y / height, 'Blurring image')) return null;
+    }
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            let value = 0;
+            for (let k = -radius; k <= radius; k++) {
+                const sampleY = Math.min(height - 1, Math.max(0, y + k));
+                value += horizontal[sampleY * width + x] * kernel[k + radius];
+            }
+            blurred[y * width + x] = value;
+        }
+        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, progressStart + progressSpan * (0.5 + 0.5 * y / height), 'Blurring image')) return null;
+    }
+    return blurred;
+}
+
+async function applyDifferenceOfGaussians(data, width, height, threshold, jobId) {
+    const grayValues = new Float32Array(width * height);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const pixelIndex = (y * width + x) * 4;
+            grayValues[y * width + x] = grayscale(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
+        }
+        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 12 + 3 * y / height, 'Preparing DoG filter')) return null;
+    }
+
+    const fineBlur = await blurGrayscale(grayValues, width, height, 1, jobId, 15, 17);
+    if (!fineBlur) return null;
+    const broadBlur = await blurGrayscale(grayValues, width, height, 2, jobId, 32, 17);
+    if (!broadBlur) return null;
+
+    const output = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const index = y * width + x;
+            const edge = Math.abs(fineBlur[index] - broadBlur[index]) >= threshold ? 255 : 0;
+            const pixelIndex = index * 4;
+            output[pixelIndex] = edge;
+            output[pixelIndex + 1] = edge;
+            output[pixelIndex + 2] = edge;
+            output[pixelIndex + 3] = 255;
+        }
+        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 49 + 24 * y / height, 'Thresholding DoG edges')) return null;
     }
     return output;
 }
