@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "docs",
+  "functions": {
+    "api/render-png.js": {
+      "includeFiles": "docs/assets/ascii-art-noto-sans-mono.ttf",
+      "maxDuration": 30
+    }
+  }
+}

@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Set to the deployed PNG API URL to use server rendering; empty keeps the local GitHub Pages renderer. -->
+    <meta name="ascii-png-render-endpoint" content="">
     <title>ASCII Art Generator | Project Lab</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -2871,66 +2873,99 @@
             }
         }
 
-        function downloadAsciiAsPng() {
+        function savePngBlob(blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'ascii-art.png';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function renderAsciiPngLocally(asciiText, styles, fontSize, lineHeight, padding) {
+            const lines = asciiText.split('\n');
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            if (!tempCtx) throw new Error('This browser could not create a PNG canvas.');
+
+            tempCtx.font = `400 ${fontSize}px "${GLYPH_METRIC_FONT_FAMILY}"`;
+            const maxLineWidth = lines.reduce((width, line) => Math.max(width, tempCtx.measureText(line).width), 0);
+            const metrics = tempCtx.measureText('Mg');
+            const ascent = Math.max(1, metrics.fontBoundingBoxAscent || metrics.actualBoundingBoxAscent || fontSize * 0.8);
+            const descent = Math.max(0, metrics.fontBoundingBoxDescent || metrics.actualBoundingBoxDescent || fontSize * 0.2);
+            const width = Math.max(1, Math.ceil(maxLineWidth + padding * 2));
+            const height = Math.max(1, Math.ceil(ascent + descent + (lines.length - 1) * Math.max(lineHeight, ascent + descent) + padding * 2));
+            if (width > 16384 || height > 16384 || width * height > 16000000) {
+                throw new Error('This PNG would be too large to render safely. Reduce the output width or preview zoom and try again.');
+            }
+
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const context = tempCanvas.getContext('2d');
+            context.font = `400 ${fontSize}px "${GLYPH_METRIC_FONT_FAMILY}"`;
+            context.textBaseline = 'alphabetic';
+            if (styles.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+                context.fillStyle = styles.backgroundColor || '#ffffff';
+                context.fillRect(0, 0, width, height);
+            }
+            context.fillStyle = styles.color || '#000000';
+            lines.forEach((line, index) => {
+                context.fillText(line, padding, padding + ascent + index * Math.max(lineHeight, ascent + descent));
+            });
+
+            return new Promise((resolve, reject) => {
+                tempCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The browser could not encode this PNG.')), 'image/png');
+            });
+        }
+
+        async function downloadAsciiAsPng() {
             const asciiText = asciiOutputPre.textContent;
             if (!asciiText || asciiText.trim() === '' || asciiOutputPre.classList.contains('is-empty')) {
                 alert("Please generate some ASCII art first before downloading.");
                 return;
             }
 
-            const lines = asciiText.split('\n');
-            const numLines = lines.length;
-            let maxLineLength = 0;
-            lines.forEach(line => {
-                if (line.length > maxLineLength) {
-                    maxLineLength = line.length;
-                }
-            });
-
-            if (numLines === 0 || maxLineLength === 0) {
-                 alert("Cannot download empty ASCII art.");
-                 return;
-            }
-
-            const pngFontSize = 10;
-            const pngLineHeight = 12;
-            const charWidthEstimate = pngFontSize * 0.6;
-            const padding = 20;
-            const canvasWidth = Math.ceil(maxLineLength * charWidthEstimate) + padding * 2;
-            const canvasHeight = numLines * pngLineHeight + padding * 2;
-
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = canvasWidth;
-            tempCanvas.height = canvasHeight;
-            const tempCtx = tempCanvas.getContext('2d');
-
+            if (glyphFontStatus === 'loading') await glyphFontReady;
             const styles = window.getComputedStyle(asciiOutputPre);
-            const bgColor = styles.backgroundColor;
-            const textColor = styles.color;
-            const fontFamily = styles.fontFamily;
-
-            tempCtx.fillStyle = bgColor || '#ffffff';
-            tempCtx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-            tempCtx.font = `${pngFontSize}px ${fontFamily}`;
-            tempCtx.fillStyle = textColor || '#000000';
-            tempCtx.textBaseline = 'top';
-
-            for (let i = 0; i < numLines; i++) {
-                tempCtx.fillText(lines[i], padding, padding + i * pngLineHeight);
-            }
-
+            const scale = Number(getSettings().zoom) / 100;
+            const pngFontSize = Math.max(1, 10 * scale);
+            const pngLineHeight = pngFontSize * Math.max(0.5, scale);
+            const padding = 20;
+            const endpoint = document.querySelector('meta[name="ascii-png-render-endpoint"]')?.content.trim();
             try {
-                const dataUrl = tempCanvas.toDataURL('image/png');
-                const link = document.createElement('a');
-                link.href = dataUrl;
-                link.download = 'ascii-art.png';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
+                let pngBlob;
+                if (endpoint) {
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            text: asciiText,
+                            fontSize: pngFontSize,
+                            lineHeight: pngLineHeight,
+                            padding,
+                            foreground: styles.color,
+                            background: styles.backgroundColor
+                        })
+                    });
+                    if (!response.ok) {
+                        let message = `The PNG service returned an error (${response.status}).`;
+                        try {
+                            const error = await response.json();
+                            if (typeof error.error === 'string') message = error.error;
+                        } catch (_) {}
+                        throw new Error(message);
+                    }
+                    pngBlob = await response.blob();
+                    if (pngBlob.type !== 'image/png') throw new Error('The PNG service returned an invalid file.');
+                } else {
+                    pngBlob = await renderAsciiPngLocally(asciiText, styles, pngFontSize, pngLineHeight, padding);
+                }
+                savePngBlob(pngBlob);
             } catch (e) {
-                console.error("Error generating PNG:", e);
-                alert("Failed to generate PNG for download.");
+                console.error('Error generating PNG:', e);
+                alert(e.message || 'Failed to generate PNG for download.');
             }
         }
 

@@ -1,0 +1,11 @@
+{
+  "name": "shantanu-tiwari-project-lab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.0"
+  }
+}
