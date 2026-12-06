@@ -38,6 +38,17 @@ if current.schemaVersion ~= updated.schemaVersion then
 end
 local currentSections = current.sections or {}
 local updatedSections = updated.sections or {}
+local function runsEqual(left, right)
+  left = left or {}
+  right = right or {}
+  if #left ~= #right then return false end
+  for runIndex = 1, #left do
+    for _, property in ipairs({'id', 'text', 'bold', 'italic', 'underline', 'color'}) do
+      if left[runIndex][property] ~= right[runIndex][property] then return false end
+    end
+  end
+  return true
+end
 if #currentSections ~= #updatedSections then
   sectionStructureChanged = true
 end
@@ -47,6 +58,9 @@ for index = 1, math.min(#currentSections, #updatedSections) do
     sectionStructureChanged = true
   end
   if currentSections[index].text ~= updatedSections[index].text then
+    textChanged = true
+  end
+  if not runsEqual(currentSections[index].runs, updatedSections[index].runs) then
     textChanged = true
   end
 end

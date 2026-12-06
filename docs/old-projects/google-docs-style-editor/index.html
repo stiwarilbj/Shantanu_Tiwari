@@ -10,6 +10,8 @@
     <meta name="google-docs-validation-endpoint" content="">
     <!-- Optional override; otherwise the font catalog uses the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-font-catalog-endpoint" content="">
+    <!-- Optional override; otherwise HTML import uses the same Vercel deployment as cloud autosave. -->
+    <meta name="google-docs-import-endpoint" content="">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -439,6 +441,16 @@
                          <button id="addPBtn" class="add-section-btn" title="Add Paragraph"><span class="lucide-icon icon-pilcrow"></span> P</button>
                     </div>
                 </div>
+                <details id="htmlImportDetails" class="mb-6 rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+                    <summary class="cursor-pointer font-medium text-blue-800">Import HTML</summary>
+                    <p class="mt-2 text-xs text-slate-600">Paste or choose an HTML file. Supported headings, paragraphs, bold, italics, underlines, and text colors are kept. Import replaces the current document.</p>
+                    <label for="htmlImportFile" class="mt-3 block text-xs font-medium text-slate-600">HTML file (optional)</label>
+                    <input id="htmlImportFile" type="file" accept=".html,.htm,text/html" class="mt-1 block w-full text-xs text-slate-600">
+                    <label for="htmlImportSource" class="mt-3 block text-xs font-medium text-slate-600">HTML source</label>
+                    <textarea id="htmlImportSource" rows="5" maxlength="65536" placeholder="Paste HTML here…" class="mt-1 block w-full resize-y rounded-md border border-slate-300 bg-white p-2 text-xs font-mono text-slate-800"></textarea>
+                    <button id="importHtmlButton" type="button" class="mt-2 w-full rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">Replace document with HTML</button>
+                    <p id="htmlImportStatus" class="mt-2 text-xs text-slate-600" role="status" aria-live="polite"></p>
+                </details>
                 <div id="controlsContainer" class="space-y-6">
                     <p id="controlsPrompt" class="text-sm text-slate-500 italic p-4">Click an element in the preview to customize its style</p>
                 </div>
@@ -446,9 +458,9 @@
 
             <div id="editor-preview" class="md:w-2/3 lg:w-3/4 p-8 md:p-12">
                  <div id="previewArea" class="space-y-8">
-                    <h1 contenteditable="plaintext-only" data-element-type="h1">Editable Title</h1>
-                    <h2 contenteditable="plaintext-only" data-element-type="h2">Editable Subtitle</h2>
-                    <p contenteditable="plaintext-only" data-element-type="p">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
+                    <h1 contenteditable="true" data-element-type="h1">Editable Title</h1>
+                    <h2 contenteditable="true" data-element-type="h2">Editable Subtitle</h2>
+                    <p contenteditable="true" data-element-type="p">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
                  </div>
                  <div id="generated-css" class="mt-12 pt-6 border-t border-slate-200">
                     <h3 class="text-lg font-semibold mb-3 text-slate-700">Generated CSS</h3>
@@ -547,6 +559,20 @@
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
         const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
         const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const HTML_IMPORT_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-import-endpoint"]')?.content.trim() || '';
+        const HTML_IMPORT_ENDPOINT = (() => {
+            try {
+                if (HTML_IMPORT_ENDPOINT_OVERRIDE) return new URL(HTML_IMPORT_ENDPOINT_OVERRIDE, window.location.href).toString();
+                if (!CLOUD_API_ENDPOINT) return '';
+                const endpoint = new URL(CLOUD_API_ENDPOINT, window.location.href);
+                const path = endpoint.pathname.replace(/\/+$/, '');
+                if (!path.endsWith('/api/documents')) return '';
+                endpoint.pathname = path.replace(/\/api\/documents$/, '/api/import-html');
+                endpoint.search = '';
+                endpoint.hash = '';
+                return endpoint.toString();
+            } catch { return ''; }
+        })();
         const FONT_CATALOG_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-font-catalog-endpoint"]')?.content.trim() || '';
         const FONT_CATALOG_ENDPOINT = (() => {
             try {
@@ -577,7 +603,7 @@
                 return '';
             }
         })();
-        const DOCUMENT_SCHEMA_VERSION = 2;
+        const DOCUMENT_SCHEMA_VERSION = 3;
         const SECTION_ID_PATTERN = /^[a-f0-9]{12}$/;
         let statusTimeout = null;
         const cachedFontCatalog = readCachedFontCatalog();
@@ -669,6 +695,10 @@
         const addH1Btn = document.getElementById('addH1Btn');
         const addH2Btn = document.getElementById('addH2Btn');
         const addPBtn = document.getElementById('addPBtn');
+        const htmlImportSource = document.getElementById('htmlImportSource');
+        const htmlImportFile = document.getElementById('htmlImportFile');
+        const importHtmlButton = document.getElementById('importHtmlButton');
+        const htmlImportStatus = document.getElementById('htmlImportStatus');
         const statusMessage = document.getElementById('statusMessage');
         const documentSyncStatus = document.getElementById('documentSyncStatus');
         const copyCloudDocumentLinkButton = document.getElementById('copyCloudDocumentLink');
@@ -703,6 +733,340 @@
             return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
         }
 
+        function getInlineFormat(node, inherited) {
+            const format = { ...inherited };
+            const tag = node.tagName?.toLowerCase();
+            if (tag === 'b' || tag === 'strong') format.bold = true;
+            if (tag === 'i' || tag === 'em') format.italic = true;
+            if (tag === 'u') format.underline = true;
+            if (node.style?.fontWeight) format.bold = /^(bold|bolder|[6-9]00)$/i.test(node.style.fontWeight);
+            if (node.style?.fontStyle) format.italic = /^(italic|oblique)$/i.test(node.style.fontStyle);
+            if (node.style?.textDecorationLine || node.style?.textDecoration) {
+                format.underline = /\bunderline\b/i.test(node.style.textDecorationLine || node.style.textDecoration);
+            }
+            if (node.style?.color && CSS.supports('color', node.style.color)) {
+                const color = normalizeImportColor(node.style.color);
+                if (color) format.color = color;
+            }
+            const runId = node.dataset?.runId;
+            if (runId && SECTION_ID_PATTERN.test(runId)) format.runId = runId;
+            return format;
+        }
+
+        function normalizeImportColor(value) {
+            const normalized = value.trim().toLowerCase();
+            const match = normalized.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/);
+            if (match && match.slice(1, 4).every(channel => Number(channel) <= 255)
+                && (match[4] === undefined || Number(match[4]) === 1)) {
+                return `rgb(${Number(match[1])}, ${Number(match[2])}, ${Number(match[3])})`;
+            }
+            const hex = normalized.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
+            if (hex) {
+                const expanded = hex.length === 3 ? [...hex].map(character => character + character).join('') : hex;
+                return `rgb(${[0, 2, 4].map(index => Number.parseInt(expanded.slice(index, index + 2), 16)).join(', ')})`;
+            }
+            const named = { black: [0, 0, 0], white: [255, 255, 255], red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255], yellow: [255, 255, 0], orange: [255, 165, 0], purple: [128, 0, 128], gray: [128, 128, 128], grey: [128, 128, 128], navy: [0, 0, 128], teal: [0, 128, 128] };
+            return named[normalized] ? `rgb(${named[normalized].join(', ')})` : null;
+        }
+
+        function extractSectionRuns(element) {
+            const runs = [];
+            const baseFormat = {};
+            const append = (text, format) => {
+                if (!text) return;
+                const styled = format.bold !== undefined || format.italic !== undefined
+                    || format.underline !== undefined || format.color;
+                const run = {
+                    ...(styled ? { id: SECTION_ID_PATTERN.test(format.runId || '') ? format.runId : createSectionId() } : {}),
+                    text,
+                    ...(format.bold === undefined ? {} : { bold: format.bold }),
+                    ...(format.italic === undefined ? {} : { italic: format.italic }),
+                    ...(format.underline === undefined ? {} : { underline: format.underline }),
+                    ...(format.color ? { color: format.color } : {})
+                };
+                const previous = runs.at(-1);
+                const sameStyle = previous && previous.bold === run.bold && previous.italic === run.italic
+                    && previous.underline === run.underline && previous.color === run.color
+                    && previous.id === run.id;
+                if (sameStyle) previous.text += text;
+                else runs.push(run);
+            };
+            const walk = (node, inherited, isRoot = false) => {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    append(node.nodeValue || '', inherited);
+                    return;
+                }
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                const tag = node.tagName.toLowerCase();
+                if (['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template'].includes(tag)) return;
+                if (tag === 'br') { append('\n', inherited); return; }
+                const isBlockBreak = !isRoot && ['div', 'p'].includes(tag);
+                if (isBlockBreak && runs.length && !runs.at(-1).text.endsWith('\n')) append('\n', baseFormat);
+                const format = isRoot ? inherited : getInlineFormat(node, inherited);
+                for (const child of node.childNodes) walk(child, format);
+                if (isBlockBreak && runs.length && !runs.at(-1).text.endsWith('\n')) append('\n', baseFormat);
+            };
+            walk(element, baseFormat, true);
+            while (runs.at(-1)?.text.endsWith('\n')) {
+                runs.at(-1).text = runs.at(-1).text.slice(0, -1);
+                if (!runs.at(-1).text) runs.pop();
+            }
+            return runs;
+        }
+
+        function sectionTextFromRuns(runs) {
+            return runs.map(run => run.text).join('');
+        }
+
+        function renderSectionRuns(element, runs, fallbackText = '') {
+            element.replaceChildren();
+            if (!Array.isArray(runs) || !runs.length) {
+                element.textContent = fallbackText;
+                return;
+            }
+            for (const run of runs) {
+                if (!run.text) continue;
+                const isStyled = run.bold !== undefined || run.italic !== undefined
+                    || run.underline !== undefined || run.color;
+                if (!isStyled) {
+                    element.appendChild(document.createTextNode(run.text));
+                    continue;
+                }
+                const span = document.createElement('span');
+                span.dataset.runId = SECTION_ID_PATTERN.test(run.id || '') ? run.id : createSectionId();
+                span.classList.add(`doc-run-${span.dataset.runId}`);
+                if (run.bold !== undefined) span.style.fontWeight = run.bold ? '700' : '400';
+                if (run.italic !== undefined) span.style.fontStyle = run.italic ? 'italic' : 'normal';
+                if (run.underline !== undefined) span.style.textDecorationLine = run.underline ? 'underline' : 'none';
+                if (run.color && /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(run.color)) span.style.color = run.color;
+                span.textContent = run.text;
+                element.appendChild(span);
+            }
+        }
+
+        function convertHtmlLocally(source) {
+            if (new Blob([source]).size > 65536) throw new Error('HTML imports are limited to 64 KB.');
+            const parsed = new DOMParser().parseFromString(source, 'text/html');
+            const sections = [];
+            const warnings = new Set();
+            const emptyFormat = {};
+            const blockTypes = { h1: 'h1', h2: 'h2', h3: 'h2', h4: 'h2', h5: 'h2', h6: 'h2', p: 'p', li: 'p', blockquote: 'p', pre: 'p', address: 'p', div: 'p', section: 'p', article: 'p' };
+            const containers = new Set(['html', 'body', 'main', 'header', 'footer', 'nav', 'ul', 'ol']);
+            const dropped = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'canvas', 'video', 'audio']);
+            let visitedNodes = 0;
+            const countNode = depth => {
+                visitedNodes += 1;
+                if (visitedNodes > 25000) throw new Error('This HTML contains too many elements to import safely.');
+                if (depth > 64) throw new Error('This HTML is nested too deeply to import safely.');
+            };
+            const isBlock = node => node.nodeType === Node.ELEMENT_NODE && (Object.hasOwn(blockTypes, node.tagName.toLowerCase()) || containers.has(node.tagName.toLowerCase()) || node.tagName.toLowerCase() === 'hr');
+            const applyFormat = (node, inherited) => {
+                const format = { ...inherited };
+                const tag = node.tagName.toLowerCase();
+                if (tag === 'b' || tag === 'strong') format.bold = true;
+                if (tag === 'i' || tag === 'em') format.italic = true;
+                if (tag === 'u') format.underline = true;
+                const weight = node.style.fontWeight;
+                if (weight) format.bold = /^(bold|bolder|[6-9]00)$/i.test(weight);
+                const fontStyle = node.style.fontStyle;
+                if (fontStyle) format.italic = /^(italic|oblique)$/i.test(fontStyle);
+                const decoration = node.style.textDecorationLine || node.style.textDecoration;
+                if (decoration) format.underline = /\bunderline\b/i.test(decoration);
+                if (node.style.color && CSS.supports('color', node.style.color)) {
+                    const color = normalizeImportColor(node.style.color);
+                    if (color) format.color = color;
+                    else warnings.add('Some unsupported text colors were removed.');
+                }
+                for (const property of node.style) {
+                    if (!['color', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line'].includes(property)) warnings.add('Unsupported inline CSS was removed.');
+                }
+                return format;
+            };
+            const pushSection = (type, sourceRuns) => {
+                const runs = sourceRuns.map(run => ({ ...run }));
+                while (runs.length && !runs[0].text.trim()) runs.shift();
+                while (runs.length && !runs.at(-1).text.trim()) runs.pop();
+                if (runs.length) {
+                    runs[0].text = runs[0].text.replace(/^\s+/, '');
+                    runs.at(-1).text = runs.at(-1).text.replace(/\s+$/, '');
+                }
+                const normalized = runs.filter(run => run.text);
+                const text = normalized.map(run => run.text).join('');
+                if (!text) return;
+                if (text.length > 20000) throw new Error('Each imported section must be shorter than 20,000 characters.');
+                const hasFormatting = normalized.some(run => run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color);
+                sections.push({
+                    id: createSectionId(), type, text,
+                    ...(hasFormatting ? { runs: normalized.map(run => ({
+                        ...(run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color ? { id: createSectionId() } : {}), ...run
+                    })) } : {})
+                });
+                if (sections.length > 100) throw new Error('Import up to 100 sections at a time.');
+            };
+            const appendText = (runs, text, format) => {
+                if (!text) return;
+                const last = runs.at(-1);
+                const run = {
+                    text,
+                    ...(format.bold === undefined ? {} : { bold: format.bold }),
+                    ...(format.italic === undefined ? {} : { italic: format.italic }),
+                    ...(format.underline === undefined ? {} : { underline: format.underline }),
+                    ...(format.color ? { color: format.color } : {})
+                };
+                const sameStyle = last && last.bold === run.bold && last.italic === run.italic
+                    && last.underline === run.underline && last.color === run.color;
+                if (sameStyle) last.text += text;
+                else runs.push(run);
+            };
+            const inline = (node, inherited, runs, depth = 0) => {
+                countNode(depth);
+                if (node.nodeType === Node.TEXT_NODE) { appendText(runs, node.nodeValue, inherited); return; }
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                const tag = node.tagName.toLowerCase();
+                if (dropped.has(tag)) { warnings.add('Scripts, embedded media, and active content were removed.'); return; }
+                if (tag === 'br') { appendText(runs, '\n', inherited); return; }
+                if (isBlock(node)) return;
+                const format = applyFormat(node, inherited);
+                for (const child of node.childNodes) inline(child, format, runs, depth + 1);
+            };
+            const block = (node, depth = 0) => {
+                countNode(depth);
+                const tag = node.tagName.toLowerCase();
+                if (tag === 'hr') return;
+                if (dropped.has(tag)) { warnings.add('Scripts, embedded media, and active content were removed.'); return; }
+                if (containers.has(tag)) { process(node.childNodes, depth + 1); return; }
+                const type = blockTypes[tag] || 'p';
+                const runs = [];
+                const blockFormat = applyFormat(node, emptyFormat);
+                for (const child of node.childNodes) {
+                    if (isBlock(child)) {
+                        if (runs.length) pushSection(type, runs.splice(0));
+                        block(child, depth + 1);
+                    } else inline(child, blockFormat, runs, depth + 1);
+                }
+                pushSection(type, runs);
+            };
+            const process = (nodes, depth = 0) => {
+                const loose = [];
+                for (const node of nodes) {
+                    if (isBlock(node)) {
+                        if (loose.length) pushSection('p', loose.splice(0));
+                        block(node, depth + 1);
+                    } else inline(node, emptyFormat, loose, depth + 1);
+                }
+                if (loose.length) pushSection('p', loose);
+            };
+            process(parsed.body.childNodes);
+            if (!sections.length) throw new Error('No headings or paragraph text were found in that HTML.');
+            if (new Blob([sections.map(section => section.text).join('')]).size > 262144) throw new Error('The imported text is too large.');
+            return { schemaVersion: DOCUMENT_SCHEMA_VERSION, sections, warnings: [...warnings] };
+        }
+
+        function validateImportedSections(result) {
+            if (!result || result.schemaVersion !== DOCUMENT_SCHEMA_VERSION
+                || !Array.isArray(result.sections) || !result.sections.length || result.sections.length > 100) {
+                throw new Error('The HTML import returned an invalid section list.');
+            }
+            const usedIds = new Set();
+            const sections = result.sections.map((section, index) => {
+                if (!section || !Object.hasOwn(initialStyles, section.type) || typeof section.text !== 'string' || section.text.length > 20000) {
+                    throw new Error(`Imported section ${index + 1} is invalid.`);
+                }
+                const id = normalizeSectionId(section.id, usedIds, true);
+                if (section.runs === undefined) return { id, type: section.type, text: section.text };
+                if (!Array.isArray(section.runs) || section.runs.length > 500) throw new Error(`Imported section ${index + 1} has too many formatting runs.`);
+                const usedRunIds = new Set();
+                const runs = section.runs.map(run => {
+                    if (!run || typeof run.text !== 'string'
+                        || !['bold', 'italic', 'underline'].every(key => run[key] === undefined || typeof run[key] === 'boolean')
+                        || Object.keys(run).some(key => !['id', 'text', 'bold', 'italic', 'underline', 'color'].includes(key))) {
+                        throw new Error(`Imported section ${index + 1} has an invalid formatting run.`);
+                    }
+                    const styled = run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color !== undefined;
+                    let runId;
+                    if (styled) {
+                        if (typeof run.id !== 'string' || !SECTION_ID_PATTERN.test(run.id) || usedRunIds.has(run.id)) throw new Error(`Imported section ${index + 1} has an invalid formatting id.`);
+                        usedRunIds.add(run.id);
+                        runId = run.id;
+                    } else if (run.id !== undefined) {
+                        throw new Error(`Imported section ${index + 1} has an unexpected formatting id.`);
+                    }
+                    if (run.color !== undefined && typeof run.color !== 'string') throw new Error(`Imported section ${index + 1} has an invalid text color.`);
+                    const color = run.color === undefined ? undefined : normalizeImportColor(run.color);
+                    if (run.color !== undefined && !color) throw new Error(`Imported section ${index + 1} has an invalid text color.`);
+                    return {
+                        ...(runId ? { id: runId } : {}), text: run.text,
+                        ...(run.bold === undefined ? {} : { bold: run.bold }),
+                        ...(run.italic === undefined ? {} : { italic: run.italic }),
+                        ...(run.underline === undefined ? {} : { underline: run.underline }),
+                        ...(color ? { color } : {})
+                    };
+                }).filter(run => run.text.length);
+                if (sectionTextFromRuns(runs) !== section.text) throw new Error(`Imported section ${index + 1} has mismatched text.`);
+                return { id, type: section.type, text: section.text, runs };
+            });
+            return { sections, warnings: Array.isArray(result.warnings) ? result.warnings.filter(item => typeof item === 'string').slice(0, 20) : [] };
+        }
+
+        async function importHtmlDocument() {
+            const source = htmlImportSource.value;
+            if (!source.trim()) {
+                htmlImportStatus.textContent = 'Paste HTML or choose a file first.';
+                return;
+            }
+            if (new Blob([source]).size > 65536) {
+                htmlImportStatus.textContent = 'HTML imports are limited to 64 KB.';
+                htmlImportStatus.classList.add('text-red-700');
+                return;
+            }
+            importHtmlButton.disabled = true;
+            htmlImportStatus.classList.remove('text-red-700');
+            htmlImportStatus.textContent = HTML_IMPORT_ENDPOINT ? 'Converting and checking supported HTML…' : 'Converting supported HTML…';
+            try {
+                let result;
+                if (HTML_IMPORT_ENDPOINT) {
+                    try {
+                        const response = await fetch(HTML_IMPORT_ENDPOINT, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+                            body: JSON.stringify({ html: source })
+                        });
+                        const payload = await getJsonResponse(response);
+                        result = validateImportedSections(payload);
+                    } catch (error) {
+                        if (error.status && error.status < 500) throw error;
+                        result = validateImportedSections(convertHtmlLocally(source));
+                        htmlImportStatus.textContent = 'The import service was unavailable, so this HTML was converted in your browser. ';
+                    }
+                } else {
+                    result = validateImportedSections(convertHtmlLocally(source));
+                }
+                const sections = result.sections.map(section => {
+                    const element = document.createElement(section.type);
+                    element.dataset.elementType = section.type;
+                    element.dataset.sectionId = section.id;
+                    element.contentEditable = 'true';
+                    renderSectionRuns(element, section.runs, section.text);
+                    applyInlineStylesToElement(element, currentStyles[section.type]);
+                    return element;
+                });
+                selectedElementInstance?.classList.remove('selected-element-instance-highlight');
+                selectedElementInstance = null;
+                selectedElementType = null;
+                previewArea.replaceChildren(...sections);
+                generateAndDisplayCss();
+                resetControls();
+                saveState();
+                addContentEditableListeners();
+                const warningText = result.warnings.length ? ` ${result.warnings.join(' ')}` : '';
+                htmlImportStatus.textContent += `Imported ${sections.length} section${sections.length === 1 ? '' : 's'}.${warningText}`;
+            } catch (error) {
+                htmlImportStatus.textContent = error.message || 'The HTML could not be imported.';
+                htmlImportStatus.classList.add('text-red-700');
+            } finally {
+                importHtmlButton.disabled = false;
+            }
+        }
+
         function normalizeSectionId(candidate, usedIds, strict = false) {
             if (typeof candidate === 'string' && SECTION_ID_PATTERN.test(candidate) && !usedIds.has(candidate)) {
                 usedIds.add(candidate);
@@ -730,11 +1094,17 @@
         function captureDocument() {
             return {
                 schemaVersion: DOCUMENT_SCHEMA_VERSION,
-                sections: Array.from(previewArea.children, element => ({
-                    id: element.dataset.sectionId,
-                    type: element.dataset.elementType,
-                    text: element.innerText
-                })),
+                sections: Array.from(previewArea.children, element => {
+                    const runs = extractSectionRuns(element);
+                    const text = sectionTextFromRuns(runs);
+                    const hasInlineFormatting = runs.some(run => run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color);
+                    return {
+                        id: element.dataset.sectionId,
+                        type: element.dataset.elementType,
+                        text,
+                        ...(hasInlineFormatting ? { runs } : {})
+                    };
+                }),
                 styles: JSON.parse(JSON.stringify(currentStyles))
             };
         }
@@ -747,6 +1117,7 @@
                 section.id === right.sections[index]?.id
                     && section.type === right.sections[index]?.type
                     && section.text === right.sections[index]?.text
+                    && JSON.stringify(section.runs || []) === JSON.stringify(right.sections[index]?.runs || [])
             );
             if (!sectionsMatch) return false;
             return Object.keys(initialStyles).every(type => {
@@ -907,7 +1278,7 @@
         }
 
         function applyCloudDocument(documentData) {
-            if (!documentData || ![1, DOCUMENT_SCHEMA_VERSION].includes(documentData.schemaVersion)
+            if (!documentData || ![1, 2, DOCUMENT_SCHEMA_VERSION].includes(documentData.schemaVersion)
                 || !Array.isArray(documentData.sections) || !documentData.styles) {
                 throw new Error('This cloud document has an unsupported format.');
             }
@@ -920,8 +1291,8 @@
                 const element = document.createElement(type);
                 element.dataset.elementType = type;
                 element.dataset.sectionId = normalizeSectionId(section.id, usedIds, documentData.schemaVersion === DOCUMENT_SCHEMA_VERSION);
-                element.contentEditable = 'plaintext-only';
-                element.textContent = text;
+                element.contentEditable = 'true';
+                renderSectionRuns(element, section.runs, text);
                 return element;
             });
 
@@ -1210,7 +1581,8 @@
             let hasSavedDocument = false;
             try {
                 const state = JSON.parse(localStorage.getItem(STORAGE_KEY));
-                if (Array.isArray(state?.sections) && state.sections.every(section =>
+                if ([1, 2, DOCUMENT_SCHEMA_VERSION].includes(state?.schemaVersion)
+                    && Array.isArray(state?.sections) && state.sections.every(section =>
                     section && Object.hasOwn(initialStyles, section.type) && typeof section.text === 'string'
                 )) {
                     hasSavedDocument = true;
@@ -1221,12 +1593,12 @@
                     localDocumentPendingSync = state.pendingSync === true
                         || Boolean(cloudDocumentId && state.schemaVersion !== DOCUMENT_SCHEMA_VERSION);
                     const usedIds = new Set();
-                    const sections = state.sections.map(({ id, type, text }) => {
+                    const sections = state.sections.map(({ id, type, text, runs }) => {
                         const element = document.createElement(type);
                         element.dataset.elementType = type;
                         element.dataset.sectionId = normalizeSectionId(id, usedIds);
-                        element.contentEditable = 'plaintext-only';
-                        element.textContent = text;
+                        element.contentEditable = 'true';
+                        renderSectionRuns(element, runs, text);
                         return element;
                     });
                     previewArea.replaceChildren(...sections);
@@ -1527,6 +1899,7 @@
 
         function handleContentEditableInput(event) {
             if (event.target.closest('#previewArea')) {
+                generateAndDisplayCss();
                 saveState();
             }
         }
@@ -1553,7 +1926,7 @@
 
         function addSection(elementType) {
             const newElement = document.createElement(elementType);
-            newElement.setAttribute('contenteditable', 'plaintext-only');
+            newElement.setAttribute('contenteditable', 'true');
             newElement.dataset.elementType = elementType;
             newElement.dataset.sectionId = createSectionId();
 
@@ -1676,6 +2049,19 @@
                     cssString += `  text-align: ${styles.textAlign};\n`;
                     cssString += `  font-style: ${styles.fontStyle};\n`;
                     cssString += `}\n\n`;
+                    const seenRunIds = new Set();
+                    for (const run of extractSectionRuns(el)) {
+                        const hasRunStyle = run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color;
+                        if (!run.id || seenRunIds.has(run.id) || !hasRunStyle) continue;
+                        seenRunIds.add(run.id);
+                        const runSelector = `${selector} .doc-run-${run.id}`;
+                        cssString += `${runSelector} {\n`;
+                        if (run.bold !== undefined) cssString += `  font-weight: ${run.bold ? 700 : 400};\n`;
+                        if (run.italic !== undefined) cssString += `  font-style: ${run.italic ? 'italic' : 'normal'};\n`;
+                        if (run.underline !== undefined) cssString += `  text-decoration-line: ${run.underline ? 'underline' : 'none'};\n`;
+                        if (run.color) cssString += `  color: ${run.color};\n`;
+                        cssString += `}\n\n`;
+                    }
                 });
             });
 
@@ -1729,14 +2115,7 @@
             validateCssButton.disabled = true;
             setCssValidationStatus('Checking selectors, declarations, fonts, and colors…');
             const revisionAtStart = cssRevision;
-            const requestBody = {
-                schemaVersion: DOCUMENT_SCHEMA_VERSION,
-                sections: Array.from(previewArea.children, element => ({
-                    id: element.dataset.sectionId,
-                    type: element.dataset.elementType
-                })),
-                styles: JSON.parse(JSON.stringify(currentStyles))
-            };
+            const requestBody = captureDocument();
 
             try {
                 const response = await fetch(CSS_VALIDATION_ENDPOINT, {
@@ -1858,6 +2237,46 @@
         function addContentEditableListeners() {
             previewArea.removeEventListener('input', handleContentEditableInput);
             previewArea.addEventListener('input', handleContentEditableInput);
+            previewArea.removeEventListener('paste', handlePlainTextPaste);
+            previewArea.addEventListener('paste', handlePlainTextPaste);
+            previewArea.removeEventListener('drop', blockRichTextDrop);
+            previewArea.addEventListener('drop', blockRichTextDrop);
+            previewArea.removeEventListener('beforeinput', blockUnsupportedEditorFormatting);
+            previewArea.addEventListener('beforeinput', blockUnsupportedEditorFormatting);
+        }
+
+        function handlePlainTextPaste(event) {
+            const target = event.target.closest('[contenteditable="true"]');
+            if (!target || !previewArea.contains(target)) return;
+            event.preventDefault();
+            const text = event.clipboardData?.getData('text/plain') || '';
+            const selection = window.getSelection();
+            if (!selection?.rangeCount || !target.contains(selection.anchorNode)) return;
+            const range = selection.getRangeAt(0);
+            range.deleteContents();
+            const fragment = document.createDocumentFragment();
+            const parts = text.replace(/\r/g, '').split('\n');
+            parts.forEach((part, index) => {
+                if (index) fragment.appendChild(document.createElement('br'));
+                fragment.appendChild(document.createTextNode(part));
+            });
+            const lastNode = fragment.lastChild;
+            if (lastNode) {
+                range.insertNode(fragment);
+                range.setStartAfter(lastNode);
+            }
+            range.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            target.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+        }
+
+        function blockRichTextDrop(event) {
+            event.preventDefault();
+        }
+
+        function blockUnsupportedEditorFormatting(event) {
+            if (/^format(Bold|Italic|Underline)$/.test(event.inputType || '')) event.preventDefault();
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -1865,6 +2284,20 @@
             addH1Btn.addEventListener('click', () => addSection('h1'));
             addH2Btn.addEventListener('click', () => addSection('h2'));
             addPBtn.addEventListener('click', () => addSection('p'));
+            importHtmlButton.addEventListener('click', importHtmlDocument);
+            htmlImportFile.addEventListener('change', async () => {
+                const file = htmlImportFile.files?.[0];
+                if (!file) return;
+                if (file.size > 65536) {
+                    htmlImportStatus.textContent = 'HTML imports are limited to 64 KB.';
+                    htmlImportStatus.classList.add('text-red-700');
+                    htmlImportFile.value = '';
+                    return;
+                }
+                htmlImportSource.value = await file.text();
+                htmlImportStatus.classList.remove('text-red-700');
+                htmlImportStatus.textContent = 'HTML file loaded · choose Replace document with HTML to import it';
+            });
             copyCssButton.addEventListener('click', copyCssToClipboard);
             validateCssButton.addEventListener('click', validateCurrentCss);
             downloadCssButton.addEventListener('click', downloadValidatedCss);

@@ -24,6 +24,9 @@
     "api/validate-css.js": {
       "maxDuration": 10
     },
+    "api/import-html.js": {
+      "maxDuration": 10
+    },
     "api/fonts.js": {
       "maxDuration": 10
     },

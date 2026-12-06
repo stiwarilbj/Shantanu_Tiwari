@@ -9,6 +9,7 @@
     "@napi-rs/canvas": "^1.2.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
+    "parse5": "^7.3.0",
     "postcss": "^8.5.34"
   }
 }
