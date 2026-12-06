@@ -9,6 +9,10 @@
     "api/render-document.js": {
       "maxDuration": 60
     },
+    "api/templates.js": {
+      "includeFiles": "docs/assets/google-docs-style-editor-templates.json",
+      "maxDuration": 10
+    },
     "api/presets.js": {
       "maxDuration": 10
     },

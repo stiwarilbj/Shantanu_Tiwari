@@ -42,7 +42,7 @@ Upload a photo and tune its conversion settings. Save recipes locally, or create
 
 ### [Google Docs Style Editor](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/google-docs-style-editor/)
 
-Add headings and paragraphs, import supported HTML, or change fonts, colors, and spacing. The preview updates as you work and saves in this browser; with the cloud API configured, it can sync revisions and restore earlier copies. Validate the generated CSS or download a server-rendered PDF or PNG preview with selected fonts; the [API setup guide](docs/old-projects/google-docs-style-editor/CLOUD_AUTOSAVE_API.md) explains deployment and limits.
+Start from a versioned Report, Class Notes, or Simple Article template, then add sections, import supported HTML, or change fonts, colors, and spacing. The preview updates as you work and saves in this browser; with the cloud API configured, it can sync revisions and restore earlier copies. Validate the generated CSS or download a server-rendered PDF or PNG preview with selected fonts; the [API setup guide](docs/old-projects/google-docs-style-editor/CLOUD_AUTOSAVE_API.md) explains deployment and limits.
 
 ### [Graphing Calculator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/graphing-calculator/)
 

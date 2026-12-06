@@ -14,6 +14,8 @@
     <meta name="google-docs-font-catalog-endpoint" content="">
     <!-- Optional override; otherwise HTML import uses the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-import-endpoint" content="">
+    <!-- Optional override; otherwise versioned starter templates use the same Vercel deployment as cloud autosave. -->
+    <meta name="google-docs-template-endpoint" content="">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -435,6 +437,17 @@
         <div class="md:flex">
             <div id="editor-sidebar" class="md:w-1/3 lg:w-1/4 p-6 border-r border-slate-200 bg-slate-50">
                 <h2 class="text-xl font-semibold mb-4 text-slate-700">Customize Style</h2>
+                <details id="starterTemplatesDetails" class="mb-6 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
+                    <summary class="cursor-pointer font-medium text-indigo-800">Starter templates</summary>
+                    <p class="mt-2 text-xs text-slate-600">Start from a report, class notes, or article layout. Applying a template replaces the current text and styles.</p>
+                    <label for="starterTemplateSelect" class="mt-3 block text-xs font-medium text-slate-600">Template version</label>
+                    <select id="starterTemplateSelect" class="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-800" disabled>
+                        <option value="">Loading templates…</option>
+                    </select>
+                    <p id="starterTemplateDescription" class="mt-2 text-xs text-slate-600" aria-live="polite">Choose a version to see its description.</p>
+                    <button id="useStarterTemplateButton" type="button" class="mt-3 w-full rounded-md bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50" disabled>Use template</button>
+                    <p id="starterTemplateStatus" class="mt-2 text-xs text-slate-600" role="status" aria-live="polite">Published versions stay fixed; applying one creates an editable copy.</p>
+                </details>
                 <div class="mb-6 pb-4 border-b border-slate-200">
                     <h3 class="text-sm font-medium text-slate-500 mb-2">Add Section</h3>
                     <div class="flex flex-wrap gap-2">
@@ -595,6 +608,21 @@
                 return endpoint.toString();
             } catch { return ''; }
         })();
+        const TEMPLATE_API_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-template-endpoint"]')?.content.trim() || '';
+        const TEMPLATE_API_ENDPOINT = (() => {
+            try {
+                if (TEMPLATE_API_ENDPOINT_OVERRIDE) return new URL(TEMPLATE_API_ENDPOINT_OVERRIDE, window.location.href).toString();
+                if (!CLOUD_API_ENDPOINT) return '';
+                const endpoint = new URL(CLOUD_API_ENDPOINT, window.location.href);
+                const path = endpoint.pathname.replace(/\/+$/, '');
+                if (!path.endsWith('/api/documents')) return '';
+                endpoint.pathname = path.replace(/\/api\/documents$/, '/api/templates');
+                endpoint.search = '';
+                endpoint.hash = '';
+                return endpoint.toString();
+            } catch { return ''; }
+        })();
+        const STATIC_TEMPLATE_CATALOG_URL = new URL('../../assets/google-docs-style-editor-templates.json', window.location.href).toString();
         const FONT_CATALOG_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-font-catalog-endpoint"]')?.content.trim() || '';
         const FONT_CATALOG_ENDPOINT = (() => {
             try {
@@ -724,6 +752,10 @@
         const htmlImportFile = document.getElementById('htmlImportFile');
         const importHtmlButton = document.getElementById('importHtmlButton');
         const htmlImportStatus = document.getElementById('htmlImportStatus');
+        const starterTemplateSelect = document.getElementById('starterTemplateSelect');
+        const starterTemplateDescription = document.getElementById('starterTemplateDescription');
+        const useStarterTemplateButton = document.getElementById('useStarterTemplateButton');
+        const starterTemplateStatus = document.getElementById('starterTemplateStatus');
         const statusMessage = document.getElementById('statusMessage');
         const documentSyncStatus = document.getElementById('documentSyncStatus');
         const copyCloudDocumentLinkButton = document.getElementById('copyCloudDocumentLink');
@@ -740,6 +772,9 @@
         let cloudDocumentId = null;
         let cloudRevision = 0;
         let cloudCreationKey = null;
+        let starterTemplateCatalog = [];
+        let staticStarterTemplateVersions = new Map();
+        let cloudDocumentInitializationComplete = false;
         let localDocumentPendingSync = false;
         let localDocumentWasLoaded = false;
         let documentEditSequence = 0;
@@ -1031,6 +1066,197 @@
                 return { id, type: section.type, text: section.text, runs };
             });
             return { sections, warnings: Array.isArray(result.warnings) ? result.warnings.filter(item => typeof item === 'string').slice(0, 20) : [] };
+        }
+
+        function normalizeStarterTemplateCatalog(payload) {
+            if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.templates) || !payload.templates.length || payload.templates.length > 50) {
+                throw new Error('The starter template catalog has an unsupported format.');
+            }
+            const ids = new Set();
+            return payload.templates.map(template => {
+                if (!template || typeof template.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(template.id)
+                    || ids.has(template.id) || typeof template.name !== 'string' || !template.name.trim() || template.name.length > 80
+                    || typeof template.description !== 'string' || template.description.length > 240
+                    || !Array.isArray(template.versions) || !template.versions.length || template.versions.length > 20) {
+                    throw new Error('The starter template catalog contains an invalid entry.');
+                }
+                ids.add(template.id);
+                const versions = template.versions.map(entry => typeof entry === 'number' ? entry : entry?.version);
+                if (versions.some(version => !Number.isSafeInteger(version) || version < 1) || new Set(versions).size !== versions.length) {
+                    throw new Error(`The ${template.name} template has an invalid version list.`);
+                }
+                versions.sort((left, right) => left - right);
+                const latestVersion = Number.isSafeInteger(template.latestVersion) ? template.latestVersion : versions.at(-1);
+                if (!versions.includes(latestVersion)) throw new Error(`The ${template.name} template has no matching latest version.`);
+                return {
+                    id: template.id,
+                    name: template.name.trim(),
+                    description: template.description.trim(),
+                    latestVersion,
+                    versions
+                };
+            });
+        }
+
+        async function readStaticStarterTemplates() {
+            const response = await fetch(STATIC_TEMPLATE_CATALOG_URL, { cache: 'no-cache' });
+            if (!response.ok) throw new Error(`Bundled starter templates could not be loaded (${response.status}).`);
+            const payload = await response.json();
+            const catalog = normalizeStarterTemplateCatalog(payload);
+            const versions = new Map();
+            for (const template of payload.templates) {
+                for (const entry of template.versions) {
+                    if (entry?.document) {
+                        versions.set(`${template.id}@${entry.version}`, {
+                            id: template.id,
+                            name: template.name,
+                            description: template.description,
+                            version: entry.version,
+                            document: entry.document
+                        });
+                    }
+                }
+            }
+            return { catalog, versions };
+        }
+
+        function setStarterTemplateStatus(message, isError = false) {
+            starterTemplateStatus.textContent = message;
+            starterTemplateStatus.classList.toggle('text-red-700', isError);
+            starterTemplateStatus.classList.toggle('text-slate-600', !isError);
+        }
+
+        function updateStarterTemplateSelection() {
+            const [id, versionText] = starterTemplateSelect.value.split('@');
+            const template = starterTemplateCatalog.find(entry => entry.id === id);
+            const version = Number(versionText);
+            if (!template || !template.versions.includes(version)) {
+                starterTemplateDescription.textContent = 'Choose a version to see its description.';
+                useStarterTemplateButton.disabled = true;
+                return;
+            }
+            starterTemplateDescription.textContent = `${template.description} Version ${version}${version === template.latestVersion ? ' · latest' : ''}.`;
+            useStarterTemplateButton.disabled = !cloudDocumentInitializationComplete;
+        }
+
+        async function loadStarterTemplateCatalog() {
+            starterTemplateSelect.disabled = true;
+            setStarterTemplateStatus('Loading published template versions…');
+            let staticData = null;
+            let apiCatalog = null;
+            let apiUnavailable = false;
+            try { staticData = await readStaticStarterTemplates(); } catch { /* the API may still provide the catalog */ }
+            if (TEMPLATE_API_ENDPOINT) {
+                try {
+                    const response = await fetch(TEMPLATE_API_ENDPOINT, { cache: 'no-cache' });
+                    const payload = await getJsonResponse(response);
+                    apiCatalog = normalizeStarterTemplateCatalog(payload);
+                } catch { apiUnavailable = true; }
+            }
+            starterTemplateCatalog = apiCatalog || staticData?.catalog || [];
+            if (!starterTemplateCatalog.length) {
+                starterTemplateSelect.replaceChildren(new Option('Templates unavailable', ''));
+                starterTemplateSelect.disabled = true;
+                useStarterTemplateButton.disabled = true;
+                setStarterTemplateStatus('Starter templates could not be loaded. Check your connection and try again.', true);
+                return;
+            }
+            if (staticData) staticStarterTemplateVersions = staticData.versions;
+            starterTemplateSelect.replaceChildren(new Option('Choose a template version…', ''));
+            for (const template of starterTemplateCatalog) {
+                for (const version of template.versions) {
+                    const latestLabel = version === template.latestVersion ? ' · latest' : '';
+                    starterTemplateSelect.add(new Option(`${template.name} · v${version}${latestLabel}`, `${template.id}@${version}`));
+                }
+            }
+            starterTemplateSelect.disabled = false;
+            updateStarterTemplateSelection();
+            if (apiCatalog) setStarterTemplateStatus('Choose a version, then apply it to replace the current document.');
+            else if (TEMPLATE_API_ENDPOINT && apiUnavailable) setStarterTemplateStatus('Template API unavailable · using the bundled versions for this page.');
+            else setStarterTemplateStatus('Bundled template versions are ready to use offline.');
+        }
+
+        function validateStarterTemplateDocument(documentData) {
+            if (!documentData || documentData.schemaVersion !== DOCUMENT_SCHEMA_VERSION
+                || !Array.isArray(documentData.sections) || !documentData.styles
+                || new Blob([JSON.stringify(documentData)]).size > 256 * 1024) {
+                throw new Error('This starter template has an unsupported document format.');
+            }
+            const sectionResult = validateImportedSections({ schemaVersion: DOCUMENT_SCHEMA_VERSION, sections: documentData.sections });
+            const styles = {};
+            for (const type of Object.keys(initialStyles)) {
+                const style = documentData.styles[type];
+                const color = typeof style?.color === 'string' ? style.color.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/) : null;
+                if (!style || !isValidFontFamilyName(style.fontFamily) || !fontSizes.includes(style.fontSize)
+                    || !['400', '700'].includes(style.fontWeight) || !['normal', 'italic'].includes(style.fontStyle)
+                    || !['left', 'center', 'right', 'justify'].includes(style.textAlign)
+                    || !['1.1', '1.2', '1.3', '1.6'].includes(style.lineHeight)
+                    || !color || color.slice(1).some(value => Number(value) > 255) || !CSS.supports('color', style.color)) {
+                    throw new Error(`The ${type.toUpperCase()} style in this template is invalid.`);
+                }
+                styles[type] = {
+                    fontFamily: style.fontFamily,
+                    fontSize: style.fontSize,
+                    fontWeight: style.fontWeight,
+                    color: `rgb(${Number(color[1])}, ${Number(color[2])}, ${Number(color[3])})`,
+                    textAlign: style.textAlign,
+                    fontStyle: style.fontStyle,
+                    lineHeight: style.lineHeight
+                };
+            }
+            return { schemaVersion: DOCUMENT_SCHEMA_VERSION, sections: sectionResult.sections, styles };
+        }
+
+        async function getStarterTemplateDocument(id, version) {
+            const key = `${id}@${version}`;
+            const fallback = staticStarterTemplateVersions.get(key);
+            if (TEMPLATE_API_ENDPOINT) {
+                const endpoint = new URL(TEMPLATE_API_ENDPOINT);
+                endpoint.searchParams.set('id', id);
+                endpoint.searchParams.set('version', String(version));
+                try {
+                    const response = await fetch(endpoint, { cache: 'force-cache' });
+                    const payload = await getJsonResponse(response);
+                    if (payload.id !== id || payload.version !== version || !payload.document) {
+                        throw new Error('The template service returned a mismatched version.');
+                    }
+                    return payload;
+                } catch (error) {
+                    if (error.status && error.status < 500) throw error;
+                    if (fallback) {
+                        setStarterTemplateStatus('Template API unavailable · using the bundled copy of this published version.');
+                        return fallback;
+                    }
+                    throw error;
+                }
+            }
+            if (fallback) return fallback;
+            throw new Error('This version is not available in the bundled template catalog.');
+        }
+
+        async function applyStarterTemplate() {
+            if (!cloudDocumentInitializationComplete) {
+                setStarterTemplateStatus('Wait for the linked document to finish loading before applying a template.');
+                return;
+            }
+            const [id, versionText] = starterTemplateSelect.value.split('@');
+            const template = starterTemplateCatalog.find(entry => entry.id === id);
+            const version = Number(versionText);
+            if (!template || !template.versions.includes(version)) return;
+            if (!window.confirm(`Replace the current document and styles with “${template.name}” version ${version}?`)) return;
+            useStarterTemplateButton.disabled = true;
+            setStarterTemplateStatus(`Loading ${template.name} v${version}…`);
+            try {
+                const payload = await getStarterTemplateDocument(id, version);
+                const documentData = validateStarterTemplateDocument(payload.document);
+                applyCloudDocument(documentData);
+                saveState();
+                setStarterTemplateStatus(`${template.name} v${version} copied into this document · ${CLOUD_API_ENDPOINT ? 'syncing to cloud' : 'saved in this browser'}.`);
+            } catch (error) {
+                setStarterTemplateStatus(error.message || 'The selected template could not be loaded.', true);
+            } finally {
+                updateStarterTemplateSelection();
+            }
         }
 
         async function importHtmlDocument() {
@@ -2354,6 +2580,8 @@
             addH2Btn.addEventListener('click', () => addSection('h2'));
             addPBtn.addEventListener('click', () => addSection('p'));
             importHtmlButton.addEventListener('click', importHtmlDocument);
+            starterTemplateSelect.addEventListener('change', updateStarterTemplateSelection);
+            useStarterTemplateButton.addEventListener('click', applyStarterTemplate);
             htmlImportFile.addEventListener('change', async () => {
                 const file = htmlImportFile.files?.[0];
                 if (!file) return;
@@ -2394,7 +2622,11 @@
             });
             refreshRevisionHistoryButton.addEventListener('click', loadRevisionHistory);
             loadState();
-            initializeCloudDocument();
+            loadStarterTemplateCatalog();
+            initializeCloudDocument().finally(() => {
+                cloudDocumentInitializationComplete = true;
+                updateStarterTemplateSelection();
+            });
             initializeFontCatalog();
         });
 
