@@ -25,22 +25,26 @@ const SYSTEM_FONTS = new Set([
   'Arial', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Times New Roman', 'Georgia',
   'Garamond', 'Courier New', 'Brush Script MT'
 ]);
+const SECTION_CLASS_NAMES = { h1: 'heading', h2: 'subheading', p: 'paragraph' };
 
 function validateRequest(body) {
   const fail = message => { throw Object.assign(new Error(message), { statusCode: 400 }); };
+  const legacySelectors = body?.schemaVersion === 1;
   if (!body || typeof body !== 'object' || Array.isArray(body)
     || Object.keys(body).some(key => !['schemaVersion', 'sections', 'styles'].includes(key))) {
-    fail('Send only the editor schema version, section types, and style settings.');
+    fail('Send only the editor schema version, section ids and types, and style settings.');
   }
   if (!Array.isArray(body.sections) || body.sections.length > MAX_SECTION_COUNT) {
     fail(`A document can contain up to ${MAX_SECTION_COUNT} sections.`);
   }
   const sections = body.sections.map((section, index) => {
     if (!section || typeof section !== 'object' || Array.isArray(section)
-      || Object.keys(section).some(key => key !== 'type') || !SECTION_TYPES.includes(section.type)) {
+      || Object.keys(section).some(key => !['id', 'type'].includes(key))
+      || !SECTION_TYPES.includes(section.type)
+      || (!legacySelectors && (typeof section.id !== 'string' || !/^[a-f0-9]{12}$/.test(section.id)))) {
       fail(`Section ${index + 1} has an unsupported type.`);
     }
-    return { type: section.type, text: '' };
+    return { ...(section.id === undefined ? {} : { id: section.id }), type: section.type, text: '' };
   });
 
   if (!body.styles || typeof body.styles !== 'object' || Array.isArray(body.styles)
@@ -57,11 +61,14 @@ function validateRequest(body) {
     }
   }
 
-  return validateDocument({
-    schemaVersion: body.schemaVersion,
-    sections,
-    styles: body.styles
-  });
+  return {
+    document: validateDocument({
+      schemaVersion: body.schemaVersion,
+      sections,
+      styles: body.styles
+    }),
+    legacySelectors
+  };
 }
 
 function buildFontImport(styles) {
@@ -75,7 +82,7 @@ function buildFontImport(styles) {
   return `@import url('https://fonts.googleapis.com/css2?${params}&display=swap');\n\n`;
 }
 
-function generateCss(document) {
+function generateCss(document, { legacySelectors = false } = {}) {
   let css = buildFontImport(document.styles);
   const counts = Object.fromEntries(SECTION_TYPES.map(type => [
     type,
@@ -84,10 +91,13 @@ function generateCss(document) {
   const expectedRules = new Map();
 
   for (const type of SECTION_TYPES) {
-    const count = counts[type];
     const style = document.styles[type];
-    for (let index = 0; index < count; index += 1) {
-      const selector = count === 1 ? type : `.${type}_${index + 1}`;
+    const sections = document.sections.filter(section => section.type === type);
+    for (let index = 0; index < sections.length; index += 1) {
+      const section = sections[index];
+      const selector = legacySelectors
+        ? (sections.length === 1 ? type : `.${type}_${index + 1}`)
+        : `.doc-${SECTION_CLASS_NAMES[type]}-${section.id}`;
       expectedRules.set(selector, style);
       css += `${selector} {\n`;
       css += `  font-family: '${style.fontFamily}', sans-serif;\n`;
@@ -227,8 +237,8 @@ export default async function handler(request, response) {
     }
     if (!await checkRateLimit(services.limiters.read, getClientIdentifier(request), response)) return;
 
-    const document = validateRequest(request.body);
-    const { css, counts, expectedRules } = generateCss(document);
+    const { document, legacySelectors } = validateRequest(request.body);
+    const { css, counts, expectedRules } = generateCss(document, { legacySelectors });
     const fontsImport = buildFontImport(document.styles).trim();
     let expectedFontImport = '';
     if (fontsImport) {

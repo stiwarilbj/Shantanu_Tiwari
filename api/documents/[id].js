@@ -33,15 +33,20 @@ local updated = cjson.decode(ARGV[2])
 local sectionStructureChanged = false
 local textChanged = false
 local styleChanged = false
+if current.schemaVersion ~= updated.schemaVersion then
+  sectionStructureChanged = true
+end
 local currentSections = current.sections or {}
 local updatedSections = updated.sections or {}
 if #currentSections ~= #updatedSections then
   sectionStructureChanged = true
 end
 for index = 1, math.min(#currentSections, #updatedSections) do
-  if currentSections[index].type ~= updatedSections[index].type then
+  if currentSections[index].type ~= updatedSections[index].type
+    or currentSections[index].id ~= updatedSections[index].id then
     sectionStructureChanged = true
-  elseif currentSections[index].text ~= updatedSections[index].text then
+  end
+  if currentSections[index].text ~= updatedSections[index].text then
     textChanged = true
   end
 end

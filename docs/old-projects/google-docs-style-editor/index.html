@@ -520,7 +520,8 @@
                 return '';
             }
         })();
-        const DOCUMENT_SCHEMA_VERSION = 1;
+        const DOCUMENT_SCHEMA_VERSION = 2;
+        const SECTION_ID_PATTERN = /^[a-f0-9]{12}$/;
         let statusTimeout = null;
 
         const controlsContainer = document.getElementById('controlsContainer');
@@ -565,10 +566,41 @@
         let validatedCssRevision = -1;
         let cssValidationInFlight = false;
 
+        function createSectionId() {
+            const bytes = new Uint8Array(6);
+            crypto.getRandomValues(bytes);
+            return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+        }
+
+        function normalizeSectionId(candidate, usedIds, strict = false) {
+            if (typeof candidate === 'string' && SECTION_ID_PATTERN.test(candidate) && !usedIds.has(candidate)) {
+                usedIds.add(candidate);
+                return candidate;
+            }
+            if (strict) throw new Error('This document contains an invalid or duplicate section id.');
+            let id;
+            do { id = createSectionId(); } while (usedIds.has(id));
+            usedIds.add(id);
+            return id;
+        }
+
+        function ensureSectionIds() {
+            const usedIds = new Set();
+            previewArea.querySelectorAll('[data-element-type]').forEach(element => {
+                element.dataset.sectionId = normalizeSectionId(element.dataset.sectionId, usedIds);
+            });
+        }
+
+        function getSectionExportClass(type, id) {
+            const names = { h1: 'heading', h2: 'subheading', p: 'paragraph' };
+            return `doc-${names[type]}-${id}`;
+        }
+
         function captureDocument() {
             return {
                 schemaVersion: DOCUMENT_SCHEMA_VERSION,
                 sections: Array.from(previewArea.children, element => ({
+                    id: element.dataset.sectionId,
                     type: element.dataset.elementType,
                     text: element.innerText
                 })),
@@ -581,7 +613,9 @@
                 || !Array.isArray(left.sections) || !Array.isArray(right.sections)
                 || left.sections.length !== right.sections.length || !left.styles || !right.styles) return false;
             const sectionsMatch = left.sections.every((section, index) =>
-                section.type === right.sections[index]?.type && section.text === right.sections[index]?.text
+                section.id === right.sections[index]?.id
+                    && section.type === right.sections[index]?.type
+                    && section.text === right.sections[index]?.text
             );
             if (!sectionsMatch) return false;
             return Object.keys(initialStyles).every(type => {
@@ -742,16 +776,19 @@
         }
 
         function applyCloudDocument(documentData) {
-            if (!documentData || documentData.schemaVersion !== DOCUMENT_SCHEMA_VERSION
+            if (!documentData || ![1, DOCUMENT_SCHEMA_VERSION].includes(documentData.schemaVersion)
                 || !Array.isArray(documentData.sections) || !documentData.styles) {
                 throw new Error('This cloud document has an unsupported format.');
             }
-            const sections = documentData.sections.map(({ type, text }) => {
+            const usedIds = new Set();
+            const sections = documentData.sections.map(section => {
+                const { type, text } = section || {};
                 if (!Object.hasOwn(initialStyles, type) || typeof text !== 'string') {
                     throw new Error('This cloud document contains an unsupported section.');
                 }
                 const element = document.createElement(type);
                 element.dataset.elementType = type;
+                element.dataset.sectionId = normalizeSectionId(section.id, usedIds, documentData.schemaVersion === DOCUMENT_SCHEMA_VERSION);
                 element.contentEditable = 'plaintext-only';
                 element.textContent = text;
                 return element;
@@ -802,10 +839,13 @@
             cloudDocumentId = result.id;
             cloudRevision = Number(result.document.revision) || 1;
             cloudCreationKey = null;
-            localDocumentPendingSync = false;
+            localDocumentPendingSync = result.document.schemaVersion !== DOCUMENT_SCHEMA_VERSION;
             cloudSyncConflict = null;
-            writeLocalDocumentState(false);
-            setDocumentSyncStatus(`Cloud document loaded · revision ${cloudRevision}`, 'saved');
+            writeLocalDocumentState(localDocumentPendingSync);
+            setDocumentSyncStatus(localDocumentPendingSync
+                ? 'Cloud document loaded · saving stable section ids…'
+                : `Cloud document loaded · revision ${cloudRevision}`, localDocumentPendingSync ? 'pending' : 'saved');
+            if (localDocumentPendingSync) scheduleCloudSave(0);
         }
 
         function restoreBrowserDraft() {
@@ -815,7 +855,8 @@
                 cloudDocumentId = typeof backup.cloudDocumentId === 'string' ? backup.cloudDocumentId : null;
                 cloudRevision = Number.isSafeInteger(backup.cloudRevision) ? backup.cloudRevision : 0;
                 cloudCreationKey = typeof backup.cloudCreationKey === 'string' ? backup.cloudCreationKey : null;
-                localDocumentPendingSync = backup.pendingSync === true;
+                localDocumentPendingSync = backup.pendingSync === true
+                    || Boolean(cloudDocumentId && backup.schemaVersion !== DOCUMENT_SCHEMA_VERSION);
                 cloudSyncConflict = null;
                 writeLocalDocumentState(localDocumentPendingSync);
                 localStorage.removeItem(LOCAL_DRAFT_BACKUP_KEY);
@@ -995,10 +1036,13 @@
             try {
                 applyCloudDocument(cloudSyncConflict);
                 cloudRevision = Number(cloudSyncConflict.revision) || cloudRevision;
+                localDocumentPendingSync = cloudSyncConflict.schemaVersion !== DOCUMENT_SCHEMA_VERSION;
                 cloudSyncConflict = null;
-                localDocumentPendingSync = false;
-                writeLocalDocumentState(false);
-                setDocumentSyncStatus(`Cloud version loaded · revision ${cloudRevision}`, 'saved');
+                writeLocalDocumentState(localDocumentPendingSync);
+                setDocumentSyncStatus(localDocumentPendingSync
+                    ? 'Cloud version loaded · saving stable section ids…'
+                    : `Cloud version loaded · revision ${cloudRevision}`, localDocumentPendingSync ? 'pending' : 'saved');
+                if (localDocumentPendingSync) scheduleCloudSave(0);
             } catch (error) {
                 setDocumentSyncStatus(error.message, 'error');
             }
@@ -1032,19 +1076,24 @@
         }
 
         function loadState() {
+            let hasSavedDocument = false;
             try {
                 const state = JSON.parse(localStorage.getItem(STORAGE_KEY));
                 if (Array.isArray(state?.sections) && state.sections.every(section =>
                     section && Object.hasOwn(initialStyles, section.type) && typeof section.text === 'string'
                 )) {
+                    hasSavedDocument = true;
                     localDocumentWasLoaded = true;
                     cloudDocumentId = typeof state.cloudDocumentId === 'string' ? state.cloudDocumentId : null;
                     cloudRevision = Number.isSafeInteger(state.cloudRevision) && state.cloudRevision > 0 ? state.cloudRevision : 0;
                     cloudCreationKey = typeof state.cloudCreationKey === 'string' ? state.cloudCreationKey : null;
-                    localDocumentPendingSync = state.pendingSync === true;
-                    const sections = state.sections.map(({ type, text }) => {
+                    localDocumentPendingSync = state.pendingSync === true
+                        || Boolean(cloudDocumentId && state.schemaVersion !== DOCUMENT_SCHEMA_VERSION);
+                    const usedIds = new Set();
+                    const sections = state.sections.map(({ id, type, text }) => {
                         const element = document.createElement(type);
                         element.dataset.elementType = type;
+                        element.dataset.sectionId = normalizeSectionId(id, usedIds);
                         element.contentEditable = 'plaintext-only';
                         element.textContent = text;
                         return element;
@@ -1066,6 +1115,18 @@
                 }
             } catch {
                 // Missing or unavailable storage leaves the default document ready to edit.
+            }
+            ensureSectionIds();
+            if (hasSavedDocument) {
+                try { writeLocalDocumentState(localDocumentPendingSync); } catch { /* keep the loaded copy available */ }
+            } else {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        ...captureDocument(), cloudDocumentId, cloudRevision, cloudCreationKey,
+                        pendingSync: localDocumentPendingSync
+                    }));
+                } catch { /* generated ids remain stable for this page session */ }
+                localDocumentWasLoaded = false;
             }
             applyAllInitialStyles();
             updateGoogleFontsLink();
@@ -1353,6 +1414,7 @@
             const newElement = document.createElement(elementType);
             newElement.setAttribute('contenteditable', 'plaintext-only');
             newElement.dataset.elementType = elementType;
+            newElement.dataset.sectionId = createSectionId();
 
             if (elementType === 'h1') newElement.textContent = 'New Heading 1';
             else if (elementType === 'h2') newElement.textContent = 'New Heading 2';
@@ -1408,7 +1470,7 @@
         function clearIndexedClasses(element) {
             const classesToRemove = [];
             element.classList.forEach(className => {
-                if (/^(h1|h2|p)_\d+$/.test(className)) {
+                if (/^(h1|h2|p)_\d+$/.test(className) || /^doc-(heading|subheading|paragraph)-[a-f0-9]{12}$/.test(className)) {
                     classesToRemove.push(className);
                 }
             });
@@ -1425,13 +1487,15 @@
 
             Object.keys(initialStyles).forEach(elementType => {
                 const elements = previewArea.querySelectorAll(`[data-element-type="${elementType}"]`);
-                const count = elements.length;
                 const styles = currentStyles[elementType];
 
-                elements.forEach(el => clearIndexedClasses(el));
+                elements.forEach(el => {
+                    clearIndexedClasses(el);
+                    el.classList.add(getSectionExportClass(elementType, el.dataset.sectionId));
+                });
 
-                if (count === 1) {
-                    const selector = elementType;
+                elements.forEach(el => {
+                    const selector = `.${getSectionExportClass(elementType, el.dataset.sectionId)}`;
                     cssString += `${selector} {\n`;
                     cssString += `  font-family: '${styles.fontFamily}', sans-serif;\n`;
                     cssString += `  font-size: ${styles.fontSize};\n`;
@@ -1441,23 +1505,7 @@
                     cssString += `  text-align: ${styles.textAlign};\n`;
                     cssString += `  font-style: ${styles.fontStyle};\n`;
                     cssString += `}\n\n`;
-
-                } else if (count > 1) {
-                    elements.forEach((el, index) => {
-                        const indexedClassName = `${elementType}_${index + 1}`;
-                        el.classList.add(indexedClassName);
-                        const selector = `.${indexedClassName}`;
-                        cssString += `${selector} {\n`;
-                        cssString += `  font-family: '${styles.fontFamily}', sans-serif;\n`;
-                        cssString += `  font-size: ${styles.fontSize};\n`;
-                        cssString += `  font-weight: ${styles.fontWeight};\n`;
-                        cssString += `  line-height: ${styles.lineHeight};\n`;
-                        cssString += `  color: ${styles.color};\n`;
-                        cssString += `  text-align: ${styles.textAlign};\n`;
-                        cssString += `  font-style: ${styles.fontStyle};\n`;
-                        cssString += `}\n\n`;
-                    });
-                }
+                });
             });
 
             cssOutput.textContent = cssString.trim();
@@ -1512,7 +1560,10 @@
             const revisionAtStart = cssRevision;
             const requestBody = {
                 schemaVersion: DOCUMENT_SCHEMA_VERSION,
-                sections: Array.from(previewArea.children, element => ({ type: element.dataset.elementType })),
+                sections: Array.from(previewArea.children, element => ({
+                    id: element.dataset.sectionId,
+                    type: element.dataset.elementType
+                })),
                 styles: JSON.parse(JSON.stringify(currentStyles))
             };
 
