@@ -1,6 +1,6 @@
-// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v3.
+// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v4.
 const CONVERSION_API_VERSION = 1;
-const ALGORITHM_VERSION = 'ascii-ramp-v3';
+const ALGORITHM_VERSION = 'ascii-ramp-v4';
 const CHUNK_ROWS = 12;
 const MAX_OUTPUT_CHARACTERS = 1_000_000;
 const cancelledJobs = new Set();
@@ -149,6 +149,20 @@ function validateConversionRequest(message) {
     if (!Array.isArray(ramp) || ramp.length < 2 || ramp.length > 1000 || ramp.some(character => typeof character !== 'string' || Array.from(character).length !== 1 || /[\r\n\0]/u.test(character))) {
         throw new Error('The character ramp must contain 2 to 1,000 single-line characters.');
     }
+    const rawDensities = rawSettings.characterDensities;
+    let characterDensities = null;
+    if (rawDensities !== null && rawDensities !== undefined) {
+        if (!Array.isArray(rawDensities) || rawDensities.length !== ramp.length || rawDensities.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) {
+            throw new Error('Character densities must contain one measured coverage value from 0 to 1 for every ramp character.');
+        }
+        const ascending = rawDensities[rawDensities.length - 1] >= rawDensities[0];
+        for (let i = 1; i < rawDensities.length; i++) {
+            if (ascending ? rawDensities[i] < rawDensities[i - 1] : rawDensities[i] > rawDensities[i - 1]) {
+                throw new Error('Character densities must be sorted in the same order as the ramp.');
+            }
+        }
+        characterDensities = rawDensities;
+    }
 
     const dithering = rawSettings.dithering || {};
     const edge = rawSettings.edge || {};
@@ -162,6 +176,7 @@ function validateConversionRequest(message) {
         invertColors: booleanSetting(rawSettings.invertColors, false, 'Invert tones', warnings),
         ignoreWhite: booleanSetting(rawSettings.ignoreWhite, true, 'Keep white areas blank', warnings),
         characterRamp: ramp,
+        characterDensities,
         dithering: {
             enabled: booleanSetting(dithering.enabled, false, 'Dithering', warnings),
             algorithm: enumSetting(dithering.algorithm, ['floyd', 'atkinson', 'noise', 'ordered'], 'floyd', 'Dithering method', warnings)
@@ -246,9 +261,9 @@ async function convertImageToAscii(job) {
 
     let ascii;
     if (settings.dithering.enabled && !edgeDetected) {
-        ascii = await applyDithering(outputPixels, width, height, settings.dithering.algorithm, charRamp, settings.ignoreWhite, whiteIndex, job.jobId, settings.noiseSeed);
+        ascii = await applyDithering(outputPixels, width, height, settings.dithering.algorithm, charRamp, settings.characterDensities, settings.ignoreWhite, whiteIndex, job.jobId, settings.noiseSeed);
     } else {
-        ascii = await mapPixels(outputPixels, width, height, charRamp, settings.ignoreWhite, whiteIndex, job.jobId, edgeDetected ? 76 : 18, edgeDetected ? 20 : 78);
+        ascii = await mapPixels(outputPixels, width, height, charRamp, settings.characterDensities, settings.ignoreWhite, whiteIndex, job.jobId, edgeDetected ? 76 : 18, edgeDetected ? 20 : 78);
     }
     if (ascii === null) return null;
     if (settings.trimLineSpaces) ascii = ascii.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
@@ -382,25 +397,56 @@ async function applyDifferenceOfGaussians(data, width, height, threshold, jobId)
     return output;
 }
 
-function closestCharIndex(gray, rampLength) {
+function hasUsableCharacterDensities(characterDensities, rampLength) {
+    return Array.isArray(characterDensities)
+        && characterDensities.length === rampLength
+        && Math.abs(characterDensities[rampLength - 1] - characterDensities[0]) > 1e-8;
+}
+
+function closestCharIndex(gray, rampLength, characterDensities = null) {
     const clamped = Math.max(0, Math.min(255, gray));
+    if (hasUsableCharacterDensities(characterDensities, rampLength)) {
+        const firstDensity = characterDensities[0];
+        const lastDensity = characterDensities[rampLength - 1];
+        const targetDensity = firstDensity + (clamped / 255) * (lastDensity - firstDensity);
+        const ascending = lastDensity >= firstDensity;
+        let low = 0;
+        let high = rampLength - 1;
+        while (low <= high) {
+            const middle = (low + high) >> 1;
+            const density = characterDensities[middle];
+            if (ascending ? density < targetDensity : density > targetDensity) low = middle + 1;
+            else high = middle - 1;
+        }
+        const right = Math.min(rampLength - 1, low);
+        const left = Math.max(0, low - 1);
+        return Math.abs(characterDensities[left] - targetDensity) <= Math.abs(characterDensities[right] - targetDensity) ? left : right;
+    }
     const index = Math.floor((clamped / 256) * rampLength);
     return Math.max(0, Math.min(rampLength - 1, index));
 }
 
-function mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex) {
-    const closestIndex = closestCharIndex(gray, charRamp.length);
+function grayValueForCharIndex(index, rampLength, characterDensities = null) {
+    if (hasUsableCharacterDensities(characterDensities, rampLength)) {
+        const span = characterDensities[rampLength - 1] - characterDensities[0];
+        return 255 * ((characterDensities[index] - characterDensities[0]) / span);
+    }
+    return (index + 0.5) * (255 / rampLength);
+}
+
+function mapGrayToChar(gray, charRamp, characterDensities, ignoreWhite, whiteIndex) {
+    const closestIndex = closestCharIndex(gray, charRamp.length, characterDensities);
     if (ignoreWhite && closestIndex === whiteIndex && gray >= 250) return ' ';
     return charRamp[closestIndex];
 }
 
-async function mapPixels(data, width, height, charRamp, ignoreWhite, whiteIndex, jobId, progressStart, progressSpan) {
+async function mapPixels(data, width, height, charRamp, characterDensities, ignoreWhite, whiteIndex, jobId, progressStart, progressSpan) {
     const rows = new Array(height);
     for (let y = 0; y < height; y++) {
         let row = '';
         for (let x = 0; x < width; x++) {
             const i = (y * width + x) * 4;
-            row += mapGrayToChar(data[i], charRamp, ignoreWhite, whiteIndex);
+            row += mapGrayToChar(data[i], charRamp, characterDensities, ignoreWhite, whiteIndex);
         }
         rows[y] = row;
         if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, progressStart + progressSpan * y / height, 'Drawing characters')) return null;
@@ -419,7 +465,7 @@ function createSeededRandom(seed) {
     };
 }
 
-async function applyDithering(data, width, height, algorithm, charRamp, ignoreWhite, whiteIndex, jobId, noiseSeed) {
+async function applyDithering(data, width, height, algorithm, charRamp, characterDensities, ignoreWhite, whiteIndex, jobId, noiseSeed) {
     const rampLength = charRamp.length;
     const random = createSeededRandom(noiseSeed);
     const isErrorDiffusion = algorithm === 'floyd' || algorithm === 'atkinson';
@@ -454,8 +500,8 @@ async function applyDithering(data, width, height, algorithm, charRamp, ignoreWh
             for (let step = 0; step < width; step++) {
                 const x = direction === 1 ? step : width - step - 1;
                 const oldGray = currentRow[x];
-                const closestIndex = closestCharIndex(oldGray, rampLength);
-                const newGray = (closestIndex + 0.5) * (255 / rampLength);
+                const closestIndex = closestCharIndex(oldGray, rampLength, characterDensities);
+                const newGray = grayValueForCharIndex(closestIndex, rampLength, characterDensities);
                 const error = oldGray - newGray;
                 rowCharacters[x] = ignoreWhite && closestIndex === whiteIndex && oldGray >= 250 ? ' ' : charRamp[closestIndex];
 
@@ -496,12 +542,12 @@ async function applyDithering(data, width, height, algorithm, charRamp, ignoreWh
             const pixelIndex = (y * width + x) * 4;
             const gray = grayscale(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
             if (algorithm === 'noise') {
-                row += mapGrayToChar(gray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(gray + (random() - 0.5) * 30, charRamp, characterDensities, ignoreWhite, whiteIndex);
             } else if (algorithm === 'ordered') {
                 const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
-                row += mapGrayToChar(gray + threshold, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(gray + threshold, charRamp, characterDensities, ignoreWhite, whiteIndex);
             } else {
-                row += mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(gray, charRamp, characterDensities, ignoreWhite, whiteIndex);
             }
         }
         rows[y] = row;

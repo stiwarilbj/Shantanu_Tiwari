@@ -189,8 +189,15 @@
         .dark input[type="file"]::file-selector-button:hover {
             background-color: #4299e1;
         }
+        @font-face {
+            font-family: 'ASCII Art Calibration Mono';
+            src: url('../../assets/ascii-art-noto-sans-mono.ttf') format('truetype');
+            font-style: normal;
+            font-weight: 100 900;
+            font-display: swap;
+        }
         #asciiOutput {
-            font-family: 'Courier New', Courier, monospace;
+            font-family: 'ASCII Art Calibration Mono', monospace;
             white-space: pre;
             overflow: auto;
             line-height: 1;
@@ -487,7 +494,7 @@
             border-radius: 0.4rem;
             background: #fff;
             color: #24384e;
-            font: 700 0.95rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+            font: 400 0.95rem/1 'ASCII Art Calibration Mono', ui-monospace, monospace;
         }
         #archive-app .character-ramp-chip.is-space {
             background: repeating-linear-gradient(135deg, #f3f7fb, #f3f7fb 4px, #e1eaf4 4px, #e1eaf4 8px);
@@ -1275,6 +1282,10 @@
                         </select>
                     </div>
                     <p id="charSetDescription" class="character-ramp-help" aria-live="polite"></p>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input id="calibrateCharacterRamp" name="calibrateCharacterRamp" type="checkbox" checked class="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded">
+                        <span><span class="font-medium">Calibrate glyph density</span><span class="character-ramp-help block">Measure ink coverage in bundled Noto Sans Mono and map tones to the closest glyph density. Turn it off to keep your chosen character order.</span></span>
+                    </label>
                     <div class="character-ramp-preview">
                         <div class="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-gray-600 dark:text-gray-300">
                             <span>Dark pixels</span>
@@ -1290,7 +1301,7 @@
                     <div id="manualCharsetInput" class="hidden space-y-3 rounded-lg border border-blue-100 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-900/30">
                         <label for="manualChars" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Your characters, darkest to lightest:</label>
                         <input type="text" id="manualChars" name="manualChars" aria-describedby="manualCharsHelp manualCharsError" class="mt-2 block w-full shadow-sm sm:text-sm border-gray-300 dark:border-gray-600 dark:bg-gray-700 rounded-md p-2" placeholder="@%#*+=-:. ">
-                        <p id="manualCharsHelp" class="character-ramp-help">Type or paste a sequence. Spaces are allowed, and repeated characters give that tone more weight.</p>
+                        <p id="manualCharsHelp" class="character-ramp-help">Type or paste a sequence. Spaces are allowed. Turn off density calibration to preserve the sequence exactly.</p>
                         <p id="manualCharsError" class="character-ramp-error hidden" aria-live="polite">Add at least two characters to make a usable ramp.</p>
                     </div>
                     <button type="button" id="customizeCharRamp" class="character-ramp-customize">Customize this preset</button>
@@ -1442,6 +1453,7 @@
         const manualCharsInput = document.getElementById('manualChars');
         const manualCharsError = document.getElementById('manualCharsError');
         const reverseCharRampCheckbox = document.getElementById('reverseCharRamp');
+        const calibrateCharacterRampCheckbox = document.getElementById('calibrateCharacterRamp');
         const charSetDescription = document.getElementById('charSetDescription');
         const charRampPreview = document.getElementById('charRampPreview');
         const charRampCount = document.getElementById('charRampCount');
@@ -1503,8 +1515,36 @@
             blocks: "Block characters create bold, poster-like shading.",
             binary: "Two tones make a crisp, high-contrast result.",
             hex: "Hexadecimal characters create a technical, number-based texture.",
-            manual: "Your custom sequence sets exactly which symbols represent each brightness level."
+            manual: "Choose the glyphs for your ramp. Density calibration sorts them by measured ink coverage; turn it off to use your sequence as entered."
         };
+
+        const GLYPH_METRIC_FONT_FAMILY = 'ASCII Art Calibration Mono';
+        const GLYPH_METRIC_FONT_KEY = 'noto-sans-mono-v1-400-48px';
+        const GLYPH_METRIC_FONT = `400 48px "${GLYPH_METRIC_FONT_FAMILY}"`;
+        const GLYPH_METRIC_CANVAS_SIZE = 64;
+        const glyphMetricCanvas = document.createElement('canvas');
+        glyphMetricCanvas.width = GLYPH_METRIC_CANVAS_SIZE;
+        glyphMetricCanvas.height = GLYPH_METRIC_CANVAS_SIZE;
+        const glyphMetricContext = glyphMetricCanvas.getContext('2d', { willReadFrequently: true });
+        const glyphCoverageCache = new Map();
+        let glyphFontStatus = 'loading';
+        const glyphFontReady = document.fonts?.load
+            ? document.fonts.load(GLYPH_METRIC_FONT).then(fonts => {
+                if (!fonts.length) throw new Error('The bundled calibration font did not load.');
+                glyphFontStatus = 'ready';
+                updateCharacterRampPreview();
+                return true;
+            }).catch(error => {
+                console.warn('Glyph-density calibration is unavailable; using the selected character order.', error);
+                glyphFontStatus = 'unavailable';
+                updateCharacterRampPreview();
+                return false;
+            })
+            : Promise.resolve(false).then(() => {
+                glyphFontStatus = 'unavailable';
+                updateCharacterRampPreview();
+                return false;
+            });
 
         let currentImage = null;
         let normalizedImageUrl = null;
@@ -1520,7 +1560,7 @@
         let latestScheduledConversionRecipe = null;
         let lastSuccessfulConversionRecipe = null;
         const CONVERSION_API_VERSION = 1;
-        const CONVERSION_ALGORITHM_VERSION = 'ascii-ramp-v3';
+        const CONVERSION_ALGORITHM_VERSION = 'ascii-ramp-v4';
         const MAX_OUTPUT_CHARACTERS = 1_000_000;
         const MAX_RECIPE_BYTES = 128 * 1024;
         const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -1542,6 +1582,7 @@
             charSet: 'detailed',
             manualChars: charSets.manual,
             reverseCharRamp: false,
+            calibrateCharacterRamp: true,
             characterProportions: 0.6,
             mirrorHorizontal: false,
             flipVertical: false,
@@ -1634,6 +1675,7 @@
                 charSet: charSetSelect.value,
                 manualChars: manualCharsInput.value,
                 reverseCharRamp: reverseCharRampCheckbox.checked,
+                calibrateCharacterRamp: calibrateCharacterRampCheckbox.checked,
                 characterProportions: parseFloat(characterProportionsSelect.value),
                 mirrorHorizontal: mirrorHorizontalCheckbox.checked,
                 flipVertical: flipVerticalCheckbox.checked,
@@ -1671,6 +1713,7 @@
             charSetSelect.value = defaultSettings.charSet;
             manualCharsInput.value = defaultSettings.manualChars;
             reverseCharRampCheckbox.checked = defaultSettings.reverseCharRamp;
+            calibrateCharacterRampCheckbox.checked = defaultSettings.calibrateCharacterRamp;
             characterProportionsSelect.value = defaultSettings.characterProportions;
             mirrorHorizontalCheckbox.checked = defaultSettings.mirrorHorizontal;
             flipVerticalCheckbox.checked = defaultSettings.flipVertical;
@@ -2063,29 +2106,110 @@
             return new ImageData(output, width, height);
         }
 
-        function findClosestCharIndex(gray, rampLength) {
+        function hasUsableCharacterDensities(characterDensities, rampLength) {
+            return Array.isArray(characterDensities)
+                && characterDensities.length === rampLength
+                && Math.abs(characterDensities[rampLength - 1] - characterDensities[0]) > 1e-8;
+        }
+
+        function findClosestCharIndex(gray, rampLength, characterDensities = null) {
             gray = Math.max(0, Math.min(255, gray));
+            if (hasUsableCharacterDensities(characterDensities, rampLength)) {
+                const firstDensity = characterDensities[0];
+                const lastDensity = characterDensities[rampLength - 1];
+                const targetDensity = firstDensity + (gray / 255) * (lastDensity - firstDensity);
+                const ascending = lastDensity >= firstDensity;
+                let low = 0;
+                let high = rampLength - 1;
+                while (low <= high) {
+                    const middle = (low + high) >> 1;
+                    const density = characterDensities[middle];
+                    if (ascending ? density < targetDensity : density > targetDensity) low = middle + 1;
+                    else high = middle - 1;
+                }
+                const right = Math.min(rampLength - 1, low);
+                const left = Math.max(0, low - 1);
+                return Math.abs(characterDensities[left] - targetDensity) <= Math.abs(characterDensities[right] - targetDensity) ? left : right;
+            }
             const index = Math.floor((gray / 256) * rampLength);
             return Math.max(0, Math.min(rampLength - 1, index));
         }
 
-        function getGrayValueForCharIndex(index, rampLength) {
+        function getGrayValueForCharIndex(index, rampLength, characterDensities = null) {
+            if (hasUsableCharacterDensities(characterDensities, rampLength)) {
+                const span = characterDensities[rampLength - 1] - characterDensities[0];
+                return 255 * ((characterDensities[index] - characterDensities[0]) / span);
+            }
             return (index + 0.5) * (255 / rampLength);
         }
 
-        function buildCharacterRamp(settings) {
+        function getCharacterRampSource(settings) {
             const source = settings.charSet === 'manual'
                 ? settings.manualChars
                 : (charSets[settings.charSet] || charSets.standard);
-            const ramp = Array.from(source || '');
-            if (settings.charSet !== 'manual') ramp.reverse();
-            if (settings.reverseCharRamp) ramp.reverse();
-            return ramp;
+            return String(source || '');
+        }
+
+        function measureGlyphInkCoverage(character) {
+            if (!glyphMetricContext) return 0;
+            glyphMetricContext.clearRect(0, 0, GLYPH_METRIC_CANVAS_SIZE, GLYPH_METRIC_CANVAS_SIZE);
+            glyphMetricContext.font = GLYPH_METRIC_FONT;
+            glyphMetricContext.textAlign = 'center';
+            glyphMetricContext.textBaseline = 'middle';
+            glyphMetricContext.fillStyle = '#000';
+            glyphMetricContext.fillText(character, GLYPH_METRIC_CANVAS_SIZE / 2, GLYPH_METRIC_CANVAS_SIZE / 2);
+
+            const pixels = glyphMetricContext.getImageData(0, 0, GLYPH_METRIC_CANVAS_SIZE, GLYPH_METRIC_CANVAS_SIZE).data;
+            let coveredPixels = 0;
+            for (let i = 3; i < pixels.length; i += 4) coveredPixels += pixels[i] / 255;
+            return coveredPixels / (GLYPH_METRIC_CANVAS_SIZE * GLYPH_METRIC_CANVAS_SIZE);
+        }
+
+        function getMeasuredCharacterRamp(settings, source) {
+            const cacheKey = JSON.stringify([GLYPH_METRIC_FONT_KEY, settings.charSet, source]);
+            if (glyphCoverageCache.has(cacheKey)) {
+                const cached = glyphCoverageCache.get(cacheKey);
+                return { characterRamp: [...cached.characterRamp], characterDensities: [...cached.characterDensities] };
+            }
+
+            const characterCoverage = new Map();
+            const measured = Array.from(source).map((character, originalIndex) => {
+                if (!characterCoverage.has(character)) characterCoverage.set(character, measureGlyphInkCoverage(character));
+                return { character, density: characterCoverage.get(character), originalIndex };
+            });
+            measured.sort((left, right) => right.density - left.density || left.originalIndex - right.originalIndex);
+            const result = {
+                characterRamp: measured.map(item => item.character),
+                characterDensities: measured.map(item => item.density)
+            };
+            glyphCoverageCache.set(cacheKey, result);
+            return { characterRamp: [...result.characterRamp], characterDensities: [...result.characterDensities] };
+        }
+
+        function buildCharacterRampData(settings) {
+            const source = getCharacterRampSource(settings);
+            let characterRamp = Array.from(source);
+            let characterDensities = null;
+
+            if (settings.calibrateCharacterRamp && glyphFontStatus === 'ready') {
+                const measured = getMeasuredCharacterRamp(settings, source);
+                characterRamp = measured.characterRamp;
+                characterDensities = measured.characterDensities;
+            } else if (settings.charSet !== 'manual') {
+                characterRamp.reverse();
+            }
+
+            if (settings.reverseCharRamp) {
+                characterRamp.reverse();
+                characterDensities?.reverse();
+            }
+            return { characterRamp, characterDensities };
         }
 
         function updateCharacterRampPreview() {
             const settings = getSettings();
-            const ramp = buildCharacterRamp(settings);
+            const rampData = buildCharacterRampData(settings);
+            const ramp = rampData.characterRamp;
             const isCustom = settings.charSet === 'manual';
             const isValid = !isCustom || ramp.length >= 2;
 
@@ -2094,7 +2218,10 @@
             manualCharsError.classList.toggle('hidden', isValid);
             customizeCharRampButton.textContent = isCustom ? 'Edit custom characters' : 'Customize this preset';
             charSetDescription.textContent = charSetDescriptions[settings.charSet] || charSetDescriptions.standard;
-            charRampCount.textContent = `${ramp.length} ${ramp.length === 1 ? 'character' : 'characters'}${settings.reverseCharRamp ? ' · reversed' : ''}`;
+            const calibrationStatus = settings.calibrateCharacterRamp
+                ? (glyphFontStatus === 'ready' ? ' · density calibrated' : glyphFontStatus === 'loading' ? ' · measuring glyphs…' : ' · using chosen order')
+                : '';
+            charRampCount.textContent = `${ramp.length} ${ramp.length === 1 ? 'character' : 'characters'}${settings.reverseCharRamp ? ' · reversed' : ''}${calibrationStatus}`;
 
             charRampPreview.replaceChildren();
             for (const character of ramp) {
@@ -2109,12 +2236,12 @@
             charRampPreview.setAttribute('aria-label', `Character ramp from darkest pixel to brightest pixel: ${ramp.map(character => character === ' ' ? 'space' : character).join(' ')}`);
         }
 
-        function mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex = charRamp.length - 1) {
+        function mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex = charRamp.length - 1, characterDensities = null) {
             const rampLength = charRamp.length;
             const whiteThreshold = 250;
             gray = Math.max(0, Math.min(255, gray));
 
-            const closestIndex = findClosestCharIndex(gray, rampLength);
+            const closestIndex = findClosestCharIndex(gray, rampLength, characterDensities);
 
             if (ignoreWhite && closestIndex === whiteIndex && gray >= whiteThreshold) {
                  return ' ';
@@ -2140,7 +2267,7 @@
             return seedArray[0] >>> 0;
         }
 
-        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex, noiseSeed = 0) {
+        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex, noiseSeed = 0, characterDensities = null) {
             const width = imageData.width;
             const height = imageData.height;
             const data = imageData.data;
@@ -2179,8 +2306,8 @@
                     for (let step = 0; step < width; step++) {
                         const x = direction === 1 ? step : width - step - 1;
                         const oldGray = currentRow[x];
-                        const closestIndex = findClosestCharIndex(oldGray, rampLength);
-                        const error = oldGray - getGrayValueForCharIndex(closestIndex, rampLength);
+                        const closestIndex = findClosestCharIndex(oldGray, rampLength, characterDensities);
+                        const error = oldGray - getGrayValueForCharIndex(closestIndex, rampLength, characterDensities);
                         rowCharacters[x] = ignoreWhite && closestIndex === whiteIndex && oldGray >= 250 ? ' ' : charRamp[closestIndex];
 
                         if (algorithm === 'floyd') {
@@ -2219,12 +2346,12 @@
                     const pixelIndex = (y * width + x) * 4;
                     const gray = getGrayscaleValue(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
                     if (algorithm === 'noise') {
-                        row += mapGrayToChar(gray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
+                        row += mapGrayToChar(gray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex, characterDensities);
                     } else if (algorithm === 'ordered') {
                         const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
-                        row += mapGrayToChar(gray + threshold, charRamp, ignoreWhite, whiteIndex);
+                        row += mapGrayToChar(gray + threshold, charRamp, ignoreWhite, whiteIndex, characterDensities);
                     } else {
-                        row += mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex);
+                        row += mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex, characterDensities);
                     }
                 }
                 rows[y] = row;
@@ -2331,7 +2458,7 @@
             setConversionStatus('Updating preview on this device…', false, 'working');
 
             try {
-                const { settings, charRamp, targetWidth, targetHeight } = request;
+                const { settings, charRamp, characterDensities, targetWidth, targetHeight } = request;
                 const whiteIndex = charRamp.length - 1;
                 let imageData = drawImageToCanvasAndGetData(currentImage, targetWidth, targetHeight, settings.blur, settings.mirrorHorizontal, settings.flipVertical);
                 if (!imageData) {
@@ -2356,14 +2483,14 @@
 
                 let asciiString = '';
                 if (settings.enableDithering && !isEdgeDetected) {
-                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex, request.noiseSeed);
+                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex, request.noiseSeed, characterDensities);
                 } else {
                     const data = imageData.data;
                     for (let y = 0; y < targetHeight; y++) {
                         let rowString = '';
                         for (let x = 0; x < targetWidth; x++) {
                             const i = (y * targetWidth + x) * 4;
-                            rowString += mapGrayToChar(data[i], charRamp, settings.ignoreWhite, whiteIndex);
+                            rowString += mapGrayToChar(data[i], charRamp, settings.ignoreWhite, whiteIndex, characterDensities);
                         }
                         asciiString += `${rowString}\n`;
                     }
@@ -2431,6 +2558,7 @@
                         invertColors: request.settings.invertColors,
                         ignoreWhite: request.settings.ignoreWhite,
                         characterRamp: request.charRamp,
+                        characterDensities: request.characterDensities,
                         dithering: {
                             enabled: request.settings.enableDithering,
                             algorithm: request.settings.ditherAlgorithm
@@ -2477,16 +2605,20 @@
             const noiseSeed = recipeNoiseSeedForNextConversion ?? createNoiseSeed();
             recipeNoiseSeedForNextConversion = null;
             const scheduledSettings = getSettings();
+            const scheduledRamp = buildCharacterRampData(scheduledSettings);
             latestScheduledConversionRecipe = {
                 settings: scheduledSettings,
-                characterRamp: buildCharacterRamp(scheduledSettings),
+                characterRamp: scheduledRamp.characterRamp,
                 noiseSeed
             };
             setConversionStatus('Preparing preview…', true);
-            conversionDebounceTimer = setTimeout(() => {
+            conversionDebounceTimer = setTimeout(async () => {
+                if (jobId !== latestConversionJobId) return;
+                if (scheduledSettings.calibrateCharacterRamp && glyphFontStatus === 'loading') await glyphFontReady;
                 if (jobId !== latestConversionJobId) return;
                 const settings = getSettings();
-                const charRamp = buildCharacterRamp(settings);
+                const rampData = buildCharacterRampData(settings);
+                const charRamp = rampData.characterRamp;
                 if (charRamp.length < 2) {
                     updateCharacterRampPreview();
                     setAsciiOutputText('Enter at least two characters to make a custom set.');
@@ -2505,6 +2637,7 @@
                     algorithmVersion: CONVERSION_ALGORITHM_VERSION,
                     settings,
                     charRamp,
+                    characterDensities: rampData.characterDensities,
                     targetWidth,
                     targetHeight,
                     noiseSeed
@@ -2537,9 +2670,14 @@
             return createNoiseSeed();
         }
 
-        function saveConversionRecipe() {
-            const settings = getSettings();
-            const characterRamp = buildCharacterRamp(settings);
+        async function saveConversionRecipe() {
+            let settings = getSettings();
+            if (settings.calibrateCharacterRamp && glyphFontStatus === 'loading') await glyphFontReady;
+            settings = getSettings();
+            const visibleCharacterRamp = buildCharacterRampData(settings).characterRamp;
+            const characterRamp = settings.reverseCharRamp
+                ? [...visibleCharacterRamp].reverse()
+                : visibleCharacterRamp;
             if (characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => /[\r\n\0]/u.test(character))) {
                 recipeFeedback.textContent = 'Add a valid character ramp before saving a recipe.';
                 return;
@@ -2551,7 +2689,7 @@
                 apiVersion: CONVERSION_API_VERSION,
                 algorithmVersion: CONVERSION_ALGORITHM_VERSION,
                 savedAt: new Date().toISOString(),
-                noiseSeed: getRecipeNoiseSeed(settings, characterRamp),
+                noiseSeed: getRecipeNoiseSeed(settings, visibleCharacterRamp),
                 settings,
                 characterRamp
             };
@@ -2595,6 +2733,8 @@
             if (!proportions.includes(Number(raw.characterProportions))) warnings.push('Output proportions used the closest supported value');
 
             const availableEdges = Array.from(edgeDetectionSelect.options, option => option.value);
+            const reverseCharRamp = flag(raw.reverseCharRamp, defaultSettings.reverseCharRamp);
+            const calibrateCharacterRamp = flag(raw.calibrateCharacterRamp, defaultSettings.calibrateCharacterRamp);
             return {
                 warnings,
                 settings: {
@@ -2609,7 +2749,8 @@
                     ditherAlgorithm: pick(raw.ditherAlgorithm, ['floyd', 'atkinson', 'noise', 'ordered'], defaultSettings.ditherAlgorithm, 'Dithering method'),
                     charSet: 'manual',
                     manualChars: characterRamp.join(''),
-                    reverseCharRamp: false,
+                    reverseCharRamp,
+                    calibrateCharacterRamp,
                     characterProportions: proportion,
                     mirrorHorizontal: flag(raw.mirrorHorizontal, defaultSettings.mirrorHorizontal),
                     flipVertical: flag(raw.flipVertical, defaultSettings.flipVertical),
@@ -2639,7 +2780,8 @@
             ditherAlgorithmSelect.disabled = !settings.enableDithering;
             charSetSelect.value = 'manual';
             manualCharsInput.value = settings.manualChars;
-            reverseCharRampCheckbox.checked = false;
+            reverseCharRampCheckbox.checked = settings.reverseCharRamp;
+            calibrateCharacterRampCheckbox.checked = settings.calibrateCharacterRamp;
             manualCharsetInputDiv.classList.remove('hidden');
             characterProportionsSelect.value = String(settings.characterProportions);
             mirrorHorizontalCheckbox.checked = settings.mirrorHorizontal;
@@ -2836,7 +2978,7 @@
             processAndGenerateASCII();
         });
 
-        [characterProportionsSelect, mirrorHorizontalCheckbox, flipVerticalCheckbox, trimLineSpacesCheckbox]
+        [characterProportionsSelect, mirrorHorizontalCheckbox, flipVerticalCheckbox, trimLineSpacesCheckbox, calibrateCharacterRampCheckbox]
             .forEach(control => control.addEventListener('change', processAndGenerateASCII));
 
         customizeCharRampButton.addEventListener('click', () => {
