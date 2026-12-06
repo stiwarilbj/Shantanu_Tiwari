@@ -1,5 +1,7 @@
 import {
   DOCUMENT_KEY_PREFIX,
+  DOCUMENT_REVISION_KEY_PREFIX,
+  MAX_DOCUMENT_REVISIONS,
   applyCors,
   checkRateLimit,
   getClientIdentifier,
@@ -28,10 +30,55 @@ if revision ~= expected then
   return {1, revision, raw}
 end
 local updated = cjson.decode(ARGV[2])
+local sectionStructureChanged = false
+local textChanged = false
+local styleChanged = false
+local currentSections = current.sections or {}
+local updatedSections = updated.sections or {}
+if #currentSections ~= #updatedSections then
+  sectionStructureChanged = true
+end
+for index = 1, math.min(#currentSections, #updatedSections) do
+  if currentSections[index].type ~= updatedSections[index].type then
+    sectionStructureChanged = true
+  elseif currentSections[index].text ~= updatedSections[index].text then
+    textChanged = true
+  end
+end
+for _, elementType in ipairs({'h1', 'h2', 'p'}) do
+  local oldStyle = (current.styles or {})[elementType] or {}
+  local newStyle = (updated.styles or {})[elementType] or {}
+  for _, property in ipairs({'fontFamily', 'fontSize', 'fontWeight', 'color', 'textAlign', 'fontStyle', 'lineHeight'}) do
+    if oldStyle[property] ~= newStyle[property] then
+      styleChanged = true
+    end
+  end
+end
+if not sectionStructureChanged and not textChanged and not styleChanged then
+  return {3, revision, raw}
+end
+local summary
+if sectionStructureChanged and #updatedSections > #currentSections then
+  summary = 'Added a section'
+elseif sectionStructureChanged and #updatedSections < #currentSections then
+  summary = 'Removed a section'
+elseif sectionStructureChanged then
+  summary = 'Changed section structure'
+elseif textChanged and styleChanged then
+  summary = 'Edited text and changed styles'
+elseif textChanged then
+  summary = 'Edited text'
+else
+  summary = 'Changed styles'
+end
 updated.revision = revision + 1
 updated.createdAt = current.createdAt or updated.updatedAt
 local encoded = cjson.encode(updated)
 redis.call('SET', KEYS[1], encoded)
+local snapshot = cjson.decode(encoded)
+snapshot.summary = summary
+redis.call('LPUSH', KEYS[2], cjson.encode(snapshot))
+redis.call('LTRIM', KEYS[2], 0, tonumber(ARGV[3]) - 1)
 return {2, revision + 1, encoded}
 `;
 
@@ -81,8 +128,8 @@ export default async function handler(request, response) {
     const nextRecord = { ...document, updatedAt: new Date().toISOString() };
     const result = await services.redis.eval(
       UPDATE_DOCUMENT_SCRIPT,
-      [key],
-      [expectedRevision, JSON.stringify(nextRecord)]
+      [key, `${DOCUMENT_REVISION_KEY_PREFIX}${id}`],
+      [expectedRevision, JSON.stringify(nextRecord), MAX_DOCUMENT_REVISIONS]
     );
     const status = Number(result?.[0]);
     const revision = Number(result?.[1]);
@@ -96,6 +143,9 @@ export default async function handler(request, response) {
         currentRevision: revision,
         document: currentDocument
       });
+    }
+    if (status === 3) {
+      return sendJson(response, 200, { id, document: parseStoredDocument(result?.[2]), unchanged: true });
     }
     if (status !== 2) return sendJson(response, 500, { error: 'The document update could not be confirmed.' });
     return sendJson(response, 200, { id, document: parseStoredDocument(result?.[2]) });

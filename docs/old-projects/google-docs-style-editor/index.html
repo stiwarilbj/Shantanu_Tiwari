@@ -463,6 +463,16 @@
                         <button id="loadCloudVersion" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700">Use cloud version</button>
                         <button id="overwriteCloudVersion" type="button" class="rounded-md border border-blue-300 px-3 py-1.5 text-sm font-medium text-blue-700">Replace cloud version with this copy</button>
                     </div>
+                    <div class="mt-3">
+                        <button id="toggleRevisionHistory" type="button" disabled aria-expanded="false" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Revision history</button>
+                        <div id="revisionHistoryPanel" class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3" hidden>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p id="revisionHistoryStatus" class="text-sm text-slate-600" role="status" aria-live="polite">Load saved revisions for this cloud document.</p>
+                                <button id="refreshRevisionHistory" type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700">Refresh</button>
+                            </div>
+                            <ol id="revisionHistoryList" class="mt-3 space-y-2"></ol>
+                        </div>
+                    </div>
                  </div>
             </div>
         </div>
@@ -503,6 +513,11 @@
         const documentConflictActions = document.getElementById('documentConflictActions');
         const loadCloudVersionButton = document.getElementById('loadCloudVersion');
         const overwriteCloudVersionButton = document.getElementById('overwriteCloudVersion');
+        const toggleRevisionHistoryButton = document.getElementById('toggleRevisionHistory');
+        const revisionHistoryPanel = document.getElementById('revisionHistoryPanel');
+        const revisionHistoryStatus = document.getElementById('revisionHistoryStatus');
+        const revisionHistoryList = document.getElementById('revisionHistoryList');
+        const refreshRevisionHistoryButton = document.getElementById('refreshRevisionHistory');
 
         let cloudDocumentId = null;
         let cloudRevision = 0;
@@ -562,17 +577,18 @@
             documentSyncStatus.classList.toggle('text-emerald-700', state === 'saved');
             documentSyncStatus.classList.toggle('text-amber-700', state === 'pending' || state === 'offline');
             copyCloudDocumentLinkButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
+            toggleRevisionHistoryButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
             documentConflictActions.hidden = !cloudSyncConflict;
         }
 
-        function getDocumentsEndpoint(documentId = null) {
+        function getDocumentsEndpoint(documentId = null, action = null) {
             if (!CLOUD_API_ENDPOINT) return null;
             const base = new URL(CLOUD_API_ENDPOINT, window.location.href);
             base.search = '';
             base.hash = '';
             if (documentId) {
                 const path = base.pathname.replace(/\/$/, '');
-                base.pathname = `${path}/${encodeURIComponent(documentId)}`;
+                base.pathname = `${path}/${encodeURIComponent(documentId)}${action ? `/${action}` : ''}`;
             }
             return base;
         }
@@ -835,6 +851,107 @@
                 setDocumentSyncStatus('Cloud document link copied · anyone with it can view and edit', 'saved');
             } catch {
                 setDocumentSyncStatus('Copy the cloud document link from the address bar', 'error');
+            }
+        }
+
+        async function loadRevisionHistory() {
+            if (!cloudDocumentId || !CLOUD_API_ENDPOINT) return;
+            revisionHistoryStatus.textContent = 'Loading saved revisions…';
+            refreshRevisionHistoryButton.disabled = true;
+            try {
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'revisions'), { cache: 'no-store' });
+                const result = await getJsonResponse(response);
+                revisionHistoryList.replaceChildren();
+                for (const item of result.revisions || []) {
+                    const entry = document.createElement('li');
+                    entry.className = 'flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2';
+
+                    const details = document.createElement('div');
+                    details.className = 'min-w-0';
+                    const heading = document.createElement('p');
+                    heading.className = 'font-medium text-slate-800';
+                    heading.textContent = `Revision ${item.revision}${item.revision === cloudRevision ? ' · current' : ''}`;
+                    const timestamp = document.createElement('time');
+                    timestamp.className = 'block text-xs text-slate-500';
+                    timestamp.dateTime = item.updatedAt;
+                    const parsedDate = new Date(item.updatedAt);
+                    timestamp.textContent = Number.isNaN(parsedDate.getTime()) ? item.updatedAt : parsedDate.toLocaleString();
+                    const summary = document.createElement('p');
+                    summary.className = 'mt-1 text-sm text-slate-600';
+                    summary.textContent = item.summary || 'Saved revision';
+                    details.append(heading, timestamp, summary);
+
+                    const restoreButton = document.createElement('button');
+                    restoreButton.type = 'button';
+                    restoreButton.className = 'rounded-md border border-blue-200 px-3 py-1.5 text-sm font-medium text-blue-700 disabled:cursor-not-allowed disabled:opacity-50';
+                    restoreButton.textContent = item.revision === cloudRevision ? 'Current version' : 'Restore';
+                    restoreButton.disabled = item.revision === cloudRevision || localDocumentPendingSync || cloudSyncInFlight;
+                    restoreButton.addEventListener('click', () => restoreDocumentRevision(item.revision));
+                    entry.append(details, restoreButton);
+                    revisionHistoryList.appendChild(entry);
+                }
+                revisionHistoryStatus.textContent = result.revisions?.length
+                    ? `Showing ${result.revisions.length} saved revisions · newest first`
+                    : 'No saved revisions are available yet.';
+            } catch (error) {
+                revisionHistoryStatus.textContent = error.message || 'Revision history could not be loaded.';
+            } finally {
+                refreshRevisionHistoryButton.disabled = false;
+            }
+        }
+
+        async function restoreDocumentRevision(sourceRevision) {
+            if (!cloudDocumentId || cloudSyncInFlight) return;
+            if (localDocumentPendingSync) {
+                revisionHistoryStatus.textContent = 'Save your pending edits before restoring a revision.';
+                return;
+            }
+
+            cloudSyncInFlight = true;
+            const editSequence = documentEditSequence;
+            let restored = false;
+            revisionHistoryStatus.textContent = `Restoring revision ${sourceRevision}…`;
+            try {
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'restore'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: JSON.stringify({ revision: sourceRevision, expectedRevision: cloudRevision })
+                });
+                let result;
+                try {
+                    result = await getJsonResponse(response);
+                } catch (error) {
+                    if (error.status === 409 && error.result?.document) {
+                        cloudSyncConflict = error.result.document;
+                        localDocumentPendingSync = true;
+                        try { writeLocalDocumentState(true); } catch { /* keep the in-memory copy */ }
+                        setDocumentSyncStatus('The cloud changed before restore. Your browser copy is preserved; choose which version to keep.', 'conflict');
+                    }
+                    throw error;
+                }
+
+                cloudDocumentId = result.id;
+                cloudRevision = Number(result.document?.revision) || cloudRevision + 1;
+                restored = true;
+                if (editSequence === documentEditSequence) {
+                    applyCloudDocument(result.document);
+                    localDocumentPendingSync = false;
+                } else {
+                    localDocumentPendingSync = true;
+                }
+                try { writeLocalDocumentState(localDocumentPendingSync); } catch { /* the cloud restore remains saved */ }
+                updateDocumentUrl(cloudDocumentId);
+                setDocumentSyncStatus(localDocumentPendingSync
+                    ? `Revision ${sourceRevision} restored · syncing edits made during restore…`
+                    : `Revision ${sourceRevision} restored as revision ${cloudRevision}`, localDocumentPendingSync ? 'pending' : 'saved');
+                revisionHistoryStatus.textContent = `Restored revision ${sourceRevision} as new revision ${cloudRevision}. Earlier revisions remain available.`;
+            } catch (error) {
+                if (error.status !== 409) revisionHistoryStatus.textContent = `${error.message || 'Restore failed.'} Your current document is still available.`;
+            } finally {
+                cloudSyncInFlight = false;
+                if (localDocumentPendingSync && !cloudSyncConflict) scheduleCloudSave(0);
+                else if (restored && !revisionHistoryPanel.hidden) loadRevisionHistory();
             }
         }
 
@@ -1375,6 +1492,13 @@
             restoreBrowserDraftButton.addEventListener('click', restoreBrowserDraft);
             loadCloudVersionButton.addEventListener('click', useCloudConflictVersion);
             overwriteCloudVersionButton.addEventListener('click', overwriteCloudConflictVersion);
+            toggleRevisionHistoryButton.addEventListener('click', () => {
+                const isOpening = revisionHistoryPanel.hidden;
+                revisionHistoryPanel.hidden = !isOpening;
+                toggleRevisionHistoryButton.setAttribute('aria-expanded', String(isOpening));
+                if (isOpening) loadRevisionHistory();
+            });
+            refreshRevisionHistoryButton.addEventListener('click', loadRevisionHistory);
             loadState();
             initializeCloudDocument();
         });

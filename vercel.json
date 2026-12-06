@@ -14,6 +14,12 @@
     },
     "api/documents/[id].js": {
       "maxDuration": 10
+    },
+    "api/documents/[id]/revisions.js": {
+      "maxDuration": 10
+    },
+    "api/documents/[id]/restore.js": {
+      "maxDuration": 10
     }
   }
 }

@@ -2,7 +2,9 @@ import { randomBytes, createHash } from 'node:crypto';
 import {
   CREATE_REQUEST_KEY_PREFIX,
   DOCUMENT_KEY_PREFIX,
+  DOCUMENT_REVISION_KEY_PREFIX,
   DOCUMENT_SCHEMA_VERSION,
+  MAX_DOCUMENT_REVISIONS,
   applyCors,
   checkRateLimit,
   getClientIdentifier,
@@ -26,6 +28,8 @@ if not stored then
   return false
 end
 redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+redis.call('LPUSH', KEYS[3], ARGV[4])
+redis.call('LTRIM', KEYS[3], 0, ARGV[5] - 1)
 return ARGV[2]
 `;
 
@@ -60,11 +64,16 @@ export default async function handler(request, response) {
       const id = randomBytes(16).toString('base64url');
       const createdAt = new Date().toISOString();
       const record = { ...document, revision: 1, createdAt, updatedAt: createdAt };
+      const initialSnapshot = { ...record, summary: 'Document created' };
       const idempotencyKey = createHash('sha256').update(request.body.creationKey).digest('hex');
       const result = await services.redis.eval(
         CREATE_DOCUMENT_SCRIPT,
-        [`${DOCUMENT_KEY_PREFIX}${id}`, `${CREATE_REQUEST_KEY_PREFIX}${idempotencyKey}`],
-        [JSON.stringify(record), id, 24 * 60 * 60]
+        [
+          `${DOCUMENT_KEY_PREFIX}${id}`,
+          `${CREATE_REQUEST_KEY_PREFIX}${idempotencyKey}`,
+          `${DOCUMENT_REVISION_KEY_PREFIX}${id}`
+        ],
+        [JSON.stringify(record), id, 24 * 60 * 60, JSON.stringify(initialSnapshot), MAX_DOCUMENT_REVISIONS]
       );
       if (result) {
         const finalId = String(result);
