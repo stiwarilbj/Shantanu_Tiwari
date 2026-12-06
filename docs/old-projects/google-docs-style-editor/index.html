@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Docs Style Editor | Project Lab</title>
+    <!-- Set this to the deployed Vercel /api/documents URL to enable cloud autosave. -->
+    <meta name="google-docs-api-endpoint" content="">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -452,6 +454,15 @@
                         <span id="copyMessage" class="absolute top-12 right-3 text-xs text-green-500 bg-slate-700 px-2 py-1 rounded opacity-0 transition-opacity duration-300">Copied!</span>
                     </div>
                     <p id="statusMessage" class="text-sm text-red-600 mt-2 font-medium"></p>
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                        <p id="documentSyncStatus" class="text-sm text-slate-600" role="status" aria-live="polite">Saved in this browser</p>
+                        <button id="copyCloudDocumentLink" type="button" disabled class="rounded-md border border-blue-200 px-3 py-1.5 text-sm font-medium text-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Copy cloud link</button>
+                        <button id="restoreBrowserDraft" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700" hidden>Restore browser draft</button>
+                    </div>
+                    <div id="documentConflictActions" class="mt-3 flex flex-wrap gap-2" hidden>
+                        <button id="loadCloudVersion" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700">Use cloud version</button>
+                        <button id="overwriteCloudVersion" type="button" class="rounded-md border border-blue-300 px-3 py-1.5 text-sm font-medium text-blue-700">Replace cloud version with this copy</button>
+                    </div>
                  </div>
             </div>
         </div>
@@ -471,6 +482,9 @@
         let selectedElementInstance = null;
         const controlsPromptContent = '<p id="controlsPrompt" class="text-sm text-slate-500 italic p-4">Click an element in the preview to customize its style</p>';
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
+        const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
+        const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const DOCUMENT_SCHEMA_VERSION = 1;
         let statusTimeout = null;
 
         const controlsContainer = document.getElementById('controlsContainer');
@@ -483,16 +497,385 @@
         const addH2Btn = document.getElementById('addH2Btn');
         const addPBtn = document.getElementById('addPBtn');
         const statusMessage = document.getElementById('statusMessage');
+        const documentSyncStatus = document.getElementById('documentSyncStatus');
+        const copyCloudDocumentLinkButton = document.getElementById('copyCloudDocumentLink');
+        const restoreBrowserDraftButton = document.getElementById('restoreBrowserDraft');
+        const documentConflictActions = document.getElementById('documentConflictActions');
+        const loadCloudVersionButton = document.getElementById('loadCloudVersion');
+        const overwriteCloudVersionButton = document.getElementById('overwriteCloudVersion');
+
+        let cloudDocumentId = null;
+        let cloudRevision = 0;
+        let cloudCreationKey = null;
+        let localDocumentPendingSync = false;
+        let localDocumentWasLoaded = false;
+        let documentEditSequence = 0;
+        let cloudSyncTimer = null;
+        let cloudSyncInFlight = false;
+        let cloudRetryRequestedWhileInFlight = false;
+        let cloudSyncConflict = null;
+
+        function captureDocument() {
+            return {
+                schemaVersion: DOCUMENT_SCHEMA_VERSION,
+                sections: Array.from(previewArea.children, element => ({
+                    type: element.dataset.elementType,
+                    text: element.innerText
+                })),
+                styles: JSON.parse(JSON.stringify(currentStyles))
+            };
+        }
+
+        function documentContentMatches(left, right) {
+            if (!left || !right || left.schemaVersion !== right.schemaVersion
+                || !Array.isArray(left.sections) || !Array.isArray(right.sections)
+                || left.sections.length !== right.sections.length || !left.styles || !right.styles) return false;
+            const sectionsMatch = left.sections.every((section, index) =>
+                section.type === right.sections[index]?.type && section.text === right.sections[index]?.text
+            );
+            if (!sectionsMatch) return false;
+            return Object.keys(initialStyles).every(type => {
+                const leftStyle = left.styles[type];
+                const rightStyle = right.styles[type];
+                return leftStyle && rightStyle && Object.keys(initialStyles[type]).every(property =>
+                    leftStyle[property] === rightStyle[property]
+                );
+            });
+        }
+
+        function writeLocalDocumentState(pending = localDocumentPendingSync) {
+            const documentData = captureDocument();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                ...documentData,
+                cloudDocumentId,
+                cloudRevision,
+                cloudCreationKey,
+                pendingSync: pending
+            }));
+            localDocumentWasLoaded = true;
+        }
+
+        function setDocumentSyncStatus(message, state = 'idle') {
+            documentSyncStatus.textContent = message;
+            documentSyncStatus.dataset.state = state;
+            documentSyncStatus.classList.toggle('text-red-600', state === 'conflict' || state === 'error');
+            documentSyncStatus.classList.toggle('text-emerald-700', state === 'saved');
+            documentSyncStatus.classList.toggle('text-amber-700', state === 'pending' || state === 'offline');
+            copyCloudDocumentLinkButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
+            documentConflictActions.hidden = !cloudSyncConflict;
+        }
+
+        function getDocumentsEndpoint(documentId = null) {
+            if (!CLOUD_API_ENDPOINT) return null;
+            const base = new URL(CLOUD_API_ENDPOINT, window.location.href);
+            base.search = '';
+            base.hash = '';
+            if (documentId) {
+                const path = base.pathname.replace(/\/$/, '');
+                base.pathname = `${path}/${encodeURIComponent(documentId)}`;
+            }
+            return base;
+        }
+
+        function makeCloudCreationKey() {
+            if (typeof cloudCreationKey === 'string' && /^[A-Za-z0-9_-]{22}$/.test(cloudCreationKey)) return cloudCreationKey;
+            const bytes = new Uint8Array(16);
+            crypto.getRandomValues(bytes);
+            cloudCreationKey = btoa(String.fromCharCode(...bytes))
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_')
+                .replace(/=+$/g, '');
+            return cloudCreationKey;
+        }
+
+        function scheduleCloudSave(delay = 500) {
+            if (!CLOUD_API_ENDPOINT || cloudSyncConflict) return;
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = setTimeout(syncCloudDocument, delay);
+        }
+
+        function updateDocumentUrl(documentId) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('document', documentId);
+            window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+
+        async function getJsonResponse(response) {
+            let result = {};
+            try { result = await response.json(); } catch { /* handled below */ }
+            if (!response.ok) {
+                const error = new Error(result.message || result.error || `The cloud document service returned an error (${response.status}).`);
+                error.status = response.status;
+                error.result = result;
+                throw error;
+            }
+            return result;
+        }
+
+        async function syncCloudDocument() {
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = null;
+            if (!CLOUD_API_ENDPOINT || cloudSyncInFlight || cloudSyncConflict || !localDocumentPendingSync) return;
+            cloudSyncInFlight = true;
+            const editSequence = documentEditSequence;
+            const documentData = captureDocument();
+            setDocumentSyncStatus('Saved here · syncing to cloud…', 'pending');
+
+            try {
+                let endpoint = getDocumentsEndpoint(cloudDocumentId);
+                let response;
+                if (cloudDocumentId) {
+                    response = await fetch(endpoint, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        cache: 'no-store',
+                        body: JSON.stringify({ ...documentData, expectedRevision: cloudRevision })
+                    });
+                } else {
+                    const creationKey = makeCloudCreationKey();
+                    try { writeLocalDocumentState(true); } catch { /* key is retained in memory for the retry */ }
+                    response = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        cache: 'no-store',
+                        body: JSON.stringify({ ...documentData, creationKey })
+                    });
+                }
+
+                let result;
+                try {
+                    result = await getJsonResponse(response);
+                } catch (error) {
+                    if (error.status === 409 && error.result?.document) {
+                        cloudSyncConflict = error.result.document;
+                        localDocumentPendingSync = true;
+                        try { writeLocalDocumentState(true); } catch { /* editor remains usable */ }
+                        setDocumentSyncStatus('A newer cloud revision exists. Your local edits are preserved; choose which copy to keep.', 'conflict');
+                        return;
+                    }
+                    throw error;
+                }
+
+                cloudDocumentId = result.id;
+                cloudRevision = Number(result.document?.revision) || cloudRevision + 1;
+                cloudCreationKey = null;
+                // A retried idempotent POST may return a document created from an
+                // earlier snapshot. Compare the response so edits made during that
+                // first request are not mistakenly marked as already synced.
+                localDocumentPendingSync = editSequence !== documentEditSequence
+                    || !documentContentMatches(documentData, result.document);
+                try { writeLocalDocumentState(localDocumentPendingSync); } catch { /* keep server save status visible */ }
+                updateDocumentUrl(cloudDocumentId);
+                if (localDocumentPendingSync) {
+                    setDocumentSyncStatus('Cloud saved · syncing the latest edits…', 'pending');
+                    scheduleCloudSave(0);
+                } else {
+                    setDocumentSyncStatus(`Cloud saved · revision ${cloudRevision}`, 'saved');
+                }
+            } catch (error) {
+                localDocumentPendingSync = true;
+                try { writeLocalDocumentState(true); } catch { /* localStorage may be unavailable */ }
+                setDocumentSyncStatus(navigator.onLine
+                    ? `Cloud save unavailable · changes are saved in this browser${error.status ? ` (${error.status})` : ''}`
+                    : 'Offline · changes are saved in this browser and will sync when you reconnect', 'offline');
+            } finally {
+                cloudSyncInFlight = false;
+                if (localDocumentPendingSync && !cloudSyncConflict && !cloudSyncTimer && navigator.onLine) {
+                    // Edits made during an in-flight request are sent after the current revision is known.
+                    if (documentEditSequence !== editSequence || cloudRetryRequestedWhileInFlight) {
+                        cloudRetryRequestedWhileInFlight = false;
+                        scheduleCloudSave(0);
+                    }
+                }
+            }
+        }
+
+        function applyCloudDocument(documentData) {
+            if (!documentData || documentData.schemaVersion !== DOCUMENT_SCHEMA_VERSION
+                || !Array.isArray(documentData.sections) || !documentData.styles) {
+                throw new Error('This cloud document has an unsupported format.');
+            }
+            const sections = documentData.sections.map(({ type, text }) => {
+                if (!Object.hasOwn(initialStyles, type) || typeof text !== 'string') {
+                    throw new Error('This cloud document contains an unsupported section.');
+                }
+                const element = document.createElement(type);
+                element.dataset.elementType = type;
+                element.contentEditable = 'plaintext-only';
+                element.textContent = text;
+                return element;
+            });
+
+            previewArea.replaceChildren(...sections);
+            currentStyles = JSON.parse(JSON.stringify(initialStyles));
+            for (const type of Object.keys(currentStyles)) {
+                const saved = documentData.styles[type];
+                if (!saved) continue;
+                if (googleFonts.includes(saved.fontFamily)) currentStyles[type].fontFamily = saved.fontFamily;
+                if (fontSizes.includes(saved.fontSize)) currentStyles[type].fontSize = saved.fontSize;
+                if (['400', '700'].includes(saved.fontWeight)) currentStyles[type].fontWeight = saved.fontWeight;
+                if (['normal', 'italic'].includes(saved.fontStyle)) currentStyles[type].fontStyle = saved.fontStyle;
+                if (['left', 'center', 'right', 'justify'].includes(saved.textAlign)) currentStyles[type].textAlign = saved.textAlign;
+                if (['1.1', '1.2', '1.3', '1.6'].includes(saved.lineHeight)) currentStyles[type].lineHeight = saved.lineHeight;
+                if (typeof saved.color === 'string' && /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(saved.color) && CSS.supports('color', saved.color)) {
+                    currentStyles[type].color = saved.color;
+                }
+            }
+
+            selectedElementInstance?.classList.remove('selected-element-instance-highlight');
+            selectedElementInstance = null;
+            selectedElementType = null;
+            applyAllInitialStyles();
+            updateGoogleFontsLink();
+            generateAndDisplayCss();
+            resetControls();
+            addContentEditableListeners();
+        }
+
+        async function loadCloudDocument(documentId) {
+            const response = await fetch(getDocumentsEndpoint(documentId), { cache: 'no-store' });
+            const result = await getJsonResponse(response);
+            if (localDocumentWasLoaded && cloudDocumentId !== documentId) {
+                try {
+                    localStorage.setItem(LOCAL_DRAFT_BACKUP_KEY, JSON.stringify({
+                        ...captureDocument(),
+                        cloudDocumentId,
+                        cloudRevision,
+                        cloudCreationKey,
+                        pendingSync: localDocumentPendingSync
+                    }));
+                    restoreBrowserDraftButton.hidden = false;
+                } catch { /* keep the current draft in memory if storage is full */ }
+            }
+            applyCloudDocument(result.document);
+            cloudDocumentId = result.id;
+            cloudRevision = Number(result.document.revision) || 1;
+            cloudCreationKey = null;
+            localDocumentPendingSync = false;
+            cloudSyncConflict = null;
+            writeLocalDocumentState(false);
+            setDocumentSyncStatus(`Cloud document loaded · revision ${cloudRevision}`, 'saved');
+        }
+
+        function restoreBrowserDraft() {
+            try {
+                const backup = JSON.parse(localStorage.getItem(LOCAL_DRAFT_BACKUP_KEY));
+                applyCloudDocument(backup);
+                cloudDocumentId = typeof backup.cloudDocumentId === 'string' ? backup.cloudDocumentId : null;
+                cloudRevision = Number.isSafeInteger(backup.cloudRevision) ? backup.cloudRevision : 0;
+                cloudCreationKey = typeof backup.cloudCreationKey === 'string' ? backup.cloudCreationKey : null;
+                localDocumentPendingSync = backup.pendingSync === true;
+                cloudSyncConflict = null;
+                writeLocalDocumentState(localDocumentPendingSync);
+                localStorage.removeItem(LOCAL_DRAFT_BACKUP_KEY);
+                const url = new URL(window.location.href);
+                if (cloudDocumentId) url.searchParams.set('document', cloudDocumentId);
+                else url.searchParams.delete('document');
+                window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+                restoreBrowserDraftButton.hidden = true;
+                setDocumentSyncStatus(localDocumentPendingSync
+                    ? 'Browser draft restored · waiting to sync'
+                    : 'Browser draft restored', localDocumentPendingSync ? 'pending' : 'idle');
+                if (localDocumentPendingSync) scheduleCloudSave(0);
+            } catch (error) {
+                setDocumentSyncStatus(error.message || 'The saved browser draft could not be restored', 'error');
+            }
+        }
+
+        async function initializeCloudDocument() {
+            if (!CLOUD_API_ENDPOINT) {
+                const requestedId = new URLSearchParams(window.location.search).get('document');
+                setDocumentSyncStatus(requestedId
+                    ? 'Cloud sync is not configured here · this browser copy is unchanged'
+                    : 'Saved in this browser · cloud sync is not configured', 'idle');
+                return;
+            }
+
+            const requestedId = new URLSearchParams(window.location.search).get('document');
+            const targetId = requestedId || cloudDocumentId;
+            if (!targetId) {
+                if (localDocumentPendingSync) {
+                    setDocumentSyncStatus('Unsynced browser changes found · sending them to the cloud…', 'pending');
+                    scheduleCloudSave(0);
+                    return;
+                }
+                setDocumentSyncStatus('Saved in this browser · edit to create a cloud copy', 'idle');
+                return;
+            }
+            if (!/^[A-Za-z0-9_-]{22}$/.test(targetId)) {
+                setDocumentSyncStatus('This cloud document link is invalid', 'error');
+                return;
+            }
+
+            if (localDocumentPendingSync && cloudDocumentId === targetId) {
+                setDocumentSyncStatus('Unsynced local edits found · sending them to the cloud…', 'pending');
+                scheduleCloudSave(0);
+                return;
+            }
+
+            if (localDocumentPendingSync && cloudDocumentId !== targetId) {
+                setDocumentSyncStatus('Opening the link · your unsynced browser draft will be kept for restoration', 'pending');
+            }
+
+            setDocumentSyncStatus('Loading cloud document…', 'pending');
+            try {
+                await loadCloudDocument(targetId);
+                updateDocumentUrl(targetId);
+            } catch (error) {
+                setDocumentSyncStatus(`${error.message} · the browser copy remains available`, 'error');
+            }
+        }
+
+        async function copyCloudDocumentLink() {
+            if (!cloudDocumentId || !CLOUD_API_ENDPOINT) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('document', cloudDocumentId);
+            try {
+                await navigator.clipboard.writeText(url.toString());
+                setDocumentSyncStatus('Cloud document link copied · anyone with it can view and edit', 'saved');
+            } catch {
+                setDocumentSyncStatus('Copy the cloud document link from the address bar', 'error');
+            }
+        }
+
+        function useCloudConflictVersion() {
+            if (!cloudSyncConflict) return;
+            try {
+                applyCloudDocument(cloudSyncConflict);
+                cloudRevision = Number(cloudSyncConflict.revision) || cloudRevision;
+                cloudSyncConflict = null;
+                localDocumentPendingSync = false;
+                writeLocalDocumentState(false);
+                setDocumentSyncStatus(`Cloud version loaded · revision ${cloudRevision}`, 'saved');
+            } catch (error) {
+                setDocumentSyncStatus(error.message, 'error');
+            }
+        }
+
+        function overwriteCloudConflictVersion() {
+            if (!cloudSyncConflict) return;
+            cloudRevision = Number(cloudSyncConflict.revision) || cloudRevision;
+            cloudSyncConflict = null;
+            localDocumentPendingSync = true;
+            documentEditSequence += 1;
+            try { writeLocalDocumentState(true); } catch { /* continue with in-memory edits */ }
+            setDocumentSyncStatus('Replacing the cloud revision with your local copy…', 'pending');
+            scheduleCloudSave(0);
+        }
 
         function saveState() {
-            const sections = Array.from(previewArea.children, element => ({
-                type: element.dataset.elementType,
-                text: element.innerText,
-            }));
+            documentEditSequence += 1;
+            if (CLOUD_API_ENDPOINT) localDocumentPendingSync = true;
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify({ sections, styles: currentStyles }));
+                writeLocalDocumentState(localDocumentPendingSync);
             } catch {
-                showStatusMessage('Changes could not be saved in this browser.');
+                if (!CLOUD_API_ENDPOINT) showStatusMessage('Changes could not be saved in this browser.');
+            }
+            if (CLOUD_API_ENDPOINT) {
+                setDocumentSyncStatus('Cloud sync in a moment…', 'pending');
+                scheduleCloudSave(500);
+            } else {
+                setDocumentSyncStatus('Saved in this browser · cloud sync is not configured', 'idle');
             }
         }
 
@@ -502,6 +885,11 @@
                 if (Array.isArray(state?.sections) && state.sections.every(section =>
                     section && Object.hasOwn(initialStyles, section.type) && typeof section.text === 'string'
                 )) {
+                    localDocumentWasLoaded = true;
+                    cloudDocumentId = typeof state.cloudDocumentId === 'string' ? state.cloudDocumentId : null;
+                    cloudRevision = Number.isSafeInteger(state.cloudRevision) && state.cloudRevision > 0 ? state.cloudRevision : 0;
+                    cloudCreationKey = typeof state.cloudCreationKey === 'string' ? state.cloudCreationKey : null;
+                    localDocumentPendingSync = state.pendingSync === true;
                     const sections = state.sections.map(({ type, text }) => {
                         const element = document.createElement(type);
                         element.dataset.elementType = type;
@@ -532,6 +920,12 @@
             generateAndDisplayCss();
             resetControls();
             addContentEditableListeners();
+            copyCloudDocumentLinkButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
+            try {
+                restoreBrowserDraftButton.hidden = !localStorage.getItem(LOCAL_DRAFT_BACKUP_KEY);
+            } catch {
+                restoreBrowserDraftButton.hidden = true;
+            }
         }
 
         function createControls(elementType) {
@@ -977,7 +1371,18 @@
             addH2Btn.addEventListener('click', () => addSection('h2'));
             addPBtn.addEventListener('click', () => addSection('p'));
             copyCssButton.addEventListener('click', copyCssToClipboard);
+            copyCloudDocumentLinkButton.addEventListener('click', copyCloudDocumentLink);
+            restoreBrowserDraftButton.addEventListener('click', restoreBrowserDraft);
+            loadCloudVersionButton.addEventListener('click', useCloudConflictVersion);
+            overwriteCloudVersionButton.addEventListener('click', overwriteCloudConflictVersion);
             loadState();
+            initializeCloudDocument();
+        });
+
+        window.addEventListener('online', () => {
+            if (!localDocumentPendingSync || cloudSyncConflict) return;
+            if (cloudSyncInFlight) cloudRetryRequestedWhileInFlight = true;
+            else scheduleCloudSave(0);
         });
 
     </script>

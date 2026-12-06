@@ -8,6 +8,12 @@
     },
     "api/presets.js": {
       "maxDuration": 10
+    },
+    "api/documents.js": {
+      "maxDuration": 10
+    },
+    "api/documents/[id].js": {
+      "maxDuration": 10
     }
   }
 }

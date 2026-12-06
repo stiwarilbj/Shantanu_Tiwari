@@ -42,7 +42,7 @@ Upload a photo and tune its conversion settings. Save recipes locally, or create
 
 ### [Google Docs Style Editor](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/google-docs-style-editor/)
 
-Add a heading or paragraph, then click it to set its font, color, and spacing. The preview and CSS update as you work, and the editor saves your changes in this browser.
+Add a heading or paragraph, then click it to set its font, color, and spacing. The preview and CSS update as you work, and edits save in this browser immediately. When the cloud API is configured, autosave syncs after a short pause; copy a document link to open it elsewhere, with revision checks to catch overlapping edits. See the [cloud autosave setup](docs/old-projects/google-docs-style-editor/CLOUD_AUTOSAVE_API.md) for deployment and limits.
 
 ### [Graphing Calculator](https://stiwarilbj.github.io/Shantanu_Tiwari/old-projects/graphing-calculator/)
 
