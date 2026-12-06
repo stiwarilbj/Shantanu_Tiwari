@@ -1,6 +1,6 @@
-// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v2.
+// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v3.
 const CONVERSION_API_VERSION = 1;
-const ALGORITHM_VERSION = 'ascii-ramp-v2';
+const ALGORITHM_VERSION = 'ascii-ramp-v3';
 const CHUNK_ROWS = 12;
 const MAX_OUTPUT_CHARACTERS = 1_000_000;
 const cancelledJobs = new Set();
@@ -420,57 +420,92 @@ function createSeededRandom(seed) {
 }
 
 async function applyDithering(data, width, height, algorithm, charRamp, ignoreWhite, whiteIndex, jobId, noiseSeed) {
-    const grayValues = new Float64Array(width * height);
     const rampLength = charRamp.length;
-    for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-            const i = (y * width + x) * 4;
-            grayValues[y * width + x] = grayscale(data[i], data[i + 1], data[i + 2]);
-        }
-        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 18 + 14 * y / height, 'Preparing dithering')) return null;
-    }
-
     const random = createSeededRandom(noiseSeed);
-    const addError = (x, y, error) => {
-        if (x >= 0 && x < width && y >= 0 && y < height) {
-            const index = y * width + x;
-            grayValues[index] = Math.max(0, Math.min(255, grayValues[index] + error));
-        }
+    const isErrorDiffusion = algorithm === 'floyd' || algorithm === 'atkinson';
+    const addRowError = (row, x, error) => {
+        if (row && x >= 0 && x < width) row[x] = Math.max(0, Math.min(255, row[x] + error));
     };
     const rows = new Array(height);
-    for (let y = 0; y < height; y++) {
-        let row = '';
-        for (let x = 0; x < width; x++) {
-            const oldGray = grayValues[y * width + x];
-            if (algorithm === 'floyd' || algorithm === 'atkinson') {
+
+    if (isErrorDiffusion) {
+        let currentRow = new Float32Array(width);
+        let nextRow = new Float32Array(width);
+        let twoRowsAhead = algorithm === 'atkinson' ? new Float32Array(width) : null;
+        const loadGrayRow = (row, y) => {
+            if (!row) return;
+            if (y >= height) {
+                row.fill(0);
+                return;
+            }
+            const rowOffset = y * width * 4;
+            for (let x = 0; x < width; x++) {
+                const pixelIndex = rowOffset + x * 4;
+                row[x] = grayscale(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
+            }
+        };
+        loadGrayRow(currentRow, 0);
+        loadGrayRow(nextRow, 1);
+        loadGrayRow(twoRowsAhead, 2);
+
+        for (let y = 0; y < height; y++) {
+            const direction = y % 2 === 0 ? 1 : -1;
+            const rowCharacters = new Array(width);
+            for (let step = 0; step < width; step++) {
+                const x = direction === 1 ? step : width - step - 1;
+                const oldGray = currentRow[x];
                 const closestIndex = closestCharIndex(oldGray, rampLength);
                 const newGray = (closestIndex + 0.5) * (255 / rampLength);
                 const error = oldGray - newGray;
-                row += ignoreWhite && closestIndex === whiteIndex && oldGray >= 250 ? ' ' : charRamp[closestIndex];
+                rowCharacters[x] = ignoreWhite && closestIndex === whiteIndex && oldGray >= 250 ? ' ' : charRamp[closestIndex];
+
                 if (algorithm === 'floyd') {
-                    addError(x + 1, y, error * 7 / 16);
-                    addError(x - 1, y + 1, error * 3 / 16);
-                    addError(x, y + 1, error * 5 / 16);
-                    addError(x + 1, y + 1, error * 1 / 16);
+                    addRowError(currentRow, x + direction, error * 7 / 16);
+                    addRowError(nextRow, x - direction, error * 3 / 16);
+                    addRowError(nextRow, x, error * 5 / 16);
+                    addRowError(nextRow, x + direction, error * 1 / 16);
                 } else {
-                    addError(x + 1, y, error * 1 / 8);
-                    addError(x + 2, y, error * 1 / 8);
-                    addError(x - 1, y + 1, error * 1 / 8);
-                    addError(x, y + 1, error * 1 / 8);
-                    addError(x + 1, y + 1, error * 1 / 8);
-                    addError(x, y + 2, error * 1 / 8);
+                    addRowError(currentRow, x + direction, error * 1 / 8);
+                    addRowError(currentRow, x + direction * 2, error * 1 / 8);
+                    addRowError(nextRow, x - direction, error * 1 / 8);
+                    addRowError(nextRow, x, error * 1 / 8);
+                    addRowError(nextRow, x + direction, error * 1 / 8);
+                    addRowError(twoRowsAhead, x, error * 1 / 8);
                 }
-            } else if (algorithm === 'noise') {
-                row += mapGrayToChar(oldGray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
+            }
+            rows[y] = rowCharacters.join('');
+
+            const recycledRow = currentRow;
+            currentRow = nextRow;
+            if (algorithm === 'atkinson') {
+                nextRow = twoRowsAhead;
+                twoRowsAhead = recycledRow;
+                loadGrayRow(twoRowsAhead, y + 3);
+            } else {
+                nextRow = recycledRow;
+                loadGrayRow(nextRow, y + 2);
+            }
+            if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 18 + 78 * y / height, 'Applying dithering')) return null;
+        }
+        return `${rows.join('\n')}\n`;
+    }
+
+    for (let y = 0; y < height; y++) {
+        let row = '';
+        for (let x = 0; x < width; x++) {
+            const pixelIndex = (y * width + x) * 4;
+            const gray = grayscale(data[pixelIndex], data[pixelIndex + 1], data[pixelIndex + 2]);
+            if (algorithm === 'noise') {
+                row += mapGrayToChar(gray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
             } else if (algorithm === 'ordered') {
                 const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
-                row += mapGrayToChar(oldGray + threshold, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(gray + threshold, charRamp, ignoreWhite, whiteIndex);
             } else {
-                row += mapGrayToChar(oldGray, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(gray, charRamp, ignoreWhite, whiteIndex);
             }
         }
         rows[y] = row;
-        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 32 + 64 * y / height, 'Applying dithering')) return null;
+        if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 18 + 78 * y / height, 'Applying dithering')) return null;
     }
     return `${rows.join('\n')}\n`;
 }

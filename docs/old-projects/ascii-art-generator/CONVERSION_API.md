@@ -10,7 +10,7 @@ Send a `process` message to `ascii-art-worker.js`. The normalized raster is an R
 worker.postMessage({
   type: 'process',
   apiVersion: 1,
-  algorithmVersion: 'ascii-ramp-v2',
+  algorithmVersion: 'ascii-ramp-v3',
   jobId: 42,
   normalizedImage: {
     format: 'rgba8',
@@ -52,7 +52,7 @@ Every response includes `apiVersion`, `algorithmVersion`, and `jobId`. `progress
 {
   type: 'complete',
   apiVersion: 1,
-  algorithmVersion: 'ascii-ramp-v2',
+  algorithmVersion: 'ascii-ramp-v3',
   jobId: 42,
   ascii: '...generated text...\n',
   output: { width: 120, height: 72, characters: 8640 },
@@ -63,8 +63,8 @@ Every response includes `apiVersion`, `algorithmVersion`, and `jobId`. `progress
 
 Other response types are `cancelled` and `error` (`message` contains the reason). Send `{ type: 'cancel', jobId }` to cancel a queued or active request. The worker replaces a queued request with a newer one.
 
-`ascii-ramp-v2` implements DoG with separable grayscale Gaussian blurs at σ=1 and σ=2, subtracts the blurred images by absolute difference, then thresholds the result. Its normalized kernels are cached by σ in the worker. The main-thread fallback uses the same kernels and thresholding so browsers without Worker support retain the same output.
+`ascii-ramp-v3` implements DoG with separable grayscale Gaussian blurs at σ=1 and σ=2, subtracts the blurred images by absolute difference, then thresholds the result. Its normalized kernels are cached by σ in the worker. The main-thread fallback uses the same kernels and thresholding so browsers without Worker support retain the same output. Floyd–Steinberg and Atkinson error diffusion use flat row buffers and alternate scan direction between rows.
 
 ## Reproducible recipes
 
-Use **Save recipe** and **Load recipe** in Advanced settings to export/import a small JSON recipe. It records `recipeVersion`, API and algorithm versions, all conversion settings, the exact character ramp, and the noise seed. An imported recipe is validated and normalized to supported UI values before it runs. The image itself is not included; select the same source image to reproduce the result. A recipe created for an unsupported API or algorithm version is rejected instead of silently producing a different conversion. Recipes created before the DoG implementation (`ascii-ramp-v1`) are rejected by this revision because the old version stored Sobel behavior under the DoG name.
+Use **Save recipe** and **Load recipe** in Advanced settings to export/import a small JSON recipe. It records `recipeVersion`, API and algorithm versions, all conversion settings, the exact character ramp, and the noise seed. An imported recipe is validated and normalized to supported UI values before it runs. The image itself is not included; select the same source image to reproduce the result. A recipe created for an unsupported API or algorithm version is rejected instead of silently producing a different conversion. Recipes from `ascii-ramp-v1` are rejected because that version used the DoG placeholder; `ascii-ramp-v2` recipes are rejected because that version used non-serpentine error diffusion.
