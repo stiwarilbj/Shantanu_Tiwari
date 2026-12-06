@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import {
   DOCUMENT_KEY_PREFIX,
   DOCUMENT_REVISION_KEY_PREFIX,
@@ -14,6 +15,15 @@ import {
 } from '../../lib/google-documents.js';
 
 export const config = jsonBodyConfig;
+
+function isCollaborationServiceRequest(request) {
+  const secret = process.env.GOOGLE_DOCS_COLLABORATION_SECRET;
+  const authorization = request.headers.authorization;
+  if (!secret || typeof authorization !== 'string') return false;
+  const expected = Buffer.from(`Bearer ${secret}`);
+  const supplied = Buffer.from(authorization);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
 
 const UPDATE_DOCUMENT_SCRIPT = `
 local raw = redis.call('GET', KEYS[1])
@@ -127,7 +137,8 @@ export default async function handler(request, response) {
     const services = getServices();
     if (!services) return sendJson(response, 503, { error: 'Cloud documents are not configured yet.' });
     const action = request.method === 'GET' ? 'read' : 'update';
-    if (!await checkRateLimit(services.limiters[action], getClientIdentifier(request), response)) return;
+    if (!isCollaborationServiceRequest(request)
+      && !await checkRateLimit(services.limiters[action], getClientIdentifier(request), response)) return;
 
     const key = `${DOCUMENT_KEY_PREFIX}${id}`;
     if (request.method === 'GET') {

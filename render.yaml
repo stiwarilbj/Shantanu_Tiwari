@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: google-docs-style-editor-collaboration
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm run collaboration
+    healthCheckPath: /healthz
+    envVars:
+      - key: GOOGLE_DOCS_API_ENDPOINT
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: GOOGLE_DOCS_COLLABORATION_SECRET
+        sync: false
+      - key: COLLABORATION_ALLOWED_ORIGINS
+        value: https://stiwarilbj.github.io

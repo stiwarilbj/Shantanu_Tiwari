@@ -11,6 +11,7 @@ The Google Docs Style Editor keeps its current document in `localStorage` and ca
 - `GET /api/shares/{token}` opens the read-only preview and its CSS copy/download controls.
 - `GET /api/documents/{id}/revisions` lists the latest saved checkpoints with their time and change summary.
 - `POST /api/documents/{id}/restore` restores a checkpoint as a new revision.
+- `GET /api/documents/{id}/collaboration-resolution` returns the current live-room generation; `POST` confirms the exact cloud revision selected to resolve a conflict and advances that generation.
 - `POST /api/validate-css` generates and validates the editor's CSS before export.
 - `POST /api/render-document` renders the validated document model as a fixed-page PDF or PNG download.
 - `POST /api/import-html` parses pasted or uploaded HTML into supported editor sections.
@@ -41,6 +42,21 @@ The document preview endpoint accepts `{ "format": "pdf", "document": { "schemaV
 Create requests send schema version 3 with sections shaped as `{ "id": "a17f03c95d21", "type": "h1", "text": "Title" }`, shared `styles`, and a `creationKey`. Formatted sections add a `runs` array with text and supported formatting values. Update requests send the same document fields plus `expectedRevision`. Restore requests send `{ "revision": 4, "expectedRevision": 7 }`. CSS validation sends schema version 3 with section text and optional formatting runs, plus populated h1/h2/p style settings. The server still accepts schema versions 1 and 2 and migrates them to version 3. The import endpoint accepts `{ "html": "<h1>Title</h1>" }` and returns the sanitized section model plus non-fatal cleanup warnings.
 
 Document IDs contain 128 bits of randomness and act as bearer links: anyone who has a link can read and edit that document. The API does not provide user accounts or access control. A link may be copied from the editor after the first cloud save. If a different cloud document is opened while there is a local draft, the editor keeps that draft in browser storage and offers a restore button.
+
+## Optional live collaboration
+
+The editor can join an optional Yjs room for the current cloud document. The Hocuspocus WebSocket service sends incremental text and style operations, merges concurrent edits through Yjs, and publishes collaborator names/colors through temporary awareness state. Each section keeps its stable 12-character ID. The service saves CRDT state to Upstash Redis and periodically writes a validated schema-3 snapshot to the existing document API using its expected-revision check; transient cloud failures retry automatically while the room state remains durable. The browser also caches live updates locally in a short debounce and flushes that cache when leaving the room or page. If someone edits the cloud document outside the room, the stale room cannot overwrite it: the service records the conflicting cloud snapshot, and the editor offers the existing load-cloud or replace-cloud choices after leaving the room. Choosing either version confirms its exact revision and advances the room generation; the next room load replaces stale CRDT state only if the cloud is still at that revision. Browsers compare their cached Yjs state to the generation before joining, so an old local cache cannot reintroduce the discarded room. Active peers in the previous generation are asked to leave and rejoin. If the cloud changes again first, the editor presents the newer conflict instead. Local editing and browser drafts remain available when live collaboration is not configured or the service is offline.
+
+The collaboration process is a separate, long-running Node service because GitHub Pages and Vercel functions do not provide a durable WebSocket room process. A Render blueprint is included in `render.yaml`; it starts `npm run collaboration` and checks `/healthz`. Set these service environment variables:
+
+- `GOOGLE_DOCS_API_ENDPOINT`: the deployed Vercel `/api/documents` collection URL.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: the same Upstash REST database used by the document API.
+- `GOOGLE_DOCS_COLLABORATION_SECRET`: a long random secret, configured on both the Vercel API and the collaboration service. The service sends it when reading cloud documents and writing revision-checked snapshots; the API uses it to distinguish trusted service traffic from browser requests.
+- `COLLABORATION_ALLOWED_ORIGINS`: optional comma-separated browser origins; the Project Lab GitHub Pages origin is allowed by default.
+
+After the service is deployed, copy its `wss://` URL into **Live collaboration → Collaboration server** in the editor. To make it prefilled for everyone, set the `google-docs-collaboration-endpoint` meta tag in `index.html` to that URL and publish the page. The selected endpoint and collaborator name are saved locally in each browser. A room requires an existing cloud document, opened from its `?document=...` link; the document ID is the bearer credential, so anyone with that editable link can join and make changes. There are no user accounts or per-person permissions.
+
+Run one collaboration service instance for a given room set. Upstash REST persists room state across restarts, but it does not broadcast updates between simultaneously running service instances; horizontal scaling needs a compatible Redis pub/sub extension or another shared room broker. Redis stores the Yjs room state until the key is replaced or deleted, and presence data is transient. Cloud snapshots continue to obey the document API's 256 KiB, 100-section, and 20,000-character-per-section limits.
 
 ## Deployment
 

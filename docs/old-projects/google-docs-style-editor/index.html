@@ -18,6 +18,11 @@
     <meta name="google-docs-template-endpoint" content="">
     <!-- Optional override; otherwise read-only links use the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-share-endpoint" content="">
+    <!-- Optional secure WebSocket endpoint for live collaboration (for example, wss://docs-collab.example.com). -->
+    <meta name="google-docs-collaboration-endpoint" content="">
+    <script type="importmap">
+      {"imports":{"yjs":"https://esm.sh/yjs@13.6.33","@hocuspocus/provider":"https://esm.sh/@hocuspocus/provider@4.9.0?external=yjs"}}
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -506,6 +511,25 @@
                         <button id="copyCloudDocumentLink" type="button" disabled class="rounded-md border border-blue-200 px-3 py-1.5 text-sm font-medium text-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Copy cloud link</button>
                         <button id="restoreBrowserDraft" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700" hidden>Restore browser draft</button>
                     </div>
+                    <section class="mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-3" aria-labelledby="liveCollaborationHeading">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 id="liveCollaborationHeading" class="text-sm font-semibold text-slate-800">Live collaboration</h3>
+                                <p class="mt-1 text-xs text-slate-600">Edit this saved document together in real time. Local editing stays available when you leave the room.</p>
+                            </div>
+                            <button id="toggleLiveCollaboration" type="button" disabled class="rounded-md bg-violet-700 px-3 py-2 text-sm font-medium text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50">Join live session</button>
+                        </div>
+                        <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+                            <label class="text-xs font-medium text-slate-600">Your name
+                                <input id="collaboratorName" type="text" maxlength="32" autocomplete="nickname" value="Guest" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800">
+                            </label>
+                            <label class="text-xs font-medium text-slate-600">Collaboration server URL
+                                <input id="collaborationEndpoint" type="url" inputmode="url" placeholder="wss://your-collaboration-server.example.com" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800">
+                            </label>
+                        </div>
+                        <p id="liveCollaborationStatus" class="mt-2 text-xs text-slate-600" role="status" aria-live="polite">Live editing is optional · configure a collaboration server to enable it</p>
+                        <ul id="liveCollaborators" class="mt-2 flex flex-wrap gap-2" aria-label="Collaborators in this document"></ul>
+                    </section>
                     <section class="mt-4 rounded-lg border border-blue-200 bg-blue-50/60 p-3" aria-labelledby="readOnlySharesHeading">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
@@ -613,6 +637,10 @@
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
         const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
         const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const COLLABORATION_WS_ENDPOINT = document.querySelector('meta[name="google-docs-collaboration-endpoint"]')?.content.trim() || '';
+        const COLLABORATION_ENDPOINT_KEY = `${STORAGE_KEY}.collaboration-endpoint`;
+        const COLLABORATION_NAME_KEY = `${STORAGE_KEY}.collaborator-name`;
+        const COLLABORATION_STATE_PREFIX = `${STORAGE_KEY}.collaboration-state.`;
         const SHARE_VIEWER_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-share-endpoint"]')?.content.trim() || '';
         const SHARE_VIEWER_ENDPOINT = (() => {
             try {
@@ -823,6 +851,11 @@
         const revisionHistoryStatus = document.getElementById('revisionHistoryStatus');
         const revisionHistoryList = document.getElementById('revisionHistoryList');
         const refreshRevisionHistoryButton = document.getElementById('refreshRevisionHistory');
+        const toggleLiveCollaborationButton = document.getElementById('toggleLiveCollaboration');
+        const liveCollaborationStatus = document.getElementById('liveCollaborationStatus');
+        const collaboratorNameInput = document.getElementById('collaboratorName');
+        const collaborationEndpointInput = document.getElementById('collaborationEndpoint');
+        const liveCollaboratorsList = document.getElementById('liveCollaborators');
 
         let cloudDocumentId = null;
         let cloudRevision = 0;
@@ -837,11 +870,24 @@
         let cloudSyncInFlight = false;
         let cloudRetryRequestedWhileInFlight = false;
         let cloudSyncConflict = null;
+        let liveConflictResolutionPending = false;
+        let cloudConflictRequiresLiveReset = false;
         let readOnlyShareCreationInFlight = false;
         let cssRevision = 0;
         let validatedCss = null;
         let validatedCssRevision = -1;
         let cssValidationInFlight = false;
+        let liveYjs = null;
+        let liveDocument = null;
+        let liveProvider = null;
+        let liveObserver = null;
+        let liveCollaborationStarting = false;
+        let liveCollaborationSynced = false;
+        let liveCloudConflict = null;
+        let liveRoomGeneration = 0;
+        let liveLocalStateTimer = null;
+        let liveStructureResetRequested = false;
+        const LIVE_EDITOR_ORIGIN = Object.freeze({ source: 'docs-style-editor' });
 
         function createSectionId() {
             const bytes = new Uint8Array(6);
@@ -1306,6 +1352,7 @@
                 const payload = await getStarterTemplateDocument(id, version);
                 const documentData = validateStarterTemplateDocument(payload.document);
                 applyCloudDocument(documentData);
+                liveStructureResetRequested = Boolean(liveProvider);
                 saveState();
                 setStarterTemplateStatus(`${template.name} v${version} copied into this document · ${CLOUD_API_ENDPOINT ? 'syncing to cloud' : 'saved in this browser'}.`);
             } catch (error) {
@@ -1362,6 +1409,7 @@
                 previewArea.replaceChildren(...sections);
                 generateAndDisplayCss();
                 resetControls();
+                liveStructureResetRequested = Boolean(liveProvider);
                 saveState();
                 addContentEditableListeners();
                 const warningText = result.warnings.length ? ` ${result.warnings.join(' ')}` : '';
@@ -1443,9 +1491,569 @@
                 cloudDocumentId,
                 cloudRevision,
                 cloudCreationKey,
-                pendingSync: pending
+                pendingSync: pending,
+                liveConflictResolutionPending,
+                cloudConflictRequiresLiveReset,
+                cloudSyncConflict
             }));
             localDocumentWasLoaded = true;
+        }
+
+        function getLiveDocumentTypes(doc = liveDocument) {
+            if (!doc) return null;
+            return {
+                order: doc.getArray('sectionOrder'),
+                sections: doc.getMap('sections'),
+                styles: doc.getMap('styles'),
+                metadata: doc.getMap('metadata')
+            };
+        }
+
+        function liveRunsFromText(yText) {
+            const runs = [];
+            for (const part of yText.toDelta()) {
+                if (typeof part.insert !== 'string' || !part.insert) continue;
+                const attributes = part.attributes || {};
+                const run = {
+                    ...(SECTION_ID_PATTERN.test(attributes.runId || '') ? { id: attributes.runId } : {}),
+                    text: part.insert,
+                    ...(typeof attributes.bold === 'boolean' ? { bold: attributes.bold } : {}),
+                    ...(typeof attributes.italic === 'boolean' ? { italic: attributes.italic } : {}),
+                    ...(typeof attributes.underline === 'boolean' ? { underline: attributes.underline } : {}),
+                    ...(typeof attributes.color === 'string' && /^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(attributes.color) ? { color: attributes.color } : {})
+                };
+                const previous = runs.at(-1);
+                if (previous && previous.id === run.id && previous.bold === run.bold && previous.italic === run.italic
+                    && previous.underline === run.underline && previous.color === run.color) previous.text += run.text;
+                else runs.push(run);
+            }
+            return runs;
+        }
+
+        function liveDocumentSnapshot(doc = liveDocument) {
+            const types = getLiveDocumentTypes(doc);
+            if (!types) return null;
+            const sections = [];
+            const seenSectionIds = new Set();
+            for (const id of types.order.toArray()) {
+                if (seenSectionIds.has(id)) continue;
+                seenSectionIds.add(id);
+                const stored = types.sections.get(id);
+                if (!(stored instanceof liveYjs.Map) || !SECTION_ID_PATTERN.test(id)) continue;
+                const type = stored.get('type');
+                const yText = stored.get('text');
+                if (!Object.hasOwn(initialStyles, type) || !(yText instanceof liveYjs.Text)) continue;
+                const runs = liveRunsFromText(yText);
+                const text = sectionTextFromRuns(runs);
+                const hasInlineFormatting = runs.some(run => run.bold !== undefined || run.italic !== undefined || run.underline !== undefined || run.color);
+                sections.push({ id, type, text, ...(hasInlineFormatting ? { runs } : {}) });
+            }
+            const styles = {};
+            for (const type of Object.keys(initialStyles)) {
+                const stored = types.styles.get(type);
+                const values = {};
+                for (const property of Object.keys(initialStyles[type])) {
+                    const value = stored instanceof liveYjs.Map ? stored.get(property) : undefined;
+                    values[property] = value === undefined ? initialStyles[type][property] : value;
+                }
+                styles[type] = values;
+            }
+            return { schemaVersion: DOCUMENT_SCHEMA_VERSION, sections, styles };
+        }
+
+        function liveSnapshotsMatch(left, right) {
+            if (!left || !right || !Array.isArray(left.sections) || !Array.isArray(right.sections)
+                || left.sections.length !== right.sections.length || !left.styles || !right.styles) return false;
+            const normalizedRuns = section => {
+                const runs = section.runs || [{ text: section.text }];
+                return runs.reduce((result, run) => {
+                    const normalized = {
+                        text: run.text,
+                        ...(typeof run.bold === 'boolean' ? { bold: run.bold } : {}),
+                        ...(typeof run.italic === 'boolean' ? { italic: run.italic } : {}),
+                        ...(typeof run.underline === 'boolean' ? { underline: run.underline } : {}),
+                        ...(typeof run.color === 'string' ? { color: run.color } : {})
+                    };
+                    const previous = result.at(-1);
+                    const sameStyle = previous && previous.bold === normalized.bold && previous.italic === normalized.italic
+                        && previous.underline === normalized.underline && previous.color === normalized.color;
+                    if (sameStyle) previous.text += normalized.text;
+                    else result.push(normalized);
+                    return result;
+                }, []);
+            };
+            const sectionsMatch = left.sections.every((section, index) => {
+                const other = right.sections[index];
+                return section.id === other?.id && section.type === other?.type && section.text === other?.text
+                    && JSON.stringify(normalizedRuns(section)) === JSON.stringify(normalizedRuns(other));
+            });
+            if (!sectionsMatch) return false;
+            return Object.keys(initialStyles).every(type => Object.keys(initialStyles[type]).every(property =>
+                left.styles[type]?.[property] === right.styles[type]?.[property]
+            ));
+        }
+
+        function liveAttributesForRun(run) {
+            return {
+                ...(run.bold === undefined ? {} : { bold: run.bold }),
+                ...(run.italic === undefined ? {} : { italic: run.italic }),
+                ...(run.underline === undefined ? {} : { underline: run.underline }),
+                ...(run.color ? { color: run.color } : {}),
+                ...(run.id && SECTION_ID_PATTERN.test(run.id) ? { runId: run.id } : {})
+            };
+        }
+
+        function updateSharedText(yText, runs, caretOffset = null) {
+            const nextText = sectionTextFromRuns(runs);
+            const previousText = yText.toString();
+            let prefix = 0;
+            const prefixLimit = Number.isFinite(caretOffset)
+                ? Math.min(previousText.length, nextText.length, Math.max(0, caretOffset))
+                : Math.min(previousText.length, nextText.length);
+            while (prefix < prefixLimit && previousText[prefix] === nextText[prefix]) prefix += 1;
+            let suffix = 0;
+            while (suffix < previousText.length - prefix && suffix < nextText.length - prefix
+                && previousText[previousText.length - 1 - suffix] === nextText[nextText.length - 1 - suffix]) suffix += 1;
+            const removeLength = previousText.length - prefix - suffix;
+            const insertText = nextText.slice(prefix, nextText.length - suffix);
+            if (removeLength) yText.delete(prefix, removeLength);
+            if (insertText) {
+                let offset = 0;
+                let insertRun = runs.find(run => {
+                    const contains = prefix >= offset && prefix < offset + run.text.length;
+                    offset += run.text.length;
+                    return contains;
+                });
+                yText.insert(prefix, insertText, liveAttributesForRun(insertRun || {}));
+            }
+
+            let index = 0;
+            for (const run of runs) {
+                const length = run.text.length;
+                if (length) {
+                    yText.format(index, length, {
+                        bold: run.bold ?? null,
+                        italic: run.italic ?? null,
+                        underline: run.underline ?? null,
+                        color: run.color || null,
+                        runId: run.id && SECTION_ID_PATTERN.test(run.id) ? run.id : null
+                    });
+                }
+                index += length;
+            }
+        }
+
+        function updateLiveDocumentFromEditor() {
+            if (!liveDocument || !liveYjs || !liveProvider) return;
+            const current = captureDocument();
+            const editSelection = captureEditorSelection();
+            const types = getLiveDocumentTypes();
+            liveDocument.transact(() => {
+                if (liveStructureResetRequested) {
+                    types.order.delete(0, types.order.length);
+                    for (const id of [...types.sections.keys()]) types.sections.delete(id);
+                    liveStructureResetRequested = false;
+                }
+                const ordered = new Set(types.order.toArray());
+                for (const section of current.sections) {
+                    let stored = types.sections.get(section.id);
+                    if (!(stored instanceof liveYjs.Map)) {
+                        stored = new liveYjs.Map();
+                        stored.set('id', section.id);
+                        stored.set('type', section.type);
+                        stored.set('text', new liveYjs.Text());
+                        types.sections.set(section.id, stored);
+                    }
+                    stored.set('type', section.type);
+                    const yText = stored.get('text');
+                    if (yText instanceof liveYjs.Text) {
+                        const caretOffset = editSelection?.sectionId === section.id ? editSelection.offset : null;
+                        updateSharedText(yText, section.runs || [{ text: section.text }], caretOffset);
+                    }
+                    if (!ordered.has(section.id)) {
+                        types.order.push([section.id]);
+                        ordered.add(section.id);
+                    }
+                }
+                for (const [type, style] of Object.entries(current.styles)) {
+                    let sharedStyle = types.styles.get(type);
+                    if (!(sharedStyle instanceof liveYjs.Map)) {
+                        sharedStyle = new liveYjs.Map();
+                        types.styles.set(type, sharedStyle);
+                    }
+                    for (const [property, value] of Object.entries(style)) {
+                        if (sharedStyle.get(property) !== value) sharedStyle.set(property, value);
+                    }
+                }
+            }, LIVE_EDITOR_ORIGIN);
+            persistLocalLiveState();
+        }
+
+        function removeLiveSection(sectionId) {
+            if (!liveDocument || !SECTION_ID_PATTERN.test(sectionId)) return;
+            const { order, sections } = getLiveDocumentTypes();
+            liveDocument.transact(() => {
+                sections.delete(sectionId);
+                for (let index = order.length - 1; index >= 0; index -= 1) {
+                    if (order.get(index) === sectionId) order.delete(index, 1);
+                }
+            }, LIVE_EDITOR_ORIGIN);
+            persistLocalLiveState();
+        }
+
+        function persistLocalLiveState({ immediate = false } = {}) {
+            if (liveLocalStateTimer) clearTimeout(liveLocalStateTimer);
+            liveLocalStateTimer = null;
+            if (!liveDocument || !liveYjs || !cloudDocumentId) return;
+            const write = () => {
+                liveLocalStateTimer = null;
+                if (!liveDocument || !liveYjs || !cloudDocumentId) return;
+                try {
+                    const update = liveYjs.encodeStateAsUpdate(liveDocument);
+                    let binary = '';
+                    for (const byte of update) binary += String.fromCharCode(byte);
+                    const stateKey = `${COLLABORATION_STATE_PREFIX}${cloudDocumentId}`;
+                    localStorage.setItem(stateKey, btoa(binary));
+                    localStorage.setItem(`${stateKey}.generation`, String(liveRoomGeneration));
+                } catch { /* keep the live session in memory if browser storage is unavailable or full */ }
+            };
+            if (immediate) {
+                write();
+                return;
+            }
+            liveLocalStateTimer = setTimeout(write, 250);
+        }
+
+        function captureEditorSelection() {
+            const selection = window.getSelection();
+            const element = selection?.anchorNode?.parentElement?.closest('[contenteditable="true"]');
+            if (!selection?.rangeCount || !element || !previewArea.contains(element)) return null;
+            const range = selection.getRangeAt(0).cloneRange();
+            range.selectNodeContents(element);
+            try { range.setEnd(selection.anchorNode, selection.anchorOffset); } catch { return null; }
+            return { sectionId: element.dataset.sectionId, offset: range.toString().length };
+        }
+
+        function restoreEditorSelection(saved) {
+            if (!saved) return;
+            const element = previewArea.querySelector(`[data-section-id="${CSS.escape(saved.sectionId)}"]`);
+            if (!element) return;
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            let remaining = saved.offset;
+            let node = walker.nextNode();
+            while (node) {
+                const length = node.nodeValue?.length || 0;
+                if (remaining <= length) {
+                    range.setStart(node, remaining);
+                    range.collapse(true);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    return;
+                }
+                remaining -= length;
+                node = walker.nextNode();
+            }
+            if (!element.firstChild) element.appendChild(document.createTextNode(''));
+            range.selectNodeContents(element);
+            range.collapse(false);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+
+        function renderLiveDocument() {
+            if (!liveDocument || !liveYjs) return;
+            const activeElement = document.activeElement?.closest?.('[contenteditable="true"]');
+            const preserveSelection = activeElement && previewArea.contains(activeElement) ? captureEditorSelection() : null;
+            const snapshot = liveDocumentSnapshot();
+            if (!snapshot) return;
+            const existing = new Map(Array.from(previewArea.children, element => [element.dataset.sectionId, element]));
+            const nextElements = snapshot.sections.map(section => {
+                let element = existing.get(section.id);
+                if (!element || element.dataset.elementType !== section.type) {
+                    element = document.createElement(section.type);
+                    element.dataset.elementType = section.type;
+                    element.dataset.sectionId = section.id;
+                    element.contentEditable = 'true';
+                }
+                const currentRuns = extractSectionRuns(element);
+                const expectedRuns = section.runs || [{ text: section.text }];
+                if (JSON.stringify(currentRuns) !== JSON.stringify(expectedRuns)) renderSectionRuns(element, section.runs, section.text);
+                applyInlineStylesToElement(element, snapshot.styles[section.type]);
+                return element;
+            });
+            for (const element of [...previewArea.children]) {
+                if (!snapshot.sections.some(section => section.id === element.dataset.sectionId)) element.remove();
+            }
+            nextElements.forEach((element, index) => {
+                const currentAtIndex = previewArea.children[index];
+                if (currentAtIndex !== element) previewArea.insertBefore(element, currentAtIndex || null);
+            });
+            for (const type of Object.keys(currentStyles)) currentStyles[type] = { ...snapshot.styles[type] };
+            selectedElementInstance = selectedElementInstance?.isConnected ? selectedElementInstance : null;
+            if (!selectedElementInstance) selectedElementType = null;
+            applyAllInitialStyles();
+            updateGoogleFontsLink();
+            generateAndDisplayCss();
+            if (selectedElementInstance) createControls(selectedElementInstance.dataset.elementType);
+            else resetControls();
+            addContentEditableListeners();
+            if (preserveSelection) restoreEditorSelection(preserveSelection);
+            try { writeLocalDocumentState(false); } catch { /* shared state remains available in memory */ }
+            refreshLiveCloudStatus();
+        }
+
+        function renderLiveCollaborators() {
+            liveCollaboratorsList.replaceChildren();
+            const states = liveProvider?.awareness?.getStates?.() || new Map();
+            for (const [clientId, state] of states) {
+                const name = typeof state?.user?.name === 'string' && state.user.name.trim() ? state.user.name.trim().slice(0, 32) : 'Guest';
+                const item = document.createElement('li');
+                item.className = 'inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white px-2.5 py-1 text-xs text-slate-700';
+                const dot = document.createElement('span');
+                dot.className = 'h-2 w-2 rounded-full';
+                dot.style.backgroundColor = typeof state?.user?.color === 'string' && /^#[0-9a-f]{6}$/i.test(state.user.color) ? state.user.color : '#8b5cf6';
+                const label = document.createElement('span');
+                label.textContent = `${name}${clientId === liveDocument?.clientID ? ' · you' : ''}`;
+                item.append(dot, label);
+                liveCollaboratorsList.appendChild(item);
+            }
+        }
+
+        function setLiveCollaborationStatus(message, state = 'idle') {
+            liveCollaborationStatus.textContent = message;
+            liveCollaborationStatus.classList.toggle('text-red-700', state === 'error' || state === 'conflict');
+            liveCollaborationStatus.classList.toggle('text-emerald-700', state === 'connected' || state === 'saved');
+            liveCollaborationStatus.classList.toggle('text-amber-700', state === 'connecting' || state === 'offline' || state === 'saving');
+        }
+
+        function refreshLiveCloudStatus() {
+            if (!liveDocument) return;
+            const metadata = getLiveDocumentTypes().metadata;
+            const revision = Number(metadata.get('cloudRevision')) || cloudRevision;
+            const conflictValue = metadata.get('cloudConflict');
+            if (typeof conflictValue === 'string') {
+                try { liveCloudConflict = JSON.parse(conflictValue); } catch { liveCloudConflict = null; }
+                if (liveCloudConflict?.document) {
+                    cloudSyncConflict = liveCloudConflict.document;
+                    cloudConflictRequiresLiveReset = true;
+                    localDocumentPendingSync = true;
+                    try { writeLocalDocumentState(true); } catch { /* keep the live copy available in memory */ }
+                }
+                setLiveCollaborationStatus('Live edits are shared, but the cloud document changed elsewhere · leave the room to resolve the conflict', 'conflict');
+                documentSyncStatus.textContent = 'Live room has a cloud revision conflict · your edits remain in the room';
+                documentSyncStatus.dataset.state = 'conflict';
+                return;
+            }
+            if (metadata.get('roomResetRequired') === true) {
+                cloudConflictRequiresLiveReset = true;
+                localDocumentPendingSync = true;
+                try { writeLocalDocumentState(true); } catch { /* keep the live copy available in memory */ }
+                setLiveCollaborationStatus('This room was reset elsewhere · leave and rejoin to continue', 'conflict');
+                documentSyncStatus.textContent = 'Live room changed after a cloud conflict · leave and rejoin to sync the selected version';
+                documentSyncStatus.dataset.state = 'conflict';
+                return;
+            }
+            liveCloudConflict = null;
+            if (Number.isSafeInteger(revision) && revision > 0) cloudRevision = revision;
+            const state = metadata.get('cloudSyncState');
+            if (state === 'saved') {
+                localDocumentPendingSync = false;
+                try { writeLocalDocumentState(false); } catch { /* cloud snapshot is already stored */ }
+                setLiveCollaborationStatus(`Connected · cloud saved at revision ${cloudRevision}`, 'saved');
+                documentSyncStatus.textContent = `Live collaboration · cloud saved at revision ${cloudRevision}`;
+                documentSyncStatus.dataset.state = 'saved';
+            } else if (state === 'offline') {
+                const error = metadata.get('cloudSyncError');
+                setLiveCollaborationStatus(typeof error === 'string' && error
+                    ? `Live edits remain saved in the room · cloud sync issue: ${error}`
+                    : 'Connected to the room · cloud sync is waiting, while live edits remain saved in the room', 'offline');
+                documentSyncStatus.textContent = 'Live room connected · cloud sync is waiting';
+                documentSyncStatus.dataset.state = 'offline';
+            } else if (liveCollaborationSynced) {
+                setLiveCollaborationStatus('Connected · sharing edits and syncing to cloud', 'connected');
+                documentSyncStatus.textContent = 'Live collaboration connected · sharing edits';
+                documentSyncStatus.dataset.state = 'saved';
+            }
+            updateReadOnlyShareControls();
+        }
+
+        function updateLiveCollaborationControls() {
+            const active = Boolean(liveProvider);
+            const endpoint = collaborationEndpointInput.value.trim() || COLLABORATION_WS_ENDPOINT;
+            toggleLiveCollaborationButton.disabled = liveCollaborationStarting || (!active && (!cloudDocumentId || localDocumentPendingSync || liveConflictResolutionPending || !endpoint));
+            toggleLiveCollaborationButton.textContent = active ? 'Leave live session' : 'Join live session';
+            collaborationEndpointInput.disabled = active || liveCollaborationStarting;
+            if (active) return;
+            if (!endpoint) setLiveCollaborationStatus('Live editing is optional · add a secure collaboration server URL to enable it');
+            else if (!CLOUD_API_ENDPOINT) setLiveCollaborationStatus('Cloud documents are not configured on this page');
+            else if (!cloudDocumentId) setLiveCollaborationStatus('Save this document to the cloud before starting a live session');
+            else if (liveConflictResolutionPending) setLiveCollaborationStatus('Finishing the previous room conflict resolution before joining again', 'connecting');
+            else if (localDocumentPendingSync) setLiveCollaborationStatus('Wait for the current cloud save to finish before joining');
+            else setLiveCollaborationStatus('Ready · live editing is optional and this document is saved in the cloud');
+        }
+
+        function validateCollaborationEndpoint(value) {
+            const endpoint = new URL(value);
+            if (endpoint.protocol === 'wss:') return endpoint.toString();
+            if (endpoint.protocol === 'ws:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)) return endpoint.toString();
+            throw new Error('Use a secure wss:// server URL (ws:// is only allowed for localhost).');
+        }
+
+        function collaborationColor(name) {
+            const colors = ['#6366f1', '#0ea5e9', '#14b8a6', '#f97316', '#ec4899', '#8b5cf6'];
+            let hash = 0;
+            for (const character of name) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+            return colors[hash % colors.length];
+        }
+
+        async function joinLiveCollaboration() {
+            if (liveCollaborationStarting || liveProvider) return;
+            if (!cloudDocumentId || localDocumentPendingSync || !CLOUD_API_ENDPOINT) {
+                updateLiveCollaborationControls();
+                return;
+            }
+            liveCollaborationStarting = true;
+            updateLiveCollaborationControls();
+            setLiveCollaborationStatus('Connecting to the shared document…', 'connecting');
+            try {
+                const endpoint = validateCollaborationEndpoint(collaborationEndpointInput.value.trim() || COLLABORATION_WS_ENDPOINT);
+                try { localStorage.setItem(COLLABORATION_ENDPOINT_KEY, endpoint); } catch { /* keep the configured URL for this session */ }
+                const name = (collaboratorNameInput.value.trim() || 'Guest').slice(0, 32);
+                collaboratorNameInput.value = name;
+                try { localStorage.setItem(COLLABORATION_NAME_KEY, name); } catch { /* keep the name for this session */ }
+                const roomInfoResponse = await fetch(getDocumentsEndpoint(cloudDocumentId, 'collaboration-resolution'), { cache: 'no-store' });
+                const roomInfo = await getJsonResponse(roomInfoResponse);
+                liveRoomGeneration = Number.isSafeInteger(roomInfo.roomGeneration) && roomInfo.roomGeneration >= 0
+                    ? roomInfo.roomGeneration : 0;
+                const Y = await import('yjs');
+                const { HocuspocusProvider } = await import('@hocuspocus/provider');
+                liveYjs = Y;
+                liveDocument = new Y.Doc();
+                let cachedState = null;
+                const cacheKey = `${COLLABORATION_STATE_PREFIX}${cloudDocumentId}`;
+                let cachedGeneration = null;
+                try {
+                    cachedState = localStorage.getItem(cacheKey);
+                    cachedGeneration = localStorage.getItem(`${cacheKey}.generation`);
+                } catch { /* server state remains available */ }
+                if (cachedState && cachedGeneration !== null && Number(cachedGeneration) === liveRoomGeneration) {
+                    try {
+                        const binary = atob(cachedState);
+                        Y.applyUpdate(liveDocument, Uint8Array.from(binary, character => character.charCodeAt(0)), 'local-cache');
+                    } catch {
+                        try {
+                            localStorage.removeItem(cacheKey);
+                            localStorage.removeItem(`${cacheKey}.generation`);
+                        } catch { /* ignore a bad optional cache */ }
+                    }
+                } else if (cachedState) {
+                    try {
+                        localStorage.removeItem(cacheKey);
+                        localStorage.removeItem(`${cacheKey}.generation`);
+                    } catch { /* the server copy remains available */ }
+                }
+                liveObserver = transaction => {
+                    if (transaction.origin === LIVE_EDITOR_ORIGIN) return;
+                    renderLiveDocument();
+                    persistLocalLiveState();
+                };
+                liveDocument.on('afterTransaction', liveObserver);
+                liveDocument.on('update', (update, origin) => {
+                    if (origin !== LIVE_EDITOR_ORIGIN) persistLocalLiveState();
+                });
+                liveProvider = new HocuspocusProvider({
+                    url: endpoint,
+                    name: cloudDocumentId,
+                    document: liveDocument,
+                    token: cloudDocumentId,
+                    flushDelay: 100,
+                    onStatus: ({ status }) => {
+                        if (!liveProvider) return;
+                        if (status === 'connected') setLiveCollaborationStatus('Connected · syncing shared edits…', 'connecting');
+                        else setLiveCollaborationStatus('Reconnecting to the shared document · local edits are kept on this device', 'offline');
+                    },
+                    onSynced: () => {
+                        liveCollaborationSynced = true;
+                        renderLiveDocument();
+                        refreshLiveCloudStatus();
+                        renderLiveCollaborators();
+                        updateLiveCollaborationControls();
+                    },
+                    onAwarenessChange: renderLiveCollaborators,
+                    onAuthenticationFailed: ({ reason }) => setLiveCollaborationStatus(reason || 'The collaboration server rejected this document link', 'error'),
+                    onMaxAttemptsFailed: () => setLiveCollaborationStatus('Could not reach the collaboration server · your local editor is still available', 'offline')
+                });
+                liveProvider.awareness.setLocalStateField('user', { name, color: collaborationColor(name) });
+                updateLiveCollaborationControls();
+                updateReadOnlyShareControls();
+            } catch (error) {
+                await leaveLiveCollaboration({ quiet: true });
+                setLiveCollaborationStatus(error.message || 'Live collaboration could not be started · your local editor is still available', 'error');
+            } finally {
+                liveCollaborationStarting = false;
+                updateLiveCollaborationControls();
+            }
+        }
+
+        async function leaveLiveCollaboration({ quiet = false } = {}) {
+            if (!liveProvider) return;
+            const provider = liveProvider;
+            const doc = liveDocument;
+            const metadata = getLiveDocumentTypes(doc)?.metadata;
+            persistLocalLiveState({ immediate: true });
+            try { provider.flushPendingUpdates?.(); } catch { /* continue leaving even if the socket is closed */ }
+            if (metadata && !liveCloudConflict) {
+                const deadline = Date.now() + 10000;
+                while (Date.now() < deadline && metadata.get('cloudSyncState') === 'saving') {
+                    await new Promise(resolve => setTimeout(resolve, 150));
+                }
+            }
+            liveCloudConflict = null;
+            const conflictValue = metadata?.get('cloudConflict');
+            const liveRoomNeedsReset = metadata?.get('roomResetRequired') === true;
+            if (typeof conflictValue === 'string') {
+                try { liveCloudConflict = JSON.parse(conflictValue); } catch { liveCloudConflict = null; }
+            }
+            if (!liveCloudConflict && liveRoomNeedsReset && cloudDocumentId) {
+                try {
+                    const currentResponse = await fetch(getDocumentsEndpoint(cloudDocumentId), { cache: 'no-store' });
+                    const current = await getJsonResponse(currentResponse);
+                    liveCloudConflict = { document: current.document, message: 'The live room was reset after a cloud conflict.' };
+                } catch { /* local CRDT edits remain cached for the next connection */ }
+            }
+            if (metadata && !liveCloudConflict) {
+                const revision = Number(metadata.get('cloudRevision'));
+                if (Number.isSafeInteger(revision) && revision > 0) cloudRevision = revision;
+            }
+            const liveSnapshot = liveDocumentSnapshot(doc);
+            let cloudBaseline = null;
+            try { cloudBaseline = JSON.parse(metadata?.get('cloudBaseline') || 'null'); } catch { /* schedule a safe revision-checked cloud save */ }
+            const liveChangesNeedCloudSave = !cloudBaseline || !liveSnapshotsMatch(liveSnapshot, cloudBaseline);
+            provider.destroy();
+            if (doc && liveObserver) doc.off('afterTransaction', liveObserver);
+            doc?.destroy();
+            liveProvider = null;
+            liveDocument = null;
+            liveYjs = null;
+            liveObserver = null;
+            liveCollaborationSynced = false;
+            localDocumentPendingSync = Boolean(liveCloudConflict || liveRoomNeedsReset || liveChangesNeedCloudSave);
+            cloudConflictRequiresLiveReset = Boolean(liveCloudConflict?.document || liveRoomNeedsReset);
+            cloudSyncConflict = liveCloudConflict?.document || null;
+            try { writeLocalDocumentState(localDocumentPendingSync); } catch { /* keep the edited document in the DOM */ }
+            if (liveCloudConflict?.document) {
+                setDocumentSyncStatus('The cloud changed outside this live room · both copies are preserved; choose which version to keep', 'conflict');
+                setLiveCollaborationStatus('Left the live session · resolve the cloud version conflict below', 'conflict');
+            } else {
+                setDocumentSyncStatus(localDocumentPendingSync ? 'Local changes saved · syncing to cloud…' : `Cloud saved · revision ${cloudRevision}`, localDocumentPendingSync ? 'pending' : 'saved');
+                if (localDocumentPendingSync) scheduleCloudSave(0);
+                if (!quiet) setLiveCollaborationStatus('Live session ended · this document is back to single-user editing', 'idle');
+            }
+            updateLiveCollaborationControls();
+            updateReadOnlyShareControls();
         }
 
         function setDocumentSyncStatus(message, state = 'idle') {
@@ -1455,20 +2063,23 @@
             documentSyncStatus.classList.toggle('text-emerald-700', state === 'saved');
             documentSyncStatus.classList.toggle('text-amber-700', state === 'pending' || state === 'offline');
             copyCloudDocumentLinkButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
-            toggleRevisionHistoryButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
-            documentConflictActions.hidden = !cloudSyncConflict;
+            toggleRevisionHistoryButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId || Boolean(liveProvider);
+            documentConflictActions.hidden = Boolean(liveProvider) || !cloudSyncConflict;
+            updateLiveCollaborationControls();
             updateReadOnlyShareControls();
         }
 
         function updateReadOnlyShareControls() {
             const available = Boolean(CLOUD_API_ENDPOINT && SHARE_VIEWER_ENDPOINT && cloudDocumentId);
-            const canCreate = available && !localDocumentPendingSync && !cloudSyncInFlight && !cloudSyncConflict && !readOnlyShareCreationInFlight;
+            const canCreate = available && !liveProvider && !localDocumentPendingSync && !cloudSyncInFlight && !cloudSyncConflict && !readOnlyShareCreationInFlight;
             createReadOnlyShareButton.disabled = !canCreate;
-            refreshReadOnlySharesButton.disabled = !available;
+            refreshReadOnlySharesButton.disabled = !available || Boolean(liveProvider);
             if (!CLOUD_API_ENDPOINT || !SHARE_VIEWER_ENDPOINT) {
                 readOnlyShareStatus.textContent = 'Configure the cloud document and share endpoints to enable read-only links';
             } else if (!cloudDocumentId) {
                 readOnlyShareStatus.textContent = 'Save this document to the cloud to create a read-only link';
+            } else if (liveProvider) {
+                readOnlyShareStatus.textContent = 'End the live session before creating or refreshing a saved snapshot link';
             } else if (localDocumentPendingSync || cloudSyncInFlight || cloudSyncConflict) {
                 readOnlyShareStatus.textContent = 'Wait for cloud sync to finish before sharing a snapshot';
             }
@@ -1486,6 +2097,45 @@
             return base;
         }
 
+        async function confirmLiveConflictResolution(revision) {
+            if (!liveConflictResolutionPending || !cloudDocumentId || !CLOUD_API_ENDPOINT) return true;
+            try {
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'collaboration-resolution'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: JSON.stringify({ revision })
+                });
+                await getJsonResponse(response);
+                liveConflictResolutionPending = false;
+                cloudConflictRequiresLiveReset = false;
+                try {
+                    const cacheKey = `${COLLABORATION_STATE_PREFIX}${cloudDocumentId}`;
+                    localStorage.removeItem(cacheKey);
+                    localStorage.removeItem(`${cacheKey}.generation`);
+                } catch { /* the collaboration generation also invalidates this cache on other devices */ }
+                try { writeLocalDocumentState(localDocumentPendingSync); } catch { /* the resolution marker is already durable */ }
+                updateLiveCollaborationControls();
+                return true;
+            } catch (error) {
+                if (error.status === 409) {
+                    liveConflictResolutionPending = false;
+                    try {
+                        const currentResponse = await fetch(getDocumentsEndpoint(cloudDocumentId), { cache: 'no-store' });
+                        const current = await getJsonResponse(currentResponse);
+                        cloudSyncConflict = current.document;
+                        localDocumentPendingSync = true;
+                        cloudConflictRequiresLiveReset = true;
+                        try { writeLocalDocumentState(true); } catch { /* preserve the editor copy in memory */ }
+                        setDocumentSyncStatus('The cloud changed again while resolving the live room · both copies are preserved; choose a version again', 'conflict');
+                        return false;
+                    } catch { /* keep the local document and let the user retry when online */ }
+                }
+                setDocumentSyncStatus(`Cloud version saved · live room reset is waiting for a connection${error.message ? ` (${error.message})` : ''}`, 'offline');
+                return false;
+            }
+        }
+
         function makeCloudCreationKey() {
             if (typeof cloudCreationKey === 'string' && /^[A-Za-z0-9_-]{22}$/.test(cloudCreationKey)) return cloudCreationKey;
             const bytes = new Uint8Array(16);
@@ -1498,7 +2148,7 @@
         }
 
         function scheduleCloudSave(delay = 500) {
-            if (!CLOUD_API_ENDPOINT || cloudSyncConflict) return;
+            if (!CLOUD_API_ENDPOINT || cloudSyncConflict || liveProvider) return;
             clearTimeout(cloudSyncTimer);
             cloudSyncTimer = setTimeout(syncCloudDocument, delay);
         }
@@ -1524,7 +2174,7 @@
         async function syncCloudDocument() {
             clearTimeout(cloudSyncTimer);
             cloudSyncTimer = null;
-            if (!CLOUD_API_ENDPOINT || cloudSyncInFlight || cloudSyncConflict || !localDocumentPendingSync) return;
+            if (!CLOUD_API_ENDPOINT || cloudSyncInFlight || cloudSyncConflict || liveProvider || !localDocumentPendingSync) return;
             cloudSyncInFlight = true;
             const editSequence = documentEditSequence;
             const documentData = captureDocument();
@@ -1558,6 +2208,8 @@
                     if (error.status === 409 && error.result?.document) {
                         cloudSyncConflict = error.result.document;
                         localDocumentPendingSync = true;
+                        cloudConflictRequiresLiveReset = liveConflictResolutionPending || cloudConflictRequiresLiveReset;
+                        liveConflictResolutionPending = false;
                         try { writeLocalDocumentState(true); } catch { /* editor remains usable */ }
                         setDocumentSyncStatus('A newer cloud revision exists. Your local edits are preserved; choose which copy to keep.', 'conflict');
                         return;
@@ -1580,6 +2232,7 @@
                     scheduleCloudSave(0);
                 } else {
                     setDocumentSyncStatus(`Cloud saved · revision ${cloudRevision}`, 'saved');
+                    if (liveConflictResolutionPending) await confirmLiveConflictResolution(cloudRevision);
                 }
             } catch (error) {
                 localDocumentPendingSync = true;
@@ -1648,6 +2301,9 @@
         async function loadCloudDocument(documentId) {
             const response = await fetch(getDocumentsEndpoint(documentId), { cache: 'no-store' });
             const result = await getJsonResponse(response);
+            const preserveResolutionPending = cloudDocumentId === documentId && liveConflictResolutionPending;
+            const preserveLiveConflict = cloudDocumentId === documentId && cloudConflictRequiresLiveReset;
+            const preserveConflict = cloudDocumentId === documentId && cloudSyncConflict;
             if (localDocumentWasLoaded && cloudDocumentId !== documentId) {
                 try {
                     localStorage.setItem(LOCAL_DRAFT_BACKUP_KEY, JSON.stringify({
@@ -1655,10 +2311,23 @@
                         cloudDocumentId,
                         cloudRevision,
                         cloudCreationKey,
-                        pendingSync: localDocumentPendingSync
+                        pendingSync: localDocumentPendingSync,
+                        liveConflictResolutionPending,
+                        cloudConflictRequiresLiveReset,
+                        cloudSyncConflict
                     }));
                     restoreBrowserDraftButton.hidden = false;
                 } catch { /* keep the current draft in memory if storage is full */ }
+            }
+            if (preserveConflict) {
+                cloudSyncConflict = result.document;
+                cloudRevision = Number(result.document.revision) || cloudRevision;
+                localDocumentPendingSync = true;
+                liveConflictResolutionPending = preserveResolutionPending;
+                cloudConflictRequiresLiveReset = preserveLiveConflict;
+                writeLocalDocumentState(true);
+                setDocumentSyncStatus('A newer cloud revision exists · your local copy is preserved; choose which version to keep', 'conflict');
+                return;
             }
             applyCloudDocument(result.document);
             cloudDocumentId = result.id;
@@ -1666,6 +2335,8 @@
             cloudCreationKey = null;
             localDocumentPendingSync = result.document.schemaVersion !== DOCUMENT_SCHEMA_VERSION;
             cloudSyncConflict = null;
+            liveConflictResolutionPending = preserveResolutionPending;
+            cloudConflictRequiresLiveReset = preserveLiveConflict;
             writeLocalDocumentState(localDocumentPendingSync);
             setDocumentSyncStatus(localDocumentPendingSync
                 ? 'Cloud document loaded · saving stable section ids…'
@@ -1680,8 +2351,13 @@
                 cloudDocumentId = typeof backup.cloudDocumentId === 'string' ? backup.cloudDocumentId : null;
                 cloudRevision = Number.isSafeInteger(backup.cloudRevision) ? backup.cloudRevision : 0;
                 cloudCreationKey = typeof backup.cloudCreationKey === 'string' ? backup.cloudCreationKey : null;
-                localDocumentPendingSync = backup.pendingSync === true
+                cloudSyncConflict = backup.cloudSyncConflict && [1, 2, DOCUMENT_SCHEMA_VERSION].includes(backup.cloudSyncConflict.schemaVersion)
+                    && Array.isArray(backup.cloudSyncConflict.sections) && backup.cloudSyncConflict.styles
+                    ? backup.cloudSyncConflict : null;
+                localDocumentPendingSync = backup.pendingSync === true || Boolean(cloudSyncConflict)
                     || Boolean(cloudDocumentId && backup.schemaVersion !== DOCUMENT_SCHEMA_VERSION);
+                liveConflictResolutionPending = backup.liveConflictResolutionPending === true;
+                cloudConflictRequiresLiveReset = backup.cloudConflictRequiresLiveReset === true;
                 cloudSyncConflict = null;
                 writeLocalDocumentState(localDocumentPendingSync);
                 localStorage.removeItem(LOCAL_DRAFT_BACKUP_KEY);
@@ -1690,10 +2366,12 @@
                 else url.searchParams.delete('document');
                 window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
                 restoreBrowserDraftButton.hidden = true;
-                setDocumentSyncStatus(localDocumentPendingSync
+                setDocumentSyncStatus(cloudSyncConflict
+                    ? 'A newer cloud revision exists · your local copy is preserved; choose which version to keep'
+                    : localDocumentPendingSync
                     ? 'Browser draft restored · waiting to sync'
-                    : 'Browser draft restored', localDocumentPendingSync ? 'pending' : 'idle');
-                if (localDocumentPendingSync) scheduleCloudSave(0);
+                    : 'Browser draft restored', cloudSyncConflict ? 'conflict' : localDocumentPendingSync ? 'pending' : 'idle');
+                if (localDocumentPendingSync && !cloudSyncConflict) scheduleCloudSave(0);
             } catch (error) {
                 setDocumentSyncStatus(error.message || 'The saved browser draft could not be restored', 'error');
             }
@@ -1744,7 +2422,7 @@
         }
 
         async function copyCloudDocumentLink() {
-            if (!cloudDocumentId || !CLOUD_API_ENDPOINT) return;
+            if (!cloudDocumentId || !CLOUD_API_ENDPOINT || liveProvider) return;
             const url = new URL(window.location.href);
             url.searchParams.set('document', cloudDocumentId);
             try {
@@ -1911,7 +2589,7 @@
         }
 
         async function restoreDocumentRevision(sourceRevision) {
-            if (!cloudDocumentId || cloudSyncInFlight) return;
+            if (!cloudDocumentId || cloudSyncInFlight || liveProvider) return;
             if (localDocumentPendingSync) {
                 revisionHistoryStatus.textContent = 'Save your pending edits before restoring a revision.';
                 return;
@@ -1965,18 +2643,23 @@
             }
         }
 
-        function useCloudConflictVersion() {
+        async function useCloudConflictVersion() {
             if (!cloudSyncConflict) return;
             try {
+                const requiresLiveReset = cloudConflictRequiresLiveReset;
+                const chosenRevision = Number(cloudSyncConflict.revision) || cloudRevision;
                 applyCloudDocument(cloudSyncConflict);
-                cloudRevision = Number(cloudSyncConflict.revision) || cloudRevision;
+                cloudRevision = chosenRevision;
                 localDocumentPendingSync = cloudSyncConflict.schemaVersion !== DOCUMENT_SCHEMA_VERSION;
                 cloudSyncConflict = null;
+                cloudConflictRequiresLiveReset = requiresLiveReset;
+                liveConflictResolutionPending = requiresLiveReset;
                 writeLocalDocumentState(localDocumentPendingSync);
                 setDocumentSyncStatus(localDocumentPendingSync
                     ? 'Cloud version loaded · saving stable section ids…'
                     : `Cloud version loaded · revision ${cloudRevision}`, localDocumentPendingSync ? 'pending' : 'saved');
                 if (localDocumentPendingSync) scheduleCloudSave(0);
+                else await confirmLiveConflictResolution(chosenRevision);
             } catch (error) {
                 setDocumentSyncStatus(error.message, 'error');
             }
@@ -1984,9 +2667,12 @@
 
         function overwriteCloudConflictVersion() {
             if (!cloudSyncConflict) return;
+            const requiresLiveReset = cloudConflictRequiresLiveReset;
             cloudRevision = Number(cloudSyncConflict.revision) || cloudRevision;
             cloudSyncConflict = null;
             localDocumentPendingSync = true;
+            cloudConflictRequiresLiveReset = requiresLiveReset;
+            liveConflictResolutionPending = requiresLiveReset;
             documentEditSequence += 1;
             try { writeLocalDocumentState(true); } catch { /* continue with in-memory edits */ }
             setDocumentSyncStatus('Replacing the cloud revision with your local copy…', 'pending');
@@ -1995,6 +2681,15 @@
 
         function saveState() {
             documentEditSequence += 1;
+            if (liveProvider) {
+                updateLiveDocumentFromEditor();
+                localDocumentPendingSync = false;
+                try { writeLocalDocumentState(false); } catch { /* the shared Yjs update remains in memory */ }
+                setDocumentSyncStatus('Live collaboration connected · sharing edits', 'saved');
+                updateLiveCollaborationControls();
+                updateReadOnlyShareControls();
+                return;
+            }
             if (CLOUD_API_ENDPOINT) localDocumentPendingSync = true;
             try {
                 writeLocalDocumentState(localDocumentPendingSync);
@@ -2022,8 +2717,13 @@
                     cloudDocumentId = typeof state.cloudDocumentId === 'string' ? state.cloudDocumentId : null;
                     cloudRevision = Number.isSafeInteger(state.cloudRevision) && state.cloudRevision > 0 ? state.cloudRevision : 0;
                     cloudCreationKey = typeof state.cloudCreationKey === 'string' ? state.cloudCreationKey : null;
-                    localDocumentPendingSync = state.pendingSync === true
+                    cloudSyncConflict = state.cloudSyncConflict && [1, 2, DOCUMENT_SCHEMA_VERSION].includes(state.cloudSyncConflict.schemaVersion)
+                        && Array.isArray(state.cloudSyncConflict.sections) && state.cloudSyncConflict.styles
+                        ? state.cloudSyncConflict : null;
+                    localDocumentPendingSync = state.pendingSync === true || Boolean(cloudSyncConflict)
                         || Boolean(cloudDocumentId && state.schemaVersion !== DOCUMENT_SCHEMA_VERSION);
+                    liveConflictResolutionPending = state.liveConflictResolutionPending === true;
+                    cloudConflictRequiresLiveReset = state.cloudConflictRequiresLiveReset === true;
                     const usedIds = new Set();
                     const sections = state.sections.map(({ id, type, text, runs }) => {
                         const element = document.createElement(type);
@@ -2386,6 +3086,7 @@
 
         function deleteSelectedSection() {
             if (!selectedElementInstance) return;
+            removeLiveSection(selectedElementInstance.dataset.sectionId);
             selectedElementInstance.remove();
             selectedElementInstance = null;
             selectedElementType = null;
@@ -2756,6 +3457,10 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            try {
+                collaborationEndpointInput.value = localStorage.getItem(COLLABORATION_ENDPOINT_KEY) || COLLABORATION_WS_ENDPOINT;
+                collaboratorNameInput.value = localStorage.getItem(COLLABORATION_NAME_KEY) || 'Guest';
+            } catch { collaborationEndpointInput.value = COLLABORATION_WS_ENDPOINT; }
             previewArea.addEventListener('click', handlePreviewClick);
             addH1Btn.addEventListener('click', () => addSection('h1'));
             addH2Btn.addEventListener('click', () => addSection('h2'));
@@ -2792,6 +3497,13 @@
                 setCssValidationStatus('Validate the current CSS before copying it', true);
             });
             copyCloudDocumentLinkButton.addEventListener('click', copyCloudDocumentLink);
+            toggleLiveCollaborationButton.addEventListener('click', () => liveProvider ? leaveLiveCollaboration() : joinLiveCollaboration());
+            collaborationEndpointInput.addEventListener('input', updateLiveCollaborationControls);
+            collaboratorNameInput.addEventListener('input', () => {
+                const name = (collaboratorNameInput.value.trim() || 'Guest').slice(0, 32);
+                try { localStorage.setItem(COLLABORATION_NAME_KEY, name); } catch { /* name remains in this session */ }
+                liveProvider?.awareness?.setLocalStateField('user', { name, color: collaborationColor(name) });
+            });
             createReadOnlyShareButton.addEventListener('click', createReadOnlyShare);
             copyReadOnlyShareButton.addEventListener('click', copyReadOnlyShare);
             refreshReadOnlySharesButton.addEventListener('click', loadReadOnlyShares);
@@ -2806,21 +3518,32 @@
             });
             refreshRevisionHistoryButton.addEventListener('click', loadRevisionHistory);
             loadState();
+            updateLiveCollaborationControls();
             loadStarterTemplateCatalog();
             initializeCloudDocument().finally(() => {
                 cloudDocumentInitializationComplete = true;
                 updateStarterTemplateSelection();
                 updateReadOnlyShareControls();
+                updateLiveCollaborationControls();
                 if (cloudDocumentId) loadReadOnlyShares();
+                if (liveConflictResolutionPending && cloudDocumentId && !localDocumentPendingSync) {
+                    confirmLiveConflictResolution(cloudRevision);
+                }
             });
             initializeFontCatalog();
         });
 
         window.addEventListener('online', () => {
-            if (!localDocumentPendingSync || cloudSyncConflict) return;
+            if (cloudSyncConflict) return;
+            if (!localDocumentPendingSync) {
+                if (liveConflictResolutionPending && cloudDocumentId) confirmLiveConflictResolution(cloudRevision);
+                return;
+            }
             if (cloudSyncInFlight) cloudRetryRequestedWhileInFlight = true;
             else scheduleCloudSave(0);
         });
+
+        window.addEventListener('pagehide', () => persistLocalLiveState({ immediate: true }));
 
     </script>
 
