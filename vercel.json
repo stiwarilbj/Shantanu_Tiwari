@@ -22,6 +22,9 @@
     "api/documents/[id].js": {
       "maxDuration": 10
     },
+    "api/documents/[id]/shares.js": {
+      "maxDuration": 10
+    },
     "api/documents/[id]/revisions.js": {
       "maxDuration": 10
     },
@@ -39,6 +42,9 @@
     },
     "api/fonts/refresh.js": {
       "maxDuration": 30
+    },
+    "api/shares/[token].js": {
+      "maxDuration": 10
     }
   },
   "crons": [

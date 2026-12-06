@@ -16,6 +16,8 @@
     <meta name="google-docs-import-endpoint" content="">
     <!-- Optional override; otherwise versioned starter templates use the same Vercel deployment as cloud autosave. -->
     <meta name="google-docs-template-endpoint" content="">
+    <!-- Optional override; otherwise read-only links use the same Vercel deployment as cloud autosave. -->
+    <meta name="google-docs-share-endpoint" content="">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       @font-face {
@@ -504,6 +506,37 @@
                         <button id="copyCloudDocumentLink" type="button" disabled class="rounded-md border border-blue-200 px-3 py-1.5 text-sm font-medium text-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Copy cloud link</button>
                         <button id="restoreBrowserDraft" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700" hidden>Restore browser draft</button>
                     </div>
+                    <section class="mt-4 rounded-lg border border-blue-200 bg-blue-50/60 p-3" aria-labelledby="readOnlySharesHeading">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 id="readOnlySharesHeading" class="text-sm font-semibold text-slate-800">Read-only share links</h3>
+                                <p class="mt-1 text-xs text-slate-600">Share a saved snapshot that recipients can preview and export, but not edit</p>
+                            </div>
+                            <div class="flex flex-wrap items-end gap-2">
+                                <label class="text-xs font-medium text-slate-600">Expires
+                                    <select id="shareExpiration" class="mt-1 block rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-800">
+                                        <option value="0">Never</option>
+                                        <option value="1">In 1 day</option>
+                                        <option value="7" selected>In 7 days</option>
+                                        <option value="30">In 30 days</option>
+                                        <option value="90">In 90 days</option>
+                                    </select>
+                                </label>
+                                <button id="createReadOnlyShare" type="button" disabled class="rounded-md bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Create link</button>
+                            </div>
+                        </div>
+                        <p id="readOnlyShareStatus" class="mt-2 text-xs text-slate-600" role="status" aria-live="polite">Save this document to the cloud to create a read-only link</p>
+                        <div id="newReadOnlyShare" class="mt-3 flex flex-wrap gap-2" hidden>
+                            <label for="newReadOnlyShareUrl" class="sr-only">New read-only share URL</label>
+                            <input id="newReadOnlyShareUrl" type="url" readonly class="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700">
+                            <button id="copyReadOnlyShare" type="button" class="rounded-md border border-blue-300 bg-white px-3 py-1.5 text-xs font-medium text-blue-700">Copy link</button>
+                        </div>
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-xs font-medium text-slate-600">Active links</p>
+                            <button id="refreshReadOnlyShares" type="button" disabled class="text-xs font-medium text-blue-700 underline disabled:cursor-not-allowed disabled:opacity-50">Refresh</button>
+                        </div>
+                        <ul id="readOnlyShareList" class="mt-2 space-y-2"></ul>
+                    </section>
                     <div id="documentConflictActions" class="mt-3 flex flex-wrap gap-2" hidden>
                         <button id="loadCloudVersion" type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700">Use cloud version</button>
                         <button id="overwriteCloudVersion" type="button" class="rounded-md border border-blue-300 px-3 py-1.5 text-sm font-medium text-blue-700">Replace cloud version with this copy</button>
@@ -580,6 +613,20 @@
         const STORAGE_KEY = 'project-lab.google-docs-style-editor.v1';
         const LOCAL_DRAFT_BACKUP_KEY = `${STORAGE_KEY}.draft-backup`;
         const CLOUD_API_ENDPOINT = document.querySelector('meta[name="google-docs-api-endpoint"]')?.content.trim() || '';
+        const SHARE_VIEWER_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-share-endpoint"]')?.content.trim() || '';
+        const SHARE_VIEWER_ENDPOINT = (() => {
+            try {
+                if (SHARE_VIEWER_ENDPOINT_OVERRIDE) return new URL(SHARE_VIEWER_ENDPOINT_OVERRIDE, window.location.href).toString();
+                if (!CLOUD_API_ENDPOINT) return '';
+                const endpoint = new URL(CLOUD_API_ENDPOINT, window.location.href);
+                const path = endpoint.pathname.replace(/\/+$/, '');
+                if (!path.endsWith('/api/documents')) return '';
+                endpoint.pathname = path.replace(/\/api\/documents$/, '/api/shares');
+                endpoint.search = '';
+                endpoint.hash = '';
+                return endpoint.toString();
+            } catch { return ''; }
+        })();
         const DOCUMENT_RENDER_ENDPOINT_OVERRIDE = document.querySelector('meta[name="google-docs-render-endpoint"]')?.content.trim() || '';
         const DOCUMENT_RENDER_ENDPOINT = (() => {
             try {
@@ -759,6 +806,14 @@
         const statusMessage = document.getElementById('statusMessage');
         const documentSyncStatus = document.getElementById('documentSyncStatus');
         const copyCloudDocumentLinkButton = document.getElementById('copyCloudDocumentLink');
+        const shareExpirationSelect = document.getElementById('shareExpiration');
+        const createReadOnlyShareButton = document.getElementById('createReadOnlyShare');
+        const readOnlyShareStatus = document.getElementById('readOnlyShareStatus');
+        const newReadOnlyShare = document.getElementById('newReadOnlyShare');
+        const newReadOnlyShareUrl = document.getElementById('newReadOnlyShareUrl');
+        const copyReadOnlyShareButton = document.getElementById('copyReadOnlyShare');
+        const refreshReadOnlySharesButton = document.getElementById('refreshReadOnlyShares');
+        const readOnlyShareList = document.getElementById('readOnlyShareList');
         const restoreBrowserDraftButton = document.getElementById('restoreBrowserDraft');
         const documentConflictActions = document.getElementById('documentConflictActions');
         const loadCloudVersionButton = document.getElementById('loadCloudVersion');
@@ -782,6 +837,7 @@
         let cloudSyncInFlight = false;
         let cloudRetryRequestedWhileInFlight = false;
         let cloudSyncConflict = null;
+        let readOnlyShareCreationInFlight = false;
         let cssRevision = 0;
         let validatedCss = null;
         let validatedCssRevision = -1;
@@ -1401,6 +1457,21 @@
             copyCloudDocumentLinkButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
             toggleRevisionHistoryButton.disabled = !CLOUD_API_ENDPOINT || !cloudDocumentId;
             documentConflictActions.hidden = !cloudSyncConflict;
+            updateReadOnlyShareControls();
+        }
+
+        function updateReadOnlyShareControls() {
+            const available = Boolean(CLOUD_API_ENDPOINT && SHARE_VIEWER_ENDPOINT && cloudDocumentId);
+            const canCreate = available && !localDocumentPendingSync && !cloudSyncInFlight && !cloudSyncConflict && !readOnlyShareCreationInFlight;
+            createReadOnlyShareButton.disabled = !canCreate;
+            refreshReadOnlySharesButton.disabled = !available;
+            if (!CLOUD_API_ENDPOINT || !SHARE_VIEWER_ENDPOINT) {
+                readOnlyShareStatus.textContent = 'Configure the cloud document and share endpoints to enable read-only links';
+            } else if (!cloudDocumentId) {
+                readOnlyShareStatus.textContent = 'Save this document to the cloud to create a read-only link';
+            } else if (localDocumentPendingSync || cloudSyncInFlight || cloudSyncConflict) {
+                readOnlyShareStatus.textContent = 'Wait for cloud sync to finish before sharing a snapshot';
+            }
         }
 
         function getDocumentsEndpoint(documentId = null, action = null) {
@@ -1518,6 +1589,7 @@
                     : 'Offline · changes are saved in this browser and will sync when you reconnect', 'offline');
             } finally {
                 cloudSyncInFlight = false;
+                updateReadOnlyShareControls();
                 if (localDocumentPendingSync && !cloudSyncConflict && !cloudSyncTimer && navigator.onLine) {
                     // Edits made during an in-flight request are sent after the current revision is known.
                     if (documentEditSequence !== editSequence || cloudRetryRequestedWhileInFlight) {
@@ -1677,9 +1749,118 @@
             url.searchParams.set('document', cloudDocumentId);
             try {
                 await navigator.clipboard.writeText(url.toString());
-                setDocumentSyncStatus('Cloud document link copied · anyone with it can view and edit', 'saved');
+                setDocumentSyncStatus('Editable cloud document link copied · anyone with it can make changes', 'saved');
             } catch {
                 setDocumentSyncStatus('Copy the cloud document link from the address bar', 'error');
+            }
+        }
+
+        function getReadOnlyShareUrl(token) {
+            const endpoint = new URL(SHARE_VIEWER_ENDPOINT, window.location.href);
+            endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, '')}/${encodeURIComponent(token)}`;
+            endpoint.search = '';
+            endpoint.hash = '';
+            return endpoint.toString();
+        }
+
+        function formatShareDate(value) {
+            const parsed = new Date(value);
+            return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
+        }
+
+        async function loadReadOnlyShares() {
+            if (!cloudDocumentId || !CLOUD_API_ENDPOINT) return;
+            refreshReadOnlySharesButton.disabled = true;
+            readOnlyShareStatus.textContent = 'Loading active share links…';
+            try {
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'shares'), { cache: 'no-store' });
+                const result = await getJsonResponse(response);
+                readOnlyShareList.replaceChildren();
+                const shares = Array.isArray(result.shares) ? result.shares : [];
+                if (!shares.length) {
+                    const empty = document.createElement('li');
+                    empty.className = 'text-xs text-slate-500';
+                    empty.textContent = 'No active read-only links';
+                    readOnlyShareList.appendChild(empty);
+                }
+                for (const share of shares) {
+                    const item = document.createElement('li');
+                    item.className = 'flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-100 bg-white px-2.5 py-2';
+                    const details = document.createElement('p');
+                    details.className = 'min-w-0 text-xs text-slate-600';
+                    details.textContent = `Saved revision ${share.revision} · created ${formatShareDate(share.createdAt)} · ${share.expiresAt ? `expires ${formatShareDate(share.expiresAt)}` : 'never expires'}`;
+                    const revoke = document.createElement('button');
+                    revoke.type = 'button';
+                    revoke.className = 'rounded border border-rose-200 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50';
+                    revoke.textContent = 'Revoke';
+                    revoke.addEventListener('click', () => revokeReadOnlyShare(share.shareId, revoke));
+                    item.append(details, revoke);
+                    readOnlyShareList.appendChild(item);
+                }
+                readOnlyShareStatus.textContent = `${shares.length} active read-only link${shares.length === 1 ? '' : 's'} · recipients cannot edit the saved snapshot`;
+            } catch (error) {
+                readOnlyShareStatus.textContent = error.message || 'Active share links could not be loaded';
+            } finally {
+                updateReadOnlyShareControls();
+            }
+        }
+
+        async function createReadOnlyShare() {
+            if (createReadOnlyShareButton.disabled || !cloudDocumentId || readOnlyShareCreationInFlight) return;
+            readOnlyShareCreationInFlight = true;
+            createReadOnlyShareButton.disabled = true;
+            readOnlyShareStatus.textContent = 'Creating a read-only snapshot link…';
+            try {
+                const days = Number(shareExpirationSelect.value);
+                const expiresAt = days > 0 ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString() : null;
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'shares'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: JSON.stringify({ expiresAt })
+                });
+                const result = await getJsonResponse(response);
+                newReadOnlyShareUrl.value = getReadOnlyShareUrl(result.token);
+                newReadOnlyShare.hidden = false;
+                readOnlyShareStatus.textContent = `Read-only link created for saved revision ${result.revision}${result.expiresAt ? ` · expires ${formatShareDate(result.expiresAt)}` : ' · never expires'}. Save the URL; it is shown only once.`;
+                await loadReadOnlyShares();
+            } catch (error) {
+                readOnlyShareStatus.textContent = error.message || 'A read-only link could not be created';
+            } finally {
+                readOnlyShareCreationInFlight = false;
+                updateReadOnlyShareControls();
+            }
+        }
+
+        async function copyReadOnlyShare() {
+            if (!newReadOnlyShareUrl.value) return;
+            try {
+                await navigator.clipboard.writeText(newReadOnlyShareUrl.value);
+                readOnlyShareStatus.textContent = 'Read-only share URL copied';
+            } catch {
+                newReadOnlyShareUrl.focus();
+                newReadOnlyShareUrl.select();
+                readOnlyShareStatus.textContent = 'Select and copy the read-only share URL';
+            }
+        }
+
+        async function revokeReadOnlyShare(shareId, button) {
+            if (!cloudDocumentId || !CLOUD_API_ENDPOINT) return;
+            button.disabled = true;
+            readOnlyShareStatus.textContent = 'Revoking read-only link…';
+            try {
+                const response = await fetch(getDocumentsEndpoint(cloudDocumentId, 'shares'), {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: JSON.stringify({ shareId })
+                });
+                await getJsonResponse(response);
+                readOnlyShareStatus.textContent = 'Read-only link revoked';
+                await loadReadOnlyShares();
+            } catch (error) {
+                button.disabled = false;
+                readOnlyShareStatus.textContent = error.message || 'The read-only link could not be revoked';
             }
         }
 
@@ -2611,6 +2792,9 @@
                 setCssValidationStatus('Validate the current CSS before copying it', true);
             });
             copyCloudDocumentLinkButton.addEventListener('click', copyCloudDocumentLink);
+            createReadOnlyShareButton.addEventListener('click', createReadOnlyShare);
+            copyReadOnlyShareButton.addEventListener('click', copyReadOnlyShare);
+            refreshReadOnlySharesButton.addEventListener('click', loadReadOnlyShares);
             restoreBrowserDraftButton.addEventListener('click', restoreBrowserDraft);
             loadCloudVersionButton.addEventListener('click', useCloudConflictVersion);
             overwriteCloudVersionButton.addEventListener('click', overwriteCloudConflictVersion);
@@ -2626,6 +2810,8 @@
             initializeCloudDocument().finally(() => {
                 cloudDocumentInitializationComplete = true;
                 updateStarterTemplateSelection();
+                updateReadOnlyShareControls();
+                if (cloudDocumentId) loadReadOnlyShares();
             });
             initializeFontCatalog();
         });

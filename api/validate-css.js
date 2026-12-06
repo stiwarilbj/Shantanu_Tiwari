@@ -9,12 +9,8 @@ import {
   validateDocument,
   MAX_SECTION_COUNT
 } from '../lib/google-documents.js';
-import {
-  buildGoogleFontsImportUrl,
-  createFontStack,
-  loadFontCatalog,
-  validateSelectedFonts
-} from '../lib/google-fonts.js';
+import { loadFontCatalog, validateSelectedFonts } from '../lib/google-fonts.js';
+import { buildDocumentCss } from '../lib/document-css.js';
 
 export const config = {
   api: {
@@ -27,7 +23,6 @@ export const config = {
 const SECTION_TYPES = ['h1', 'h2', 'p'];
 const FONT_PROPERTIES = ['fontFamily', 'fontSize', 'fontWeight', 'color', 'textAlign', 'fontStyle', 'lineHeight'];
 const CSS_PROPERTIES = new Set(['font-family', 'font-size', 'font-weight', 'line-height', 'color', 'text-align', 'font-style', 'text-decoration-line']);
-const SECTION_CLASS_NAMES = { h1: 'heading', h2: 'subheading', p: 'paragraph' };
 
 function validateRequest(body) {
   const fail = message => { throw Object.assign(new Error(message), { statusCode: 400 }); };
@@ -77,61 +72,6 @@ function validateRequest(body) {
     }),
     legacySelectors
   };
-}
-
-function buildFontImport(styles, catalog, activeTypes) {
-  const url = buildGoogleFontsImportUrl(styles, catalog, activeTypes);
-  return url ? `@import url('${url}');\n\n` : '';
-}
-
-function generateCss(document, catalog, { legacySelectors = false } = {}) {
-  const activeTypes = [...new Set(document.sections.map(section => section.type))];
-  let css = buildFontImport(document.styles, catalog, activeTypes);
-  const counts = Object.fromEntries(SECTION_TYPES.map(type => [
-    type,
-    document.sections.filter(section => section.type === type).length
-  ]));
-  const expectedRules = new Map();
-
-  for (const type of SECTION_TYPES) {
-    const style = document.styles[type];
-    const sections = document.sections.filter(section => section.type === type);
-    for (let index = 0; index < sections.length; index += 1) {
-      const section = sections[index];
-      const selector = legacySelectors
-        ? (sections.length === 1 ? type : `.${type}_${index + 1}`)
-        : `.doc-${SECTION_CLASS_NAMES[type]}-${section.id}`;
-      const declarations = {
-        'font-family': createFontStack(style.fontFamily, catalog),
-        'font-size': style.fontSize,
-        'font-weight': style.fontWeight,
-        'line-height': style.lineHeight,
-        color: style.color,
-        'text-align': style.textAlign,
-        'font-style': style.fontStyle
-      };
-      expectedRules.set(selector, declarations);
-      css += `${selector} {\n`;
-      for (const [property, value] of Object.entries(declarations)) css += `  ${property}: ${value};\n`;
-      css += '}\n\n';
-      for (const run of section.runs || []) {
-        if (!run.id) continue;
-        const runDeclarations = {};
-        if (run.bold !== undefined) runDeclarations['font-weight'] = run.bold ? '700' : '400';
-        if (run.italic !== undefined) runDeclarations['font-style'] = run.italic ? 'italic' : 'normal';
-        if (run.underline !== undefined) runDeclarations['text-decoration-line'] = run.underline ? 'underline' : 'none';
-        if (run.color) runDeclarations.color = run.color;
-        if (!Object.keys(runDeclarations).length) continue;
-        const runSelector = `${selector} .doc-run-${run.id}`;
-        expectedRules.set(runSelector, runDeclarations);
-        css += `${runSelector} {\n`;
-        for (const [property, value] of Object.entries(runDeclarations)) css += `  ${property}: ${value};\n`;
-        css += '}\n\n';
-      }
-    }
-  }
-
-  return { css: css.trim(), counts, expectedRules };
 }
 
 function validateGeneratedCss(css, expectedRules, expectedFontImport, counts, catalog) {
@@ -252,13 +192,7 @@ export default async function handler(request, response) {
     const catalog = await loadFontCatalog(services.redis);
     const activeTypes = [...new Set(document.sections.map(section => section.type))];
     const fontErrors = validateSelectedFonts(document.styles, catalog, activeTypes);
-    const { css, counts, expectedRules } = generateCss(document, catalog, { legacySelectors });
-    const fontsImport = buildFontImport(document.styles, catalog, activeTypes).trim();
-    let expectedFontImport = '';
-    if (fontsImport) {
-      const parsedImport = postcss.parse(fontsImport, { from: undefined }).first;
-      expectedFontImport = parsedImport.params.match(/^url\('([^']+)'\)$/)?.[1] || '';
-    }
+    const { css, counts, expectedRules, expectedFontImport } = buildDocumentCss(document, catalog, { legacySelectors });
     const { errors: cssErrors, warnings } = validateGeneratedCss(css, expectedRules, expectedFontImport, counts, catalog);
     const errors = [...fontErrors, ...cssErrors];
     return sendJson(response, 200, {
