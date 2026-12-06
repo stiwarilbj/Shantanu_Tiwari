@@ -1,4 +1,8 @@
+// Public message contract: ascii-conversion/v1, executed by ascii-ramp-v1.
+const CONVERSION_API_VERSION = 1;
+const ALGORITHM_VERSION = 'ascii-ramp-v1';
 const CHUNK_ROWS = 12;
+const MAX_OUTPUT_CHARACTERS = 1_000_000;
 const cancelledJobs = new Set();
 let activeJobId = null;
 let pendingJob = null;
@@ -31,13 +35,13 @@ self.onmessage = event => {
         if (message.jobId === activeJobId) cancelledJobs.add(message.jobId);
         if (pendingJob?.jobId === message.jobId) {
             pendingJob = null;
-            self.postMessage({ type: 'cancelled', jobId: message.jobId });
+            self.postMessage(responseEnvelope('cancelled', message.jobId));
         }
         return;
     }
 
     if (message.type !== 'process') return;
-    if (pendingJob) self.postMessage({ type: 'cancelled', jobId: pendingJob.jobId });
+    if (pendingJob) self.postMessage(responseEnvelope('cancelled', pendingJob.jobId));
     pendingJob = message;
     if (activeJobId !== null) cancelledJobs.add(activeJobId);
     else runPendingJob();
@@ -50,17 +54,28 @@ async function runPendingJob() {
     activeJobId = job.jobId;
 
     try {
-        const ascii = await convertImageToAscii(job);
+        const request = validateConversionRequest(job);
+        const ascii = await convertImageToAscii(request);
         if (cancelledJobs.has(job.jobId)) {
-            self.postMessage({ type: 'cancelled', jobId: job.jobId });
+            self.postMessage(responseEnvelope('cancelled', job.jobId));
         } else {
-            self.postMessage({ type: 'complete', jobId: job.jobId, ascii });
+            self.postMessage({
+                ...responseEnvelope('complete', job.jobId),
+                ascii,
+                output: {
+                    width: request.normalizedImage.width,
+                    height: request.normalizedImage.height,
+                    characters: request.normalizedImage.width * request.normalizedImage.height
+                },
+                settings: request.settings,
+                validationWarnings: request.validationWarnings
+            });
         }
     } catch (error) {
         if (cancelledJobs.has(job.jobId)) {
-            self.postMessage({ type: 'cancelled', jobId: job.jobId });
+            self.postMessage(responseEnvelope('cancelled', job.jobId));
         } else {
-            self.postMessage({ type: 'error', jobId: job.jobId, message: error?.message || 'Conversion failed.' });
+            self.postMessage({ ...responseEnvelope('error', job.jobId), message: error?.message || 'Conversion failed.' });
         }
     } finally {
         cancelledJobs.delete(job.jobId);
@@ -69,13 +84,118 @@ async function runPendingJob() {
     }
 }
 
+function responseEnvelope(type, jobId) {
+    return { type, jobId, apiVersion: CONVERSION_API_VERSION, algorithmVersion: ALGORITHM_VERSION };
+}
+
+function clampSetting(value, min, max, fallback, name, warnings) {
+    const numeric = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(numeric)) {
+        warnings.push(`${name} was invalid and used its default`);
+        return fallback;
+    }
+    const clamped = Math.min(max, Math.max(min, numeric));
+    if (clamped !== numeric) warnings.push(`${name} was clamped to its supported range`);
+    return clamped;
+}
+
+function booleanSetting(value, fallback, name, warnings) {
+    if (typeof value === 'boolean') return value;
+    warnings.push(`${name} was invalid and used its default`);
+    return fallback;
+}
+
+function enumSetting(value, allowed, fallback, name, warnings) {
+    if (allowed.includes(value)) return value;
+    warnings.push(`${name} was unsupported and used its default`);
+    return fallback;
+}
+
+function validateConversionRequest(message) {
+    if (!Number.isSafeInteger(message.jobId) || message.jobId < 1) {
+        throw new Error('The conversion job ID is invalid.');
+    }
+    if (message.apiVersion !== CONVERSION_API_VERSION) {
+        throw new Error(`Unsupported conversion API version: ${message.apiVersion ?? 'missing'}`);
+    }
+    if (message.algorithmVersion !== ALGORITHM_VERSION) {
+        throw new Error(`Unsupported conversion algorithm: ${message.algorithmVersion ?? 'missing'}`);
+    }
+
+    const image = message.normalizedImage;
+    if (!image || image.format !== 'rgba8' || !(image.pixels instanceof ArrayBuffer)) {
+        throw new Error('The normalized image must use the rgba8 pixel format.');
+    }
+    const width = Number(image.width);
+    const height = Number(image.height);
+    if (!Number.isInteger(width) || width < 1 || width > 500 || !Number.isInteger(height) || height < 1) {
+        throw new Error('The normalized image dimensions are invalid.');
+    }
+    if (width * height > MAX_OUTPUT_CHARACTERS || image.pixels.byteLength !== width * height * 4) {
+        throw new Error('The normalized image buffer does not match its dimensions or exceeds the output limit.');
+    }
+
+    const rawSettings = message.settings || {};
+    const warnings = [];
+    const outputWidth = Math.round(clampSetting(rawSettings.outputWidth, 10, 500, width, 'Output width', warnings));
+    const maxHeight = Math.max(1, Math.floor(MAX_OUTPUT_CHARACTERS / outputWidth));
+    const outputHeight = Math.round(clampSetting(rawSettings.outputHeight, 1, maxHeight, height, 'Output height', warnings));
+    if (outputWidth !== width || outputHeight !== height) {
+        throw new Error('The output size must match the normalized image. Prepare the image at the clamped dimensions and retry.');
+    }
+
+    const ramp = rawSettings.characterRamp;
+    if (!Array.isArray(ramp) || ramp.length < 2 || ramp.length > 1000 || ramp.some(character => typeof character !== 'string' || Array.from(character).length !== 1 || /[\r\n\0]/u.test(character))) {
+        throw new Error('The character ramp must contain 2 to 1,000 single-line characters.');
+    }
+
+    const dithering = rawSettings.dithering || {};
+    const edge = rawSettings.edge || {};
+    const preprocessing = rawSettings.preprocessing || {};
+    const noiseSeed = Math.floor(clampSetting(rawSettings.noiseSeed, 0, 0xffffffff, 0, 'Noise seed', warnings)) >>> 0;
+    const settings = {
+        outputWidth,
+        outputHeight,
+        brightness: Math.round(clampSetting(rawSettings.brightness, -100, 100, 0, 'Brightness', warnings)),
+        contrast: Math.round(clampSetting(rawSettings.contrast, -100, 100, 0, 'Contrast', warnings)),
+        invertColors: booleanSetting(rawSettings.invertColors, false, 'Invert tones', warnings),
+        ignoreWhite: booleanSetting(rawSettings.ignoreWhite, true, 'Keep white areas blank', warnings),
+        characterRamp: ramp,
+        dithering: {
+            enabled: booleanSetting(dithering.enabled, false, 'Dithering', warnings),
+            algorithm: enumSetting(dithering.algorithm, ['floyd', 'atkinson', 'noise', 'ordered'], 'floyd', 'Dithering method', warnings)
+        },
+        edge: {
+            algorithm: enumSetting(edge.algorithm, ['none', 'sobel', 'dog'], 'none', 'Edge treatment', warnings),
+            threshold: Math.round(clampSetting(edge.threshold, 0, 255, 50, 'Edge threshold', warnings))
+        },
+        trimLineSpaces: booleanSetting(rawSettings.trimLineSpaces, false, 'Trim trailing spaces', warnings),
+        noiseSeed,
+        preprocessing: {
+            blur: clampSetting(preprocessing.blur, 0, 3, 0, 'Blur', warnings),
+            mirrorHorizontal: booleanSetting(preprocessing.mirrorHorizontal, false, 'Horizontal mirror', warnings),
+            flipVertical: booleanSetting(preprocessing.flipVertical, false, 'Vertical flip', warnings),
+            characterProportions: clampSetting(preprocessing.characterProportions, 0.3, 1, 0.6, 'Output proportions', warnings)
+        }
+    };
+
+    return {
+        jobId: message.jobId,
+        apiVersion: CONVERSION_API_VERSION,
+        algorithmVersion: ALGORITHM_VERSION,
+        normalizedImage: { format: 'rgba8', width, height, pixels: image.pixels },
+        settings,
+        validationWarnings: warnings
+    };
+}
+
 function isCancelled(jobId) {
     return cancelledJobs.has(jobId);
 }
 
 async function reportProgress(jobId, progress, stage) {
     if (isCancelled(jobId)) return false;
-    self.postMessage({ type: 'progress', jobId, progress: Math.min(99, Math.max(0, progress)), stage });
+    self.postMessage({ ...responseEnvelope('progress', jobId), progress: Math.min(99, Math.max(0, progress)), stage });
     await new Promise(resolve => setTimeout(resolve, 0));
     return !isCancelled(jobId);
 }
@@ -85,8 +205,10 @@ function grayscale(r, g, b) {
 }
 
 async function convertImageToAscii(job) {
-    const { width, height, settings, charRamp } = job;
-    const data = new Uint8ClampedArray(job.pixels);
+    const { width, height, pixels } = job.normalizedImage;
+    const { settings } = job;
+    const charRamp = settings.characterRamp;
+    const data = new Uint8ClampedArray(pixels);
     const rampLength = charRamp.length;
     const whiteIndex = rampLength - 1;
     const hasToneChanges = settings.brightness !== 0 || settings.contrast !== 0 || settings.invertColors;
@@ -111,18 +233,18 @@ async function convertImageToAscii(job) {
         }
     }
 
-    let pixels = data;
-    const edgeDetected = settings.edgeDetection === 'sobel' || settings.edgeDetection === 'dog';
+    let outputPixels = data;
+    const edgeDetected = settings.edge.algorithm === 'sobel' || settings.edge.algorithm === 'dog';
     if (edgeDetected) {
-        pixels = await applySobel(data, width, height, settings.edgeDetection === 'dog' ? settings.dogThreshold : settings.sobelThreshold, job.jobId);
-        if (!pixels) return null;
+        outputPixels = await applySobel(data, width, height, settings.edge.threshold, job.jobId);
+        if (!outputPixels) return null;
     }
 
     let ascii;
-    if (settings.enableDithering && !edgeDetected) {
-        ascii = await applyDithering(pixels, width, height, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex, job.jobId);
+    if (settings.dithering.enabled && !edgeDetected) {
+        ascii = await applyDithering(outputPixels, width, height, settings.dithering.algorithm, charRamp, settings.ignoreWhite, whiteIndex, job.jobId, settings.noiseSeed);
     } else {
-        ascii = await mapPixels(pixels, width, height, charRamp, settings.ignoreWhite, whiteIndex, job.jobId, edgeDetected ? 76 : 18, edgeDetected ? 20 : 78);
+        ascii = await mapPixels(outputPixels, width, height, charRamp, settings.ignoreWhite, whiteIndex, job.jobId, edgeDetected ? 76 : 18, edgeDetected ? 20 : 78);
     }
     if (ascii === null) return null;
     if (settings.trimLineSpaces) ascii = ascii.split('\n').map(line => line.replace(/[ \t]+$/, '')).join('\n');
@@ -204,7 +326,18 @@ async function mapPixels(data, width, height, charRamp, ignoreWhite, whiteIndex,
     return `${rows.join('\n')}\n`;
 }
 
-async function applyDithering(data, width, height, algorithm, charRamp, ignoreWhite, whiteIndex, jobId) {
+function createSeededRandom(seed) {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let value = state;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+async function applyDithering(data, width, height, algorithm, charRamp, ignoreWhite, whiteIndex, jobId, noiseSeed) {
     const grayValues = new Float64Array(width * height);
     const rampLength = charRamp.length;
     for (let y = 0; y < height; y++) {
@@ -215,6 +348,7 @@ async function applyDithering(data, width, height, algorithm, charRamp, ignoreWh
         if (y % CHUNK_ROWS === CHUNK_ROWS - 1 && !await reportProgress(jobId, 18 + 14 * y / height, 'Preparing dithering')) return null;
     }
 
+    const random = createSeededRandom(noiseSeed);
     const addError = (x, y, error) => {
         if (x >= 0 && x < width && y >= 0 && y < height) {
             const index = y * width + x;
@@ -245,7 +379,7 @@ async function applyDithering(data, width, height, algorithm, charRamp, ignoreWh
                     addError(x, y + 2, error * 1 / 8);
                 }
             } else if (algorithm === 'noise') {
-                row += mapGrayToChar(oldGray + (Math.random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
+                row += mapGrayToChar(oldGray + (random() - 0.5) * 30, charRamp, ignoreWhite, whiteIndex);
             } else if (algorithm === 'ordered') {
                 const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
                 row += mapGrayToChar(oldGray + threshold, charRamp, ignoreWhite, whiteIndex);

@@ -1360,6 +1360,17 @@
                     </label>
                 </div>
 
+                <div class="settings-section pb-4 space-y-3">
+                    <h2 class="text-lg font-semibold mb-3">Conversion recipe</h2>
+                    <p class="character-ramp-help">Save the API and algorithm versions with these settings and the noise seed. Re-upload the same image to recreate its preview.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="saveRecipeButton" class="character-ramp-customize">Save recipe</button>
+                        <button type="button" id="loadRecipeButton" class="character-ramp-customize">Load recipe</button>
+                        <input type="file" id="recipeFileInput" accept="application/json,.json" class="hidden">
+                    </div>
+                    <p id="recipeFeedback" class="character-ramp-help" role="status" aria-live="polite"></p>
+                </div>
+
                     </div>
                 </details>
 
@@ -1445,6 +1456,10 @@
         const asciiOutputPre = document.getElementById('asciiOutput');
         const conversionStatus = document.getElementById('conversionStatus');
         const cancelConversionButton = document.getElementById('cancelConversionButton');
+        const saveRecipeButton = document.getElementById('saveRecipeButton');
+        const loadRecipeButton = document.getElementById('loadRecipeButton');
+        const recipeFileInput = document.getElementById('recipeFileInput');
+        const recipeFeedback = document.getElementById('recipeFeedback');
         const copyButton = document.getElementById('copyButton');
         const downloadButton = document.getElementById('downloadButton');
         const copyMessage = document.getElementById('copyMessage');
@@ -1500,6 +1515,13 @@
         let activeConversionJobId = null;
         let latestConversionRequest = null;
         let conversionDebounceTimer = null;
+        let recipeNoiseSeedForNextConversion = null;
+        let latestScheduledConversionRecipe = null;
+        let lastSuccessfulConversionRecipe = null;
+        const CONVERSION_API_VERSION = 1;
+        const CONVERSION_ALGORITHM_VERSION = 'ascii-ramp-v1';
+        const MAX_OUTPUT_CHARACTERS = 1_000_000;
+        const MAX_RECIPE_BYTES = 128 * 1024;
         const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
         const MAX_SOURCE_PIXELS = 40_000_000;
         const MAX_SOURCE_EDGE = 20_000;
@@ -2036,7 +2058,25 @@
             return charRamp[closestIndex];
         }
 
-        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex) {
+        function createSeededRandom(seed) {
+            let state = seed >>> 0;
+            return () => {
+                state = (state + 0x6D2B79F5) >>> 0;
+                let value = state;
+                value = Math.imul(value ^ (value >>> 15), value | 1);
+                value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+                return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function createNoiseSeed() {
+            const seedArray = new Uint32Array(1);
+            if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(seedArray);
+            else seedArray[0] = Math.floor(Math.random() * 0x100000000);
+            return seedArray[0] >>> 0;
+        }
+
+        function applyDithering(imageData, algorithm, charRamp, ignoreWhite, whiteIndex, noiseSeed = 0) {
             const width = imageData.width;
             const height = imageData.height;
             const data = imageData.data;
@@ -2057,6 +2097,7 @@
                     grayValues[y][x] = Math.max(0, Math.min(255, grayValues[y][x] + error));
                 }
             };
+            const random = createSeededRandom(noiseSeed);
 
             for (let y = 0; y < height; y++) {
                 let rowString = "";
@@ -2090,7 +2131,7 @@
                         }
                     } else if (algorithm === 'noise') {
                         const noiseFactor = 30;
-                        const noisyGray = oldGray + (Math.random() - 0.5) * noiseFactor;
+                        const noisyGray = oldGray + (random() - 0.5) * noiseFactor;
                         finalChar = mapGrayToChar(noisyGray, charRamp, ignoreWhite, whiteIndex);
                     } else if (algorithm === 'ordered') {
                         const threshold = (bayerMatrix4x4[y % bayerSize][x % bayerSize] * bayerFactor - 0.5) * bayerThresholdScale;
@@ -2141,6 +2182,15 @@
             const message = event.data;
             if (!message) return;
 
+            if (message.apiVersion !== CONVERSION_API_VERSION || message.algorithmVersion !== CONVERSION_ALGORITHM_VERSION) {
+                if (message.jobId === latestConversionJobId) {
+                    activeConversionJobId = null;
+                    latestConversionRequest = null;
+                    setConversionStatus('This conversion recipe uses an unsupported version', false, 'error');
+                }
+                return;
+            }
+
             if (message.type === 'progress') {
                 if (message.jobId === latestConversionJobId) {
                     setConversionStatus(`${message.stage} · ${Math.round(message.progress)}%`, true);
@@ -2150,11 +2200,24 @@
 
             if (message.jobId !== latestConversionJobId) return;
             if (message.type === 'complete') {
+                const request = latestConversionRequest;
+                if (!request || !message.output || message.output.width !== request.targetWidth || message.output.height !== request.targetHeight) {
+                    activeConversionJobId = null;
+                    latestConversionRequest = null;
+                    setConversionStatus('The conversion response did not match its request', false, 'error');
+                    return;
+                }
                 activeConversionJobId = null;
                 latestConversionRequest = null;
                 setAsciiOutputText(message.ascii, true);
                 applyZoom(getSettings().zoom);
-                setConversionStatus('Preview ready');
+                lastSuccessfulConversionRecipe = {
+                    settings: request.settings,
+                    characterRamp: request.charRamp,
+                    noiseSeed: request.noiseSeed
+                };
+                const adjustmentNote = message.validationWarnings?.length ? ' · settings adjusted' : '';
+                setConversionStatus(`Preview ready · ${message.output.width} × ${message.output.height}${adjustmentNote}`);
             } else if (message.type === 'error') {
                 activeConversionJobId = null;
                 latestConversionRequest = null;
@@ -2208,7 +2271,7 @@
 
                 let asciiString = '';
                 if (settings.enableDithering && !isEdgeDetected) {
-                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex);
+                    asciiString = applyDithering(imageData, settings.ditherAlgorithm, charRamp, settings.ignoreWhite, whiteIndex, request.noiseSeed);
                 } else {
                     const data = imageData.data;
                     for (let y = 0; y < targetHeight; y++) {
@@ -2228,7 +2291,12 @@
                 latestConversionRequest = null;
                 setAsciiOutputText(asciiString, true);
                 applyZoom(settings.zoom);
-                setConversionStatus('Preview ready');
+                lastSuccessfulConversionRecipe = {
+                    settings: request.settings,
+                    characterRamp: request.charRamp,
+                    noiseSeed: request.noiseSeed
+                };
+                setConversionStatus(`Preview ready · ${targetWidth} × ${targetHeight}`);
             } catch (error) {
                 latestConversionRequest = null;
                 setConversionStatus(error.message || 'Conversion failed. Try another setting.', false, 'error');
@@ -2261,12 +2329,40 @@
                 activeConversionJobId = request.jobId;
                 worker.postMessage({
                     type: 'process',
+                    apiVersion: request.apiVersion,
+                    algorithmVersion: request.algorithmVersion,
                     jobId: request.jobId,
-                    width: request.targetWidth,
-                    height: request.targetHeight,
-                    pixels: imageData.data.buffer,
-                    settings: request.settings,
-                    charRamp: request.charRamp
+                    normalizedImage: {
+                        format: 'rgba8',
+                        width: request.targetWidth,
+                        height: request.targetHeight,
+                        pixels: imageData.data.buffer
+                    },
+                    settings: {
+                        outputWidth: request.targetWidth,
+                        outputHeight: request.targetHeight,
+                        brightness: request.settings.brightness,
+                        contrast: request.settings.contrast,
+                        invertColors: request.settings.invertColors,
+                        ignoreWhite: request.settings.ignoreWhite,
+                        characterRamp: request.charRamp,
+                        dithering: {
+                            enabled: request.settings.enableDithering,
+                            algorithm: request.settings.ditherAlgorithm
+                        },
+                        edge: {
+                            algorithm: request.settings.edgeDetection,
+                            threshold: request.settings.edgeDetection === 'dog' ? request.settings.dogThreshold : request.settings.sobelThreshold
+                        },
+                        trimLineSpaces: request.settings.trimLineSpaces,
+                        noiseSeed: request.noiseSeed,
+                        preprocessing: {
+                            blur: request.settings.blur,
+                            mirrorHorizontal: request.settings.mirrorHorizontal,
+                            flipVertical: request.settings.flipVertical,
+                            characterProportions: request.settings.characterProportions
+                        }
+                    }
                 }, [imageData.data.buffer]);
             } catch (error) {
                 console.warn('Could not send this preview to the worker; using the local fallback.', error);
@@ -2293,6 +2389,14 @@
                 return;
             }
 
+            const noiseSeed = recipeNoiseSeedForNextConversion ?? createNoiseSeed();
+            recipeNoiseSeedForNextConversion = null;
+            const scheduledSettings = getSettings();
+            latestScheduledConversionRecipe = {
+                settings: scheduledSettings,
+                characterRamp: buildCharacterRamp(scheduledSettings),
+                noiseSeed
+            };
             setConversionStatus('Preparing preview…', true);
             conversionDebounceTimer = setTimeout(() => {
                 if (jobId !== latestConversionJobId) return;
@@ -2307,8 +2411,19 @@
 
                 const targetWidth = settings.outputWidth;
                 const imageAspectRatio = currentImage.naturalWidth / currentImage.naturalHeight;
-                const targetHeight = Math.max(1, Math.round(targetWidth / imageAspectRatio * settings.characterProportions));
-                dispatchConversionRequest({ jobId, settings, charRamp, targetWidth, targetHeight });
+                const maxHeight = Math.max(1, Math.floor(MAX_OUTPUT_CHARACTERS / targetWidth));
+                const targetHeight = Math.max(1, Math.min(maxHeight, Math.round(targetWidth / imageAspectRatio * settings.characterProportions)));
+                latestScheduledConversionRecipe = { settings, characterRamp: charRamp, noiseSeed };
+                dispatchConversionRequest({
+                    jobId,
+                    apiVersion: CONVERSION_API_VERSION,
+                    algorithmVersion: CONVERSION_ALGORITHM_VERSION,
+                    settings,
+                    charRamp,
+                    targetWidth,
+                    targetHeight,
+                    noiseSeed
+                });
             }, 150);
         }
 
@@ -2321,6 +2436,177 @@
             activeConversionJobId = null;
             latestConversionRequest = null;
             setConversionStatus('Preview update canceled');
+        }
+
+        function conversionRecipeSignature(settings, characterRamp) {
+            const { theme, zoom, ...conversionSettings } = settings;
+            return JSON.stringify({ settings: conversionSettings, characterRamp });
+        }
+
+        function getRecipeNoiseSeed(settings, characterRamp) {
+            const signature = conversionRecipeSignature(settings, characterRamp);
+            if (recipeNoiseSeedForNextConversion !== null) return recipeNoiseSeedForNextConversion;
+            for (const saved of [latestConversionRequest, latestScheduledConversionRecipe, lastSuccessfulConversionRecipe]) {
+                if (saved && conversionRecipeSignature(saved.settings, saved.characterRamp) === signature) return saved.noiseSeed;
+            }
+            return createNoiseSeed();
+        }
+
+        function saveConversionRecipe() {
+            const settings = getSettings();
+            const characterRamp = buildCharacterRamp(settings);
+            if (characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => /[\r\n\0]/u.test(character))) {
+                recipeFeedback.textContent = 'Add a valid character ramp before saving a recipe.';
+                return;
+            }
+
+            const recipe = {
+                format: 'ascii-art-conversion-recipe',
+                recipeVersion: 1,
+                apiVersion: CONVERSION_API_VERSION,
+                algorithmVersion: CONVERSION_ALGORITHM_VERSION,
+                savedAt: new Date().toISOString(),
+                noiseSeed: getRecipeNoiseSeed(settings, characterRamp),
+                settings,
+                characterRamp
+            };
+            const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'ascii-art-recipe-v1.json';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            recipeFeedback.textContent = 'Recipe saved with its algorithm version and noise seed. Use the same image to reproduce the preview.';
+        }
+
+        function normalizeRecipeNumber(value, fallback, min, max, step, name, warnings) {
+            const numeric = typeof value === 'number' ? value : Number(value);
+            if (!Number.isFinite(numeric)) {
+                warnings.push(`${name} used its default`);
+                return fallback;
+            }
+            const clamped = Math.min(max, Math.max(min, numeric));
+            const snapped = Math.min(max, Math.max(min, min + Math.round((clamped - min) / step) * step));
+            if (snapped !== numeric) warnings.push(`${name} was adjusted to a supported value`);
+            return Number(snapped.toFixed(2));
+        }
+
+        function normalizeRecipeSettings(rawSettings, characterRamp) {
+            const warnings = [];
+            const raw = rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
+            const pick = (value, choices, fallback, name) => {
+                if (choices.includes(value)) return value;
+                warnings.push(`${name} used its default`);
+                return fallback;
+            };
+            const flag = (value, fallback) => typeof value === 'boolean' ? value : fallback;
+            const proportions = [0.45, 0.6, 0.8];
+            const proportion = proportions.includes(Number(raw.characterProportions))
+                ? Number(raw.characterProportions)
+                : proportions.reduce((closest, value) => Math.abs(value - Number(raw.characterProportions)) < Math.abs(closest - Number(raw.characterProportions)) ? value : closest, proportions[1]);
+            if (!proportions.includes(Number(raw.characterProportions))) warnings.push('Output proportions used the closest supported value');
+
+            const availableEdges = Array.from(edgeDetectionSelect.options, option => option.value);
+            return {
+                warnings,
+                settings: {
+                    theme: pick(raw.theme, ['light', 'dark'], defaultSettings.theme, 'Theme'),
+                    ignoreWhite: flag(raw.ignoreWhite, defaultSettings.ignoreWhite),
+                    outputWidth: normalizeRecipeNumber(raw.outputWidth, defaultSettings.outputWidth, 10, 500, 10, 'Output width', warnings),
+                    brightness: normalizeRecipeNumber(raw.brightness, defaultSettings.brightness, -100, 100, 10, 'Brightness', warnings),
+                    contrast: normalizeRecipeNumber(raw.contrast, defaultSettings.contrast, -100, 100, 10, 'Contrast', warnings),
+                    blur: normalizeRecipeNumber(raw.blur, defaultSettings.blur, 0, 3, 0.1, 'Blur', warnings),
+                    invertColors: flag(raw.invertColors, defaultSettings.invertColors),
+                    enableDithering: flag(raw.enableDithering, defaultSettings.enableDithering),
+                    ditherAlgorithm: pick(raw.ditherAlgorithm, ['floyd', 'atkinson', 'noise', 'ordered'], defaultSettings.ditherAlgorithm, 'Dithering method'),
+                    charSet: 'manual',
+                    manualChars: characterRamp.join(''),
+                    reverseCharRamp: false,
+                    characterProportions: proportion,
+                    mirrorHorizontal: flag(raw.mirrorHorizontal, defaultSettings.mirrorHorizontal),
+                    flipVertical: flag(raw.flipVertical, defaultSettings.flipVertical),
+                    trimLineSpaces: flag(raw.trimLineSpaces, defaultSettings.trimLineSpaces),
+                    edgeDetection: pick(raw.edgeDetection, availableEdges, defaultSettings.edgeDetection, 'Edge treatment'),
+                    sobelThreshold: normalizeRecipeNumber(raw.sobelThreshold, defaultSettings.sobelThreshold, 0, 255, 1, 'Sobel threshold', warnings),
+                    dogThreshold: normalizeRecipeNumber(raw.dogThreshold, defaultSettings.dogThreshold, 0, 255, 1, 'DoG threshold', warnings),
+                    zoom: normalizeRecipeNumber(raw.zoom, defaultSettings.zoom, 10, 300, 10, 'Preview zoom', warnings)
+                }
+            };
+        }
+
+        function applyRecipeSettings(settings) {
+            applyTheme(settings.theme);
+            ignoreWhiteCheckbox.checked = settings.ignoreWhite;
+            outputWidthSlider.value = settings.outputWidth;
+            outputWidthInput.value = settings.outputWidth;
+            brightnessSlider.value = settings.brightness;
+            brightnessInput.value = settings.brightness;
+            contrastSlider.value = settings.contrast;
+            contrastInput.value = settings.contrast;
+            blurSlider.value = settings.blur;
+            blurInput.value = settings.blur;
+            invertColorsCheckbox.checked = settings.invertColors;
+            enableDitheringCheckbox.checked = settings.enableDithering;
+            ditherAlgorithmSelect.value = settings.ditherAlgorithm;
+            ditherAlgorithmSelect.disabled = !settings.enableDithering;
+            charSetSelect.value = 'manual';
+            manualCharsInput.value = settings.manualChars;
+            reverseCharRampCheckbox.checked = false;
+            manualCharsetInputDiv.classList.remove('hidden');
+            characterProportionsSelect.value = String(settings.characterProportions);
+            mirrorHorizontalCheckbox.checked = settings.mirrorHorizontal;
+            flipVerticalCheckbox.checked = settings.flipVertical;
+            trimLineSpacesCheckbox.checked = settings.trimLineSpaces;
+            edgeDetectionSelect.value = settings.edgeDetection;
+            sobelOptionsDiv.classList.toggle('hidden', settings.edgeDetection !== 'sobel');
+            dogOptionsDiv.classList.toggle('hidden', settings.edgeDetection !== 'dog');
+            sobelThresholdSlider.value = settings.sobelThreshold;
+            sobelThresholdInput.value = settings.sobelThreshold;
+            dogThresholdSlider.value = settings.dogThreshold;
+            dogThresholdInput.value = settings.dogThreshold;
+            zoomSlider.value = settings.zoom;
+            zoomInput.value = settings.zoom;
+            applyZoom(settings.zoom);
+            updateCharacterRampPreview();
+        }
+
+        async function loadConversionRecipe(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                if (file.size > MAX_RECIPE_BYTES) throw new Error('This recipe file is too large.');
+                const recipe = JSON.parse(await file.text());
+                if (recipe.format !== 'ascii-art-conversion-recipe' || recipe.recipeVersion !== 1) {
+                    throw new Error('This recipe format is not supported.');
+                }
+                if (recipe.apiVersion !== CONVERSION_API_VERSION || recipe.algorithmVersion !== CONVERSION_ALGORITHM_VERSION) {
+                    throw new Error('This recipe uses a conversion version that this page does not support.');
+                }
+                const characterRamp = recipe.characterRamp;
+                if (!Array.isArray(characterRamp) || characterRamp.length < 2 || characterRamp.length > 1000 || characterRamp.some(character => typeof character !== 'string' || Array.from(character).length !== 1 || /[\r\n\0]/u.test(character))) {
+                    throw new Error('This recipe contains an invalid character ramp.');
+                }
+                const noiseSeed = Number(recipe.noiseSeed);
+                if (!Number.isInteger(noiseSeed) || noiseSeed < 0 || noiseSeed > 0xffffffff) {
+                    throw new Error('This recipe contains an invalid noise seed.');
+                }
+
+                const normalized = normalizeRecipeSettings(recipe.settings, characterRamp);
+                recipeNoiseSeedForNextConversion = noiseSeed >>> 0;
+                applyRecipeSettings(normalized.settings);
+                processAndGenerateASCII();
+                const adjustmentNote = normalized.warnings.length ? ' Some unsupported values were reset to supported choices.' : '';
+                recipeFeedback.textContent = currentImage
+                    ? `Recipe loaded. The preview is updating.${adjustmentNote}`
+                    : `Recipe loaded. Choose the same image to recreate its preview.${adjustmentNote}`;
+            } catch (error) {
+                recipeFeedback.textContent = error.message || 'This recipe could not be loaded.';
+            } finally {
+                recipeFileInput.value = '';
+            }
         }
 
         function copyToClipboard() {
@@ -2494,6 +2780,9 @@
         copyButton.addEventListener('click', copyToClipboard);
         downloadButton.addEventListener('click', downloadAsciiAsPng);
         cancelConversionButton.addEventListener('click', cancelConversion);
+        saveRecipeButton.addEventListener('click', saveConversionRecipe);
+        loadRecipeButton.addEventListener('click', () => recipeFileInput.click());
+        recipeFileInput.addEventListener('change', loadConversionRecipe);
 
         applyTheme(defaultSettings.theme);
         resetControlsToDefaults();
