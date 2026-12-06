@@ -21,6 +21,12 @@ Send JSON with the text and export presentation settings:
 
 The renderer always uses the bundled `ASCII Art Calibration Mono` font at weight 400. It measures the line and glyph metrics before sizing the canvas. Font family and font file are not accepted from the request, so the output stays predictable. `background: "transparent"` creates a transparent PNG.
 
+## Short-lived render cache
+
+The function hashes line-ending-normalized ASCII text together with canonicalized export settings, the font family, and the `ascii-png-v1` renderer version. Matching PNGs are held in a process-local LRU cache for up to 60 seconds, capped at 8 entries and 8 MB total. Expired or least-recently-used entries are evicted. Simultaneous matching requests share one render and return `X-Render-Cache: COALESCED`; cached responses report `HIT`, while a new render reports `MISS`. Responses still use `Cache-Control: no-store`, so browsers and shared CDNs do not keep copies.
+
+The cache stores only rendered PNG bytes, never uploaded photos. This endpoint receives the already-generated ASCII text rather than the source image. Cache memory is isolated to a warm function instance and is discarded on cold starts or deployments; requests routed to separate instances may render independently. Bump the renderer version when output behavior changes.
+
 ## Response and limits
 
 Success returns the PNG bytes directly with `Content-Type: image/png` and an attachment filename. Errors return JSON with an `error` message. The endpoint limits requests to 4 MB, text to 1,000,000 UTF-16 code units, canvas dimensions to 16,384 pixels, canvas area to 16 million pixels, and encoded PNG responses to 4 MB. Oversized requests receive a clear `413` error before the full canvas is created when their dimensions exceed the limits.
