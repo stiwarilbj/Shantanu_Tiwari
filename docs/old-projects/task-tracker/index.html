@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../../navbar/navbar.css?v=4866b50d42b20e2d">
   <link rel="stylesheet" href="../../navbar/dropdown.css?v=9cbbdf6b4869e279">
   <link rel="stylesheet" href="../../navbar/search.css?v=75a0ec9e3e2a738a">
-  <link rel="stylesheet" href="task-tracker.css">
+  <link rel="stylesheet" href="task-tracker.css?v=e5a697abf260e5c8">
   <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
   <!-- End shared navbar assets -->
 </head>
@@ -334,27 +334,27 @@
         <input type="file" id="upload-file-input" accept=".json" class="hidden">
     </div>
 
-    <div id="tasks-tab" class="tab-content space-y-4">
+    <div id="tasks-tab" class="tab-content">
         <h2 class="text-xl font-semibold text-gray-700"><svg class="tracker-heading-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 9h6m-6 4 2 2 4-4"/></svg><span>Manage Tasks</span></h2>
-        <div id="task-entry-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3">
+        <div id="task-entry-panel" class="tracker-panel">
             <h3 class="text-lg font-medium">Add New Task</h3>
             <div>
                 <label for="task-name" class="block text-sm font-medium text-gray-700 mb-1">Task Name</label>
                 <input type="text" id="task-name" placeholder="Enter task description" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="tracker-task-fields">
                 <div>
                     <label for="task-due-date" class="block text-sm font-medium text-gray-700 mb-1">Due Date (Optional)</label>
                     <input type="date" id="task-due-date" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label for="task-tag" class="block text-sm font-medium text-gray-700 mb-1">Tag (Optional)</label>
-                    <div class="flex">
-                        <select id="task-tag-select" class="flex-grow p-2 border border-gray-300 rounded-l-md focus:ring-blue-500 focus:border-blue-500">
+                    <label for="task-tag-select" class="block text-sm font-medium text-gray-700 mb-1">Tag (Optional)</label>
+                    <div class="tracker-tag-controls">
+                        <select id="task-tag-select">
                             <option value="">No Tag</option>
                         </select>
-                        <input type="text" id="new-tag-name" placeholder="New Tag" class="p-2 border border-l-0 border-gray-300 focus:ring-blue-500 focus:border-blue-500 w-24">
-                        <button id="add-tag-button" class="bg-blue-500 text-white px-3 rounded-r-md hover:bg-blue-600 text-sm">+</button>
+                        <input type="text" id="new-tag-name" placeholder="New Tag">
+                        <button id="add-tag-button">+</button>
                     </div>
                 </div>
             </div>
@@ -363,7 +363,7 @@
         <div id="task-view-header" class="flex justify-between items-center">
              <h3 class="text-lg font-medium">View Tasks</h3>
              <div>
-                 <label for="tag-filter" class="text-sm font-medium text-gray-700 mr-2">Filter by Tag:</label>
+                 <label for="tag-filter" class="text-sm font-medium text-gray-700">Filter by Tag:</label>
                  <select id="tag-filter" class="p-1 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm">
                      <option value="all">All Tasks</option>
                  </select>
@@ -372,29 +372,29 @@
         <div id="task-list-container" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-2 min-h-[100px]">
             <p id="no-tasks-message" class="text-gray-500 text-center">No tasks yet</p>
         </div>
-        <div id="task-calendar-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3 mb-6">
-            <h3 class="text-lg font-medium mb-2">Task Due Date Calendar</h3>
-            <div class="flex justify-between items-center mb-2">
+        <div id="task-calendar-panel" class="tracker-panel">
+            <h3 class="text-lg font-medium">Task Due Date Calendar</h3>
+            <div class="tracker-calendar-nav">
                 <button id="task-cal-prev-month" class="p-1 bg-gray-200 rounded hover:bg-gray-300 text-sm">&lt; Prev</button>
                 <h4 id="task-cal-month-year" class="font-semibold">Month Year</h4>
                 <button id="task-cal-next-month" class="p-1 bg-gray-200 rounded hover:bg-gray-300 text-sm">Next &gt;</button>
             </div>
             <div id="task-calendar" class="calendar"></div>
-             <div class="text-xs text-gray-500 mt-2 flex items-center justify-center gap-2">
+             <div class="text-xs text-gray-500 flex items-center justify-center gap-2">
                 <span class="flex items-center gap-1"><span class="w-2 h-2 bg-red-500 rounded-full inline-block"></span> Task Due</span>
             </div>
         </div>
     </div>
 
-    <div id="schedule-tab" class="tab-content space-y-4">
+    <div id="schedule-tab" class="tab-content">
         <h2 class="text-xl font-semibold text-gray-700"><svg class="tracker-heading-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><rect x="4.5" y="5.5" width="15" height="14" rx="2"/><path d="M8 3.5v4m8-4v4m-11.5 2h15M8.5 13h2m3.5 0h2"/></svg><span>Manage Schedule</span></h2>
-        <div id="schedule-entry-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3">
+        <div id="schedule-entry-panel" class="tracker-panel">
              <h3 class="text-lg font-medium">Add Schedule Item</h3>
              <div>
                  <label for="schedule-name" class="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
                  <input type="text" id="schedule-name" placeholder="Enter schedule item" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
              </div>
-             <div class="grid grid-cols-2 gap-3">
+             <div class="tracker-schedule-fields">
                  <div>
                      <label for="schedule-date" class="block text-sm font-medium text-gray-700 mb-1">Date</label>
                      <input type="date" id="schedule-date" class="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
@@ -415,15 +415,15 @@
              </div>
              <button id="add-schedule-button" class="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 font-medium">Add Schedule Item</button>
         </div>
-        <div id="schedule-calendar-panel" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-3">
-            <h3 class="text-lg font-medium mb-2">Schedule Calendar</h3>
-             <div class="flex justify-between items-center mb-2">
+        <div id="schedule-calendar-panel" class="tracker-panel">
+            <h3 class="text-lg font-medium">Schedule Calendar</h3>
+             <div class="tracker-calendar-nav">
                 <button id="schedule-cal-prev-month" class="p-1 bg-gray-200 rounded hover:bg-gray-300 text-sm">&lt; Prev</button>
                 <h4 id="schedule-cal-month-year" class="font-semibold">Month Year</h4>
                 <button id="schedule-cal-next-month" class="p-1 bg-gray-200 rounded hover:bg-gray-300 text-sm">Next &gt;</button>
             </div>
             <div id="schedule-calendar" class="calendar"></div>
-             <div class="text-xs text-gray-500 mt-2 flex items-center justify-center gap-2">
+             <div class="text-xs text-gray-500 flex items-center justify-center gap-2">
                  <span class="flex items-center gap-1"><span class="w-2 h-2 bg-green-500 rounded-full inline-block"></span> Scheduled Item</span>
              </div>
         </div>

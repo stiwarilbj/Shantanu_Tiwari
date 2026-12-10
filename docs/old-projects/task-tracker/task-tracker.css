@@ -6,8 +6,14 @@
   --tracker-blue-dark: #285aa9;
   --tracker-blue-wash: #eaf3ff;
   --tracker-green: #198a68;
+  --tracker-page-gap: clamp(.75rem, 2dvh, 1.375rem);
+  --tracker-section-gap: clamp(.75rem, 2dvh, 1rem);
+  --tracker-panel-block-padding: clamp(.75rem, 2.1dvh, 1rem);
+  --tracker-panel-inline-padding: clamp(.875rem, 1.45vw, 1.25rem);
   position: relative;
   isolation: isolate;
+  row-gap: var(--tracker-page-gap);
+  padding-block-end: var(--tracker-page-gap);
   overflow-x: clip;
   background:
     radial-gradient(ellipse 45rem 31rem at 8% 14%, rgba(137, 202, 255, .42), transparent 72%),
@@ -44,7 +50,6 @@
 }
 
 .task-tracker-page .tab-content { display: none; }
-.task-tracker-page .tab-content.active { display: block; }
 
 .task-tracker-page #archive-app {
   display: grid;
@@ -54,13 +59,13 @@
     "toolbar actions"
     "content content";
   column-gap: 1rem;
-  row-gap: .8rem;
+  row-gap: clamp(.875rem, 2.2dvh, 1.125rem);
   align-content: center;
   width: min(calc(100% - 3rem), 1180px);
   min-height: 0;
   max-height: none;
   margin: auto;
-  padding: 1rem;
+  padding: clamp(.75rem, 1.85dvh, 1.25rem) clamp(.875rem, 1.6vw, 1.25rem);
   overflow: visible;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, .92);
@@ -120,7 +125,7 @@
   grid-area: actions;
   align-self: center;
   justify-self: end;
-  gap: .6rem;
+  gap: .75rem;
   margin: 0;
 }
 
@@ -163,7 +168,7 @@
   grid-area: content;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: .8rem;
+  gap: var(--tracker-section-gap) clamp(1rem, 1.7vw, 1.5rem);
   align-content: center;
 }
 
@@ -217,26 +222,21 @@
 .task-tracker-page #task-calendar-panel { grid-area: calendar; }
 
 .task-tracker-page #schedule-tab.active {
-  gap: .8rem;
   grid-template-areas:
     "heading heading"
     "entry calendar"
     ". list";
 }
 
-.task-tracker-page #schedule-entry-panel { grid-area: entry; }
+.task-tracker-page #schedule-entry-panel {
+  grid-area: entry;
+  align-self: start;
+}
 .task-tracker-page #schedule-calendar-panel { grid-area: calendar; }
 .task-tracker-page #schedule-list-container { grid-area: list; }
 
-.task-tracker-page :is(
-  #task-entry-panel,
-  #task-calendar-panel,
-  #task-list-container,
-  #schedule-entry-panel,
-  #schedule-calendar-panel,
-  #schedule-list-container
-) {
-  padding: 1rem 1.1rem;
+.task-tracker-page :is(.tracker-panel, #task-list-container, #schedule-list-container) {
+  padding: var(--tracker-panel-block-padding) var(--tracker-panel-inline-padding);
   border: 1px solid rgba(201, 221, 243, .8);
   border-radius: 17px;
   background: linear-gradient(145deg, rgba(255, 255, 255, .91), rgba(248, 251, 255, .76));
@@ -244,9 +244,15 @@
   backdrop-filter: blur(12px) saturate(125%);
 }
 
-.task-tracker-page :is(#task-entry-panel, #task-calendar-panel, #schedule-entry-panel, #schedule-calendar-panel) > h3 {
-  margin: -1rem -1.1rem .9rem;
-  padding: .85rem 1.1rem;
+.task-tracker-page .tracker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.625rem, 1.7dvh, .875rem);
+}
+
+.task-tracker-page .tracker-panel > h3 {
+  margin: calc(-1 * var(--tracker-panel-block-padding)) calc(-1 * var(--tracker-panel-inline-padding)) 0;
+  padding: .7rem var(--tracker-panel-inline-padding);
   border-bottom: 1px solid #e1ebf7;
   border-radius: 16px 16px 0 0;
   background: linear-gradient(112deg, rgba(224, 239, 255, .84), rgba(238, 247, 255, .78) 54%, rgba(226, 247, 244, .72));
@@ -256,7 +262,7 @@
   letter-spacing: -.015em;
 }
 
-.task-tracker-page :is(#task-entry-panel, #task-calendar-panel, #schedule-entry-panel, #schedule-calendar-panel) > h3::before {
+.task-tracker-page .tracker-panel > h3::before {
   display: inline-block;
   width: 4px;
   height: 1.15rem;
@@ -266,6 +272,18 @@
   box-shadow: 0 0 12px rgba(84, 174, 195, .32);
   content: "";
   vertical-align: -.18rem;
+}
+
+.task-tracker-page #task-view-header,
+.task-tracker-page #task-view-header > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+
+.task-tracker-page #tag-filter {
+  max-inline-size: min(12rem, 100%);
 }
 
 .task-tracker-page #task-view-header h3 {
@@ -279,6 +297,10 @@
 .task-tracker-page #archive-app label {
   color: #51647d;
   font-weight: 600;
+}
+
+.task-tracker-page .tracker-panel label {
+  margin-block-end: .375rem;
 }
 
 .task-tracker-page #archive-app :is(input:not([type="file"]), select) {
@@ -304,13 +326,34 @@
   color: #8b9bb0;
 }
 
-.task-tracker-page #new-tag-name {
-  width: 6rem;
+.task-tracker-page :is(.tracker-task-fields, .tracker-schedule-fields) {
+  display: grid;
+  gap: .875rem;
+}
+
+.task-tracker-page .tracker-task-fields {
+  grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr);
+}
+
+.task-tracker-page .tracker-schedule-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.task-tracker-page .tracker-tag-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+  gap: .375rem;
+}
+
+.task-tracker-page .tracker-tag-controls :is(input, select) {
+  min-inline-size: 0;
+  inline-size: 100%;
 }
 
 .task-tracker-page #add-tag-button {
   min-width: 42px;
   border: 0;
+  border-radius: 10px;
   background: #e8f1fc;
   color: var(--tracker-blue-dark);
   font-size: 1.1rem;
@@ -340,10 +383,16 @@
   filter: brightness(1.04);
 }
 
-.task-tracker-page #task-cal-prev-month,
-.task-tracker-page #task-cal-next-month,
-.task-tracker-page #schedule-cal-prev-month,
-.task-tracker-page #schedule-cal-next-month {
+.task-tracker-page .tracker-calendar-nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  text-align: center;
+}
+
+.task-tracker-page .tracker-calendar-nav button {
+  min-inline-size: 4.25rem;
   padding: .4rem .65rem;
   border: 1px solid #d6e2f0;
   border-radius: 9px;
@@ -352,12 +401,12 @@
   font-weight: 600;
 }
 
-.task-tracker-page :is(#task-cal-prev-month, #task-cal-next-month, #schedule-cal-prev-month, #schedule-cal-next-month):hover {
+.task-tracker-page .tracker-calendar-nav button:hover {
   background: #eaf2fc;
   color: var(--tracker-blue-dark);
 }
 
-.task-tracker-page :is(#task-cal-month-year, #schedule-cal-month-year) {
+.task-tracker-page .tracker-calendar-nav h4 {
   color: #334b68;
   font-size: 1rem;
   font-weight: 700;
@@ -365,14 +414,17 @@
 
 .task-tracker-page .calendar {
   display: grid;
+  flex: 1 0 auto;
+  max-block-size: 20rem;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-rows: 1.5rem;
+  gap: 4px;
 }
 
 .task-tracker-page .calendar-day {
   position: relative;
   display: grid;
-  min-height: 38px;
+  min-height: clamp(2rem, 4.9dvh, 2.375rem);
   place-items: center;
   padding: 5px 2px;
   border: 1px solid rgba(224, 234, 246, .84);
@@ -393,9 +445,8 @@
 }
 
 .task-tracker-page .calendar-day-header {
-  min-height: 28px;
-  border: 0;
-  background: transparent;
+  display: grid;
+  place-items: center;
   color: #8090a6;
   font-size: .72rem;
   font-weight: 700;
@@ -447,6 +498,12 @@
   padding: .85rem;
   border-style: dashed;
   background: #f8fbff;
+}
+
+.task-tracker-page #task-list-container:has(> #no-tasks-message) {
+  display: grid;
+  place-items: center;
+  min-height: clamp(4.25rem, 10.75dvh, 5.5rem);
 }
 
 .task-tracker-page #no-tasks-message,
@@ -572,8 +629,7 @@
   .task-tracker-page #archive-app {
     display: flex;
     flex-direction: column;
-    width: min(calc(100% - 1.25rem), 720px);
-    margin: 1rem auto;
+    width: min(calc(100% - 1.5rem), 720px);
     border-radius: 20px;
   }
 
@@ -594,19 +650,20 @@
 
   .task-tracker-page #tasks-tab.active,
   .task-tracker-page #schedule-tab.active {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .task-tracker-page #tasks-tab.active > *,
-  .task-tracker-page #schedule-tab.active > * {
-    margin-bottom: 1rem;
+  .task-tracker-page #tasks-tab.active {
+    grid-template-areas: "heading" "entry" "view" "list" "calendar";
+  }
+
+  .task-tracker-page #schedule-tab.active {
+    grid-template-areas: "heading" "entry" "calendar" "list";
   }
 }
 
 @media (max-width: 38rem) {
   .task-tracker-page #archive-app {
-    width: calc(100% - 1rem);
-    margin: .5rem auto;
     padding: .8rem;
     border-radius: 17px;
   }
@@ -617,7 +674,7 @@
   }
 
   .task-tracker-page #data-actions {
-    gap: .45rem;
+    gap: .5rem;
   }
 
   .task-tracker-page #data-actions button {
@@ -630,20 +687,13 @@
     font-size: 1.35rem;
   }
 
-  .task-tracker-page #task-entry-panel .grid.grid-cols-2,
-  .task-tracker-page #schedule-entry-panel .grid.grid-cols-2 {
+  .task-tracker-page :is(.tracker-task-fields, .tracker-schedule-fields) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .task-tracker-page #task-tag-select {
-    min-width: 0;
-    flex: 1 1 7rem;
-  }
-
-  .task-tracker-page #new-tag-name {
-    min-width: 0;
-    flex: 1 1 5rem;
-    width: 5rem;
+  .task-tracker-page .tracker-calendar-nav button {
+    min-inline-size: 3.75rem;
+    padding-inline: .45rem;
   }
 
   .task-tracker-page .calendar-day {
