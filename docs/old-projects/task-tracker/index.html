@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../../navbar/navbar.css?v=4866b50d42b20e2d">
   <link rel="stylesheet" href="../../navbar/dropdown.css?v=9cbbdf6b4869e279">
   <link rel="stylesheet" href="../../navbar/search.css?v=75a0ec9e3e2a738a">
-  <link rel="stylesheet" href="task-tracker.css?v=4dc6c80e1dce8de9">
+  <link rel="stylesheet" href="task-tracker.css?v=48639acba0ed3141">
   <link id="navbar-search-module" rel="modulepreload" href="../../navbar/search.js?v=0bd3cd32eee8e21e">
   <!-- End shared navbar assets -->
 </head>
@@ -323,15 +323,17 @@
 
     <div id="notification-area"></div>
 
-    <div id="tracker-toolbar" class="flex border-b border-gray-200 mb-4">
-        <button data-tab="tasks" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Tasks</button>
-        <button data-tab="schedule" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Schedule</button>
-    </div>
+    <div class="tracker-controls">
+        <div id="tracker-toolbar" class="flex">
+            <button data-tab="tasks" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Tasks</button>
+            <button data-tab="schedule" class="tab-button flex-1 py-2 px-4 text-center font-medium text-gray-600 hover:text-blue-600 focus:outline-none focus:text-blue-600 focus:border-blue-600 border-b-2 border-transparent">Schedule</button>
+        </div>
 
-    <div id="data-actions" class="flex justify-center gap-4 mb-4">
-        <button id="download-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Download Data</button>
-        <button id="upload-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Upload Data</button>
-        <input type="file" id="upload-file-input" accept=".json" class="hidden">
+        <div id="data-actions" class="flex">
+            <button id="download-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Download Data</button>
+            <button id="upload-data-button" class="bg-gray-500 text-white py-1 px-3 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 text-sm font-medium">Upload Data</button>
+            <input type="file" id="upload-file-input" accept=".json" class="hidden">
+        </div>
     </div>
 
     <div id="tasks-tab" class="tab-content">
@@ -369,7 +371,7 @@
                  </select>
              </div>
         </div>
-        <div id="task-list-container" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-2 min-h-[100px]">
+        <div id="task-list-container" class="space-y-2">
             <p id="no-tasks-message" class="text-gray-500 text-center">No tasks yet</p>
         </div>
         <div id="task-calendar-panel" class="tracker-panel">
@@ -426,10 +428,9 @@
              <div class="text-xs text-gray-500 flex items-center justify-center gap-2">
                  <span class="flex items-center gap-1"><span class="w-2 h-2 bg-green-500 rounded-full inline-block"></span> Scheduled Item</span>
              </div>
-        </div>
-        <div id="schedule-list-container" class="p-4 bg-white rounded-lg shadow border border-gray-100 space-y-2 min-h-[50px] mb-6">
-             <h4 class="font-medium text-center text-gray-600">Scheduled Items for Selected Day</h4>
-             <p id="no-schedule-message" class="text-gray-500 text-center">Click a day on the calendar</p>
+            <div id="schedule-list-container">
+                 <p id="no-schedule-message" class="text-center">Select a day to see scheduled items.</p>
+            </div>
         </div>
     </div>
 
@@ -469,7 +470,7 @@
         const scheduleRecurrenceSelect = document.getElementById('schedule-recurrence');
         const addScheduleButton = document.getElementById('add-schedule-button');
         const scheduleListContainer = document.getElementById('schedule-list-container');
-        const noScheduleMessage = document.getElementById('no-schedule-message');
+        const scheduleListPlaceholder = scheduleListContainer.innerHTML;
         const tabs = document.querySelectorAll('.tab-button');
         const tabContents = document.querySelectorAll('.tab-content');
         const taskCalendarEl = document.getElementById('task-calendar');
@@ -788,7 +789,7 @@
                  if (selectedScheduleDayDate) {
                      renderScheduleListForDay(selectedScheduleDayDate);
                  } else {
-                     scheduleListContainer.innerHTML = '<h4 class="font-medium text-center text-gray-600">Scheduled Items for Selected Day</h4><p id="no-schedule-message" class="text-gray-500 text-center">Click a day on the calendar.</p>';
+                     scheduleListContainer.innerHTML = scheduleListPlaceholder;
                  }
             }
         }
@@ -827,7 +828,7 @@
              scheduleListContainer.innerHTML = '';
 
              const title = document.createElement('h4');
-             title.className = 'font-medium text-center text-gray-600 mb-2';
+             title.className = 'text-center';
              const displayDate = new Date(dateStr + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
              title.textContent = `Schedule for ${displayDate}`;
              scheduleListContainer.appendChild(title);
@@ -866,7 +867,7 @@
          function changeScheduleCalendarMonth(monthOffset) {
             currentScheduleCalDate.setMonth(currentScheduleCalDate.getMonth() + monthOffset);
             renderScheduleCalendar();
-             scheduleListContainer.innerHTML = '<h4 class="font-medium text-center text-gray-600">Scheduled Items for Selected Day</h4><p id="no-schedule-message" class="text-gray-500 text-center">Click a day on the calendar.</p>';
+             scheduleListContainer.innerHTML = scheduleListPlaceholder;
              selectedScheduleDayDate = null;
         }
 
@@ -1055,7 +1056,7 @@
                         renderTasks();
                         renderTaskCalendar();
                         renderScheduleCalendar();
-                        scheduleListContainer.innerHTML = '<h4 class="font-medium text-center text-gray-600">Scheduled Items for Selected Day</h4><p id="no-schedule-message" class="text-gray-500 text-center">Click a day on the calendar.</p>';
+                        scheduleListContainer.innerHTML = scheduleListPlaceholder;
                         selectedScheduleDayDate = null;
                         activateTab(document.querySelector('.tab-button.border-blue-600')?.dataset.tab || 'tasks');
 
