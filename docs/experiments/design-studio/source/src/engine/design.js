@@ -9,14 +9,14 @@ import { defaultParams, styleById } from './styles/index.js'
 export const DESIGN_VERSION = 1
 
 export const blendModes = [
-  ['normal', 'Normal', 'source-over'],
-  ['multiply', 'Multiply', 'multiply'],
-  ['screen', 'Screen', 'screen'],
-  ['overlay', 'Overlay', 'overlay'],
-  ['soft-light', 'Soft light', 'soft-light'],
-  ['difference', 'Difference', 'difference'],
+  ['normal', 'Normal'],
+  ['multiply', 'Multiply'],
+  ['screen', 'Screen'],
+  ['overlay', 'Overlay'],
+  ['soft-light', 'Soft light'],
+  ['difference', 'Difference'],
 ]
-export const canvasBlend = Object.fromEntries(blendModes.map(([id, , operation]) => [id, operation]))
+export const canvasBlend = Object.fromEntries(blendModes.map(([id]) => [id, id === 'normal' ? 'source-over' : id]))
 
 export const textFonts = [
   ['instrument', 'Instrument Sans', '"Instrument Sans Variable"', 'sans-serif'],

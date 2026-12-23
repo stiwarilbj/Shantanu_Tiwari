@@ -1,0 +1,50 @@
+[Open Design Studio](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/design-studio/)
+
+# Design Studio
+
+Make mosaics, wallpapers, and layered designs in your browser, then download them in the format you need. Nothing you make or upload leaves your device.
+
+## Try it
+
+- **Mosaic** fills a grid with mid-century stamp tiles. Type a master seed to get the same poster again, lock the tiles you like, and select **Regenerate the rest**. Open a tile to change its design or colors. Use **Choose tiles** to export a strip or any connected shape.
+- **Wallpaper** turns a short description into finished art. The words it understands show up under the prompt, and any other words change the seed. Each prompt makes four versions. Open one to see its seed and styles, or edit its layers.
+- **Canvas** stacks styles, tiles, images, text, and patterns. Drag things in from the tray or dock, cut a patch out of a design, or give a layer a new shape. The Mix tab blends two ideas into one layer.
+- Drag the glowing orb to move the light. Under **Finish**, turn on Ambient Motion, adjust the color, or preview a lock screen.
+- **Export** saves PNG, JPG, WebP, SVG, MP4, WebM, and GIF files. A Style Pack puts wallpapers, tiles, separate layers, color files, and a recipe in one ZIP. Open that ZIP or its recipe later to keep editing.
+
+## Good to know
+
+- The prompt box and Palette Generator use a built-in word list and color math, not an AI model. They read colors, weather, places, times, moods, and materials, but they can’t draw a specific object.
+- Mosaics, line patterns, dots, waves, and text export to SVG as real shapes. Shaded styles such as glass and clouds go into the SVG as a picture.
+- Share links hold the full design except for uploaded images. Send a recipe or Style Pack to include those.
+- GIF files stop at 50 frames per second because of the format. MP4 and WebM go up to 60 in browsers that can encode them.
+- Styles need WebGL 2. Without it, mosaics, patterns, text, and palettes still work.
+
+## Keyboard
+
+| Keys | What they do |
+| --- | --- |
+| Arrow keys, Enter, L | Move between mosaic tiles, open one, or lock it |
+| Arrow keys, Shift + arrow keys | Nudge the selected layer |
+| Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z | Undo and redo |
+| Ctrl/Cmd + D, Delete | Duplicate or delete layers |
+| [ and ] | Move a layer down or up the stack |
+
+## Work on it
+
+Run these from this folder.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+- `npm test` checks the seeds, layout math, share links, and color files.
+- `npm run test:browser` draws all 40 styles and opens real exported files. It needs `ffprobe`, which comes with FFmpeg.
+- `npm run thumbnails` redraws the small pictures in the style dock. Run it after adding or changing a style.
+- `npm run build:pages` builds the Project Lab page, copies it into the parent folder, and refreshes the shared navbar.
+
+Each style is a short shader in `src/engine/styles`. A design is plain JSON, described in `src/engine/design.js`, so undo, share links, recipes, and saved work all use the same format.

@@ -4,6 +4,11 @@
   block-size: 100vh;
   block-size: 100dvh;
   margin: 0;
+  background: #e8eff8;
+}
+
+/* The open phone menu can be taller than the screen, so only lock scrolling while it is closed. */
+.project-lab-page:not(:has(.menu-toggle[aria-expanded="true"])) {
   overflow: hidden;
 }
 

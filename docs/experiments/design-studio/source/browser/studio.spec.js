@@ -341,3 +341,51 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 })
+
+test('every segmented control shows its names, and layer icons are drawn', async ({ page }) => {
+  await openStudio(page)
+  await lockTile(page, '1,2')
+  await setMode(page, 'canvas')
+  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await page.locator('.tray .asset').first().click()
+  await expect(page.locator('.inspector').getByText('Soft light', { exact: true })).toBeVisible()
+  for (const label of await page.locator('.inspector .segments label').all()) {
+    if (!await label.locator('svg').count()) await expect(label).toHaveText(/\w/)
+  }
+  await expect.poll(() => page.locator('.layer .mini canvas').first().evaluate(canvas => {
+    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height })
+    const ctx = copy.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(canvas, 0, 0)
+    const { data } = ctx.getImageData(0, 0, copy.width, copy.height)
+    return data.filter((value, i) => i % 4 === 3 && value > 0).length / (data.length / 4)
+  })).toBeGreaterThan(0.8)
+})
+
+test('the canvas works from the keyboard alone, and closing a dialog returns to where you were', async ({ page }) => {
+  await openStudio(page)
+  const canvasButton = page.locator('.modes button').nth(2)
+  await canvasButton.focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.dock .groups button').filter({ hasText: 'Glass' }).focus()
+  await page.keyboard.press('Enter')
+  await page.locator('.dock .style').nth(1).focus()
+  await page.keyboard.press('Enter')
+  const layers = () => read(page, 'studio', 'store.design.layers.map(layer => layer.style)')
+  expect(await layers()).toHaveLength(3)
+  await page.keyboard.press('[')
+  const moved = await layers()
+  await page.keyboard.press(']')
+  expect(await layers()).not.toEqual(moved)
+  await page.locator('.export').first().focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Export Studio' })
+  await expect(dialog).toBeVisible()
+  // Tab stays inside the open dialog.
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest('dialog')))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.export').first()).toBeFocused()
+})

@@ -13,7 +13,10 @@ watch(() => props.open, async open => {
   opener = document.activeElement
   await nextTick()
   const element = dialog.value?.$el
-  if (element && !element.open) element.showModal()
+  if (!element || element.open) return
+  element.showModal()
+  // Focusing the main button can scroll a short panel, so bring its title back into view.
+  for (const panel of element.querySelectorAll('.scroll')) panel.scrollTop = 0
 }, { immediate: true, flush: 'post' })
 function finish() {
   if (opener?.isConnected) opener.focus({ preventScroll: true })

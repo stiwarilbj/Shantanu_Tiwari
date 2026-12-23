@@ -82,7 +82,7 @@ function compareWith(index) {
 </template>
 
 <style scoped>
-.top-zone { position: absolute; z-index: 8; inset: 1rem calc(var(--right) + 1rem) auto calc(var(--left) + 1rem); container: top-zone / inline-size; pointer-events: none; transition: inset 300ms; }
+.top-zone { position: absolute; z-index: 8; inset: 1rem calc(var(--right) + var(--right-button) + 1rem) auto calc(var(--left) + var(--left-button) + 1rem); container: top-zone / inline-size; pointer-events: none; transition: inset 300ms; }
 .mode-pill { position: relative; display: flex; align-items: center; gap: 0.75rem; inline-size: fit-content; margin-inline: auto; padding: 0.4rem; border-radius: 2rem; pointer-events: auto; }
 .modes { display: flex; gap: 0.1rem; }
 .modes button {
@@ -107,7 +107,11 @@ li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowra
 li time { color: var(--ink-soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 li.undone { opacity: 0.55; }
 @container studio (width < 760px) { .top-zone { inset: 0.6rem 0.5rem auto; } }
-@container top-zone (width < 580px) {
+@container top-zone (width < 640px) {
+  .mode-pill { gap: 0.35rem; }
+  .modes button { padding-inline: 0.75rem; }
+}
+@container top-zone (width < 575px) {
   .mode-pill { gap: 0.15rem; }
   .mode-name { display: none; }
   .modes button { padding-inline: 0.7rem; }

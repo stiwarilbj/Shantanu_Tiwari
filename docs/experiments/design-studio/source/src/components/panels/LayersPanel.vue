@@ -7,6 +7,7 @@ import { patternKinds } from '../../engine/patterns.js'
 import { useAssets } from '../../stores/assets.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
+import { styleById } from '../../engine/styles/index.js'
 import { stylePictures } from '../../style-pictures.js'
 import Thumb from '../Thumb.vue'
 import LayerSettings from './LayerSettings.vue'
@@ -42,8 +43,9 @@ function addPattern(event) {
   studio.addPattern(event.target.value)
   event.target.value = ''
 }
-const thumbSource = layer => (['tile', 'image', 'design', 'mix'].includes(layer.type) ? layer : null)
-const picture = layer => stylePictures[layer.style ?? layer.pattern?.kind]
+const thumbSource = layer => (['tile', 'image', 'design', 'mix'].includes(layer.type) || (layer.type === 'style' && styleById.get(layer.style).base && !styleById.get(layer.style).backdrop) ? layer : null)
+// A background shows its own colors. See-through styles use the dock picture, because alone they look empty.
+const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSource(layer) ? stylePictures[layer.style ?? layer.pattern.kind] : null)
 </script>
 
 <template>

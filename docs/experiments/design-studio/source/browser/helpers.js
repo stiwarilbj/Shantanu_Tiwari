@@ -75,7 +75,7 @@ export async function openExport(page, tabName) {
   return dialog
 }
 
-export async function download(page, start) {
-  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 55000 }), start()])
+export async function download(page, start, timeout = 55000) {
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout }), start()])
   return { name: file.suggestedFilename(), path: await file.path() }
 }

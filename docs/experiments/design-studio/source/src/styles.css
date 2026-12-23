@@ -6,12 +6,12 @@
 #app {
   --ui: "Instrument Sans Variable", system-ui, sans-serif;
   --ink: #14233b;
-  --ink-soft: #475973;
+  --ink-soft: #37475f;
   --accent: #2355d4;
   --accent-deep: #1a43ad;
   --glow: #ffb24a;
   --alert: #b3261e;
-  --glass: rgb(247 250 255 / 66%);
+  --glass: rgb(247 250 255 / 74%);
   --glass-solid: rgb(246 249 255 / 94%);
   --edge: inset 0 0 0 1px rgb(255 255 255 / 58%), inset 0 1px 0 rgb(255 255 255 / 90%);
   --float: 0 18px 50px -12px rgb(20 45 95 / 30%), 0 3px 12px rgb(20 45 95 / 8%);

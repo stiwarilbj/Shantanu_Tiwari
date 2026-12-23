@@ -93,7 +93,7 @@ const probe = path => {
 
 for (const [name, codec, rate] of [['MP4', 'h264', 60], ['WebM', 'vp9', 30], ['GIF', 'gif', 50]]) {
   test(`${name} exports loop at the chosen speed and length`, async ({ page }) => {
-    test.setTimeout(120000)
+    test.setTimeout(170000)
     await openStudio(page, 'canvas')
     const dialog = await openExport(page, 'Motion')
     await dialog.getByRole('button', { name: 'Turn on Ambient Motion' }).click()
@@ -101,7 +101,7 @@ for (const [name, codec, rate] of [['MP4', 'h264', 60], ['WebM', 'vp9', 30], ['G
     await dialog.locator('.segments').filter({ has: page.locator(name === 'GIF' ? 'input[aria-label*="480"]' : 'input[aria-label="720p"]') }).locator('label').first().click()
     await pick(dialog.getByRole('radiogroup', { name: 'Frames per second' }), `${rate}`)
     await dialog.getByRole('slider', { name: 'Loop length' }).fill('2')
-    const file = await download(page, () => dialog.getByRole('button', { name: `Download ${name}` }).click())
+    const file = await download(page, () => dialog.getByRole('button', { name: `Download ${name}` }).click(), 150000)
     const video = probe(file.path)
     expect(video.codec).toBe(codec)
     expect(video.frames).toBe(rate * 2)

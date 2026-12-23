@@ -40,8 +40,12 @@ watch(width, now => {
   if (ui.compact && !compact) ui.panels.tray = ui.panels.inspector = false
   else if (ui.narrow && !narrow && ui.panels.inspector) ui.panels.tray = false
 })
+// Leave space beside the mode pill for the round button that opens a closed panel. With room to spare, do it on both sides so the pill stays centered.
+const buttonRoom = (open, otherOpen) => (!ui.compact && (!open || (!ui.narrow && !otherOpen)) ? '3.6rem' : '0rem')
 // Floating zones read these to stay clear of each other.
 const room = computed(() => ({
+  '--left-button': buttonRoom(ui.panels.tray, ui.panels.inspector),
+  '--right-button': buttonRoom(ui.panels.inspector, ui.panels.tray),
   '--left': ui.panels.tray && !ui.compact ? '19.5rem' : '0rem',
   '--right': ui.panels.inspector && !ui.compact ? '20rem' : '0rem',
   '--dock-lift': ui.panels.dock ? '8.4rem' : '0rem',

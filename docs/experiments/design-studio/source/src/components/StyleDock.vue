@@ -74,7 +74,7 @@ function add(item) {
 .dock > * { pointer-events: auto; }
 .dock-row { display: flex; gap: 0.4rem; }
 .zoom { gap: 0; padding-inline: 0.25rem; }
-.zoom button { display: grid; place-items: center; min-inline-size: 1.6rem; min-block-size: 1.45rem; padding: 0; border: 0; border-radius: 1rem; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.zoom button { display: grid; place-items: center; min-inline-size: 1.75rem; min-block-size: 1.5rem; padding: 0; border: 0; border-radius: 1rem; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
 .zoom button:nth-child(2) { min-inline-size: 2.9rem; }
 .zoom button:hover { background: rgb(255 255 255 / 80%); }
 .dock-toggle { display: flex; align-items: center; gap: 0.3rem; min-block-size: 1.75rem; padding: 0.2rem 0.85rem; border: 0; border-radius: 1rem; color: var(--ink); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
@@ -82,7 +82,7 @@ function add(item) {
 .scroll-x { overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar { display: none; }
 .groups { display: flex; gap: 0.15rem; padding-inline: 0.5rem; }
-.groups button { flex: none; padding: 0.22rem 0.7rem; border: 0; border-radius: 1rem; background: none; color: var(--ink-soft); font-size: 0.8rem; font-weight: 550; cursor: pointer; }
+.groups button { flex: none; min-block-size: 1.6rem; padding: 0.2rem 0.7rem; border: 0; border-radius: 1rem; background: none; color: var(--ink-soft); font-size: 0.8rem; font-weight: 550; cursor: pointer; }
 .groups button:hover { color: var(--ink); }
 .groups [aria-pressed="true"] { background: white; color: var(--ink); box-shadow: 0 1px 6px rgb(24 52 104 / 12%); }
 .strip-row { display: flex; align-items: center; gap: 0.15rem; margin-block-start: 0.35rem; }
@@ -93,6 +93,7 @@ function add(item) {
 .style span { display: -webkit-box; overflow: hidden; block-size: 2.1em; font-size: 0.6875rem; font-weight: 520; line-height: 1.05; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .style[aria-pressed="true"] { background: white; }
 .style[aria-pressed="true"] i { box-shadow: 0 0 0 2.5px var(--accent); }
+@media (pointer: coarse) { .groups button, .dock-toggle, .zoom button { min-block-size: 2rem; } }
 @container studio (width < 760px) {
   .dock { inset-block-end: 0.5rem; }
   .dock-body { inline-size: calc(100% - 1rem); }

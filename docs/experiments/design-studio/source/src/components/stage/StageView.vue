@@ -38,7 +38,7 @@ const area = computed(() => {
     left: side(ui.panels.tray),
     right: side(ui.panels.inspector),
     top: ui.compact ? 72 : 88,
-    bottom: sheet ? Math.min(rootHeight.value * (ui.panels.tray ? 0.62 : 0.56), ui.panels.tray ? 480 : 448) + 24 : ui.panels.dock ? (short ? 128 : 190) : 72,
+    bottom: sheet ? Math.min(rootHeight.value * (ui.panels.tray ? 0.62 : 0.56), ui.panels.tray ? 480 : 448) + 24 : ui.panels.dock ? (short ? 140 : 190) : 72,
   }
 })
 const box = computed(() => {

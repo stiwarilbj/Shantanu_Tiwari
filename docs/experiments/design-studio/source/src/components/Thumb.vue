@@ -31,7 +31,9 @@ function paint() {
     let design = props.design
     if (props.source) {
       design = createDesign({ palette: props.palette, seed: props.source.seed || 'thumb', width: 640 * Math.min(1, props.ratio), height: 640 * Math.min(1, props.ratio) / props.ratio })
-      design.layers.push(createLayer(props.source.type, design, { ...toRaw(props.source), fill: true, visible: true, opacity: 1, blend: 'normal', rotation: 0 }))
+      design.layers.push(createLayer(props.source.type, design, {
+        ...toRaw(props.source), x: design.width / 2, y: design.height / 2, w: design.width, h: design.height, fill: true, visible: true, opacity: 1, blend: 'normal', rotation: 0,
+      }))
     }
     copyCanvas(thumbnail(toRaw(design), props.size), canvas.value)
   }
