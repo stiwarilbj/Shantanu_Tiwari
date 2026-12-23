@@ -140,7 +140,7 @@ footer > * { flex: 1; white-space: nowrap; }
 .file input { position: absolute; inset: 0; inline-size: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 2.5px solid var(--accent); outline-offset: 1px; }
 @container studio (width < 760px) {
-  .opener { inset: auto auto calc(var(--dock-lift) + 0.5rem) 0.5rem; inline-size: 2.75rem; block-size: 2.75rem; z-index: 7; }
+  .opener { inset: auto auto calc(var(--dock-lift) + 1rem) 0.5rem; inline-size: 2.75rem; block-size: 2.75rem; z-index: 7; }
   .tray-body { inset: auto 0.5rem 0.5rem; inline-size: auto; block-size: min(62cqh, 30rem); background: var(--glass-solid); }
   ul.wallpapers, ul.canvases, ul.patches, ul.images { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }

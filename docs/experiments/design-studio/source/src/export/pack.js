@@ -1,7 +1,7 @@
 import { mixHex, sortByLightness } from '../engine/color.js'
 import { createCanvas } from '../engine/compositor.js'
-import { clone, createDesign, createLayer, layerLabel, reframe } from '../engine/design.js'
-import { createMosaic, mosaicKeys, mosaicSize, parseKey, tileAt } from '../engine/mosaic/tiles.js'
+import { createDesign, createLayer, layerLabel, reframe } from '../engine/design.js'
+import { adaptMosaic, createMosaic, mosaicKeys, mosaicSize, parseKey, tileAt } from '../engine/mosaic/tiles.js'
 import { breathe, slug, textBlob, zipFiles } from './files.js'
 import { aseFile, paletteText, swatchCard } from './palette-files.js'
 import { capSize, encode, formats, loadFonts } from './raster.js'
@@ -22,30 +22,6 @@ export const kits = [
     ['01-title', 1920, 1080], ['02-content-light', 1920, 1080], ['03-content-dark', 1920, 1080], ['04-section-divider-1', 1920, 1080], ['05-section-divider-2', 1920, 1080], ['06-section-divider-3', 1920, 1080],
   ] },
 ]
-
-/** Give a poster more columns or rows to suit a new shape, moving locked tiles inside if they would fall off. */
-export function adaptMosaic(mosaic, ratio) {
-  const count = mosaic.cols * mosaic.rows
-  let best = { cols: mosaic.cols, rows: mosaic.rows, score: Infinity }
-  for (let cols = 1; cols <= 20; cols++) {
-    for (let rows = 1; rows <= 20; rows++) {
-      const { width, height } = mosaicSize({ ...mosaic, cols, rows })
-      const score = Math.abs(Math.log(width / height / ratio)) * 5 + Math.abs(Math.log((cols * rows) / count))
-      if (score < best.score) best = { cols, rows, score }
-    }
-  }
-  const next = { ...clone(mosaic), cols: best.cols, rows: best.rows }
-  const fits = key => { const [row, col] = parseKey(key); return row < next.rows && col < next.cols }
-  const homeless = Object.keys(next.locks).filter(key => !fits(key))
-  for (const key of homeless) {
-    const [row, col] = parseKey(key)
-    const free = mosaicKeys(next).filter(other => !next.locks[other])
-      .sort((a, b) => Math.hypot(parseKey(a)[0] - row, parseKey(a)[1] - col) - Math.hypot(parseKey(b)[0] - row, parseKey(b)[1] - col))[0]
-    if (free) next.locks[free] = next.locks[key]
-    delete next.locks[key]
-  }
-  return next
-}
 
 /** The design redrawn for another shape. */
 export function fitDesign(design, width, height) {

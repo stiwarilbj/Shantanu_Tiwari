@@ -218,7 +218,9 @@ function readParams(params, style) {
 /** Read the part of a layer that says what it draws. Returns null for anything unknown. */
 function readSource(source, palette, depth) {
   if (!isObject(source)) return null
-  const base = { type: source.type, name: text(source.name, 80), palette: source.palette ? readPalette(source.palette, palette) : null, seed: text(source.seed, 160, 'seed') }
+  const base = { type: source.type, name: text(source.name, 80), palette: source.palette ? readPalette(source.palette, palette) : null }
+  // Without a seed of its own, a layer follows the design's seed.
+  if (typeof source.seed === 'string') base.seed = text(source.seed, 160)
   switch (source.type) {
     case 'style': {
       const style = styleById.get(source.style)

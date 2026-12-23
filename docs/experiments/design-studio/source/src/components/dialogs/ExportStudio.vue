@@ -80,7 +80,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   <ModalShell :open="open" label="Export Studio" @close="close">
     <motion.div class="export glass" :initial="{ y: 30, scale: 0.97 }" :animate="{ y: 0, scale: 1 }" :exit="{ y: 14, scale: 0.98 }" :transition="{ type: 'spring', stiffness: 360, damping: 32 }">
       <div class="preview">
-        <canvas ref="preview" :class="{ checker: subject.alwaysClear || clear }" role="img" :aria-label="`Preview of ${subject.name}`" />
+        <canvas ref="preview" :class="{ checker: subject.alwaysClear || clear || subject.shaped }" role="img" :aria-label="`Preview of ${subject.name}`" />
       </div>
       <div class="side">
         <header>

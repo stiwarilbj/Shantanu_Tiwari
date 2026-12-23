@@ -202,6 +202,13 @@ export function clusterBounds(mosaic, keys) {
   }
 }
 
+/** The backing behind a cluster: one square for each tile, just wide enough to join its neighbors. */
+export const clusterBacking = (mosaic, keys) => keys.map(key => {
+  const { x, y } = tilePosition(mosaic, key)
+  const spread = mosaic.gap / 2 + 0.05
+  return { x: x - spread, y: y - spread, size: TILE + spread * 2 }
+})
+
 export function isConnected(keys) {
   if (keys.length < 2) return true
   const left = new Set(keys)
@@ -214,4 +221,28 @@ export function isConnected(keys) {
     }
   }
   return left.size === 0
+}
+
+/** Give a poster more columns or rows to suit a new shape, moving locked tiles inside if they would fall off. */
+export function adaptMosaic(mosaic, ratio) {
+  const count = mosaic.cols * mosaic.rows
+  let best = { cols: mosaic.cols, rows: mosaic.rows, score: Infinity }
+  for (let cols = 1; cols <= 20; cols++) {
+    for (let rows = 1; rows <= 20; rows++) {
+      const { width, height } = mosaicSize({ ...mosaic, cols, rows })
+      const score = Math.abs(Math.log(width / height / ratio)) * 5 + Math.abs(Math.log((cols * rows) / count))
+      if (score < best.score) best = { cols, rows, score }
+    }
+  }
+  const next = { ...mosaic, locks: { ...mosaic.locks }, cols: best.cols, rows: best.rows }
+  const fits = key => { const [row, col] = parseKey(key); return row < next.rows && col < next.cols }
+  const homeless = Object.keys(next.locks).filter(key => !fits(key))
+  for (const key of homeless) {
+    const [row, col] = parseKey(key)
+    const free = mosaicKeys(next).filter(other => !next.locks[other])
+      .sort((a, b) => Math.hypot(parseKey(a)[0] - row, parseKey(a)[1] - col) - Math.hypot(parseKey(b)[0] - row, parseKey(b)[1] - col))[0]
+    if (free) next.locks[free] = next.locks[key]
+    delete next.locks[key]
+  }
+  return next
 }

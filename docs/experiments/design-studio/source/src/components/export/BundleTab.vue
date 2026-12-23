@@ -75,7 +75,7 @@ const outline = (width, height) => { const k = 34 / Math.max(width, height); ret
 
 <style scoped>
 .stack { gap: 0.8rem; }
-.kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+.kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr)); gap: 0.6rem; }
 .kits label { position: relative; display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem; border-radius: 1.2rem; background: rgb(255 255 255 / 55%); cursor: pointer; }
 .kits label.on { background: white; box-shadow: 0 0 0 2.5px var(--accent); }
 .kits label:has(:focus-visible) { outline: 2.5px solid var(--ink); outline-offset: 3px; }

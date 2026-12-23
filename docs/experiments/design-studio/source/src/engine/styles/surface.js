@@ -92,7 +92,7 @@ vec4 style(vec2 uv, vec2 p) {
   vec3 base = mix(mix(pal(4), pal(3), 0.22), vec3(0.93), 0.35);
   float s = 0.34 * uScale;
   vec2 q = rot(uAngle) * p + vec2(0.17, 0.0) * uScale;
-  vec2 toLight = rot(uAngle) * normalize(lightPoint() + 1e-4);
+  vec2 toLight = rot(uAngle + 0.4 * sin(TAU * uPhase)) * normalize(lightPoint() + 1e-4);
   float shift = s * 0.045 * uIntensity;
   float blur = s * mix(0.07, 0.17, uSoft);
   vec2 cell = floor(q / s);

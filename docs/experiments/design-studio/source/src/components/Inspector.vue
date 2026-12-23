@@ -52,7 +52,7 @@ header h2 { padding-inline-start: 0.45rem; }
 .tabs :deep(label) { padding-inline: 0.35rem; }
 .inspector-scroll { flex: 1; display: flex; flex-direction: column; gap: 1.75rem; margin: 0.7rem -0.4rem 0; padding: 0.3rem 0.85rem 1.2rem; }
 @container studio (width < 760px) {
-  .opener { inset: auto 0.5rem calc(var(--dock-lift) + 0.5rem) auto; inline-size: 2.75rem; block-size: 2.75rem; }
+  .opener { inset: auto 0.5rem calc(var(--dock-lift) + 1rem) auto; inline-size: 2.75rem; block-size: 2.75rem; }
   .inspector-body { inset: auto 0.5rem 0.5rem; inline-size: auto; block-size: min(56cqh, 28rem); background: var(--glass-solid); }
 }
 </style>

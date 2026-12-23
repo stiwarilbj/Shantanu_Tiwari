@@ -44,6 +44,8 @@ export function shaderPalette(palette) {
 }
 
 export class StyleRenderer {
+  piece = 2048
+
   constructor() {
     this.canvas = document.createElement('canvas')
     this.canvas.width = this.canvas.height = 8
@@ -149,9 +151,9 @@ export class StyleRenderer {
   }
 
   /** Draw in pieces so a large export never asks the graphics card for one huge frame. */
-  drawPieces(ctx, uniforms, width, height, piece = 2048) {
+  drawPieces(ctx, uniforms, width, height) {
     const { gl, canvas } = this
-    const step = Math.min(piece, this.limit)
+    const step = Math.min(this.piece, this.limit)
     const w = Math.min(width, step)
     const h = Math.min(height, step)
     if (canvas.width !== w || canvas.height !== h) {

@@ -1,6 +1,6 @@
 import { createCanvas, isAnimated, usesBackdrop } from '../engine/compositor.js'
 import { clone, createDesign, createLayer, isBackground, layerLabel, reframe } from '../engine/design.js'
-import { TILE, artClip, clusterBounds, drawMosaic, drawTile, mosaicSvg, parseKey, tileAt, tileSvg, mosaicBase, mosaicKeys } from '../engine/mosaic/tiles.js'
+import { TILE, artClip, clusterBacking, clusterBounds, drawMosaic, drawTile, mosaicSvg, parseKey, tileAt, tileSvg, mosaicBase, mosaicKeys } from '../engine/mosaic/tiles.js'
 import { n } from '../engine/paths.js'
 import { drawPatternTile, patternTileRatio, patternTileSvg } from '../engine/patterns.js'
 import { createCompositor } from '../engine/studio-engine.js'
@@ -96,17 +96,19 @@ export function clusterSubject(mosaic, keys) {
   const offset = clusterBounds(mosaic, mosaicKeys(mosaic))
   return {
     name: `${keys.length} mosaic tiles`, width: box.width * 6, height: box.height * 6, reframes: false, clear: true, alwaysClear: false, vector: 'full', animated: false,
+    shaped: keys.length * (TILE + mosaic.gap) ** 2 < (box.width + mosaic.gap) * (box.height + mosaic.gap) - 1,
     draw({ width, height, transparent }) {
       const canvas = createCanvas(width, height)
       const ctx = canvas.getContext('2d')
       const base = mosaicBase(mosaic)
-      if (!transparent && base) {
-        ctx.fillStyle = base
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-      }
       const k = width / box.width
       ctx.scale(k, k)
       ctx.translate(-box.x, -box.y)
+      if (!transparent && base) {
+        // Only the chosen squares get a backing, so an L shape exports as an L.
+        ctx.fillStyle = base
+        for (const { x, y, size } of clusterBacking(mosaic, keys)) ctx.fillRect(x, y, size, size)
+      }
       const size = { width: offset.x * 2 + offset.width, height: offset.y * 2 + offset.height }
       drawMosaic(ctx, whole, size.width, size.height, keys, null)
       return canvas
@@ -115,7 +117,7 @@ export function clusterSubject(mosaic, keys) {
       const size = { width: offset.x * 2 + offset.width, height: offset.y * 2 + offset.height }
       const base = !transparent && mosaicBase(mosaic)
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width)}" height="${Math.round(height)}" viewBox="${[box.x, box.y, box.width, box.height].map(n).join(' ')}">\n<defs>${artClip}</defs>\n${
-        base ? `<rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.width)}" height="${n(box.height)}" fill="${base}"/>\n` : ''}${mosaicSvg(mosaic, size.width, size.height, keys, null)}\n</svg>`
+        base ? `<g fill="${base}">${clusterBacking(mosaic, keys).map(({ x, y, size }) => `<rect x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}"/>`).join('')}</g>\n` : ''}${mosaicSvg(mosaic, size.width, size.height, keys, null)}\n</svg>`
     },
   }
 }
