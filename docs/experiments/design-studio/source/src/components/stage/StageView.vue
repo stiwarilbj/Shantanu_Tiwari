@@ -24,7 +24,7 @@ const before = ref(null)
 const ambient = ref(null)
 const failed = ref('')
 const pan = ref({ x: 0, y: 0 })
-const zoomed = computed(() => ui.zoom > 1.02)
+const zoomed = computed(() => !studio.gridDesign && ui.zoom > 1.02)
 const region = ref(null)
 const settling = ref(false)
 let settleTimer
@@ -35,18 +35,17 @@ const beforeCompositor = createCompositor()
 
 const area = computed(() => {
   const side = open => (open && !ui.compact ? 332 : 24)
-  const sheet = ui.compact && (ui.panels.tray || ui.panels.inspector)
   return {
     left: side(ui.panels.tray),
     right: side(ui.panels.inspector),
     top: ui.compact ? 72 : 88,
-    bottom: sheet ? Math.min(rootHeight.value * (ui.panels.tray ? 0.62 : 0.56), ui.panels.tray ? 480 : 448) + 24 : ui.panels.dock ? ui.dockHeight + 32 : 72,
+    bottom: ui.sheetHeight + 72,
   }
 })
 const box = computed(() => {
   const w = Math.max(80, rootWidth.value - area.value.left - area.value.right)
   const h = Math.max(80, rootHeight.value - area.value.top - area.value.bottom)
-  const scale = Math.min(w / props.design.width, h / props.design.height) * ui.zoom
+  const scale = Math.min(w / props.design.width, h / props.design.height) * (studio.gridDesign ? 1 : ui.zoom)
   const width = props.design.width * scale
   const height = props.design.height * scale
   const center = { x: area.value.left + w / 2, y: area.value.top + h / 2 }
@@ -62,7 +61,7 @@ const pixels = computed(() => {
   const cap = Math.min(1, 1800 / Math.max(box.value.width * ratio, box.value.height * ratio))
   return { width: Math.round(box.value.width * ratio * cap), height: Math.round(box.value.height * ratio * cap) }
 })
-const moving = computed(() => props.design.motion.on)
+const moving = computed(() => !studio.editingTiles && props.design.motion.on)
 const hasMesh = computed(() => props.design.layers.some(layer => layer.visible && layer.style === 'mesh-gradients'))
 const lit = computed(() => props.design.layers.some(layer => layer.visible && ['style', 'mix'].includes(layer.type)))
 const selection = computed(() => (props.editable ? studio.selectedLayers : []))
@@ -175,6 +174,7 @@ function panBy(x, y) {
 let aiming = false
 /** Zoom so the artwork under `from` ends up under `to`, which is the same spot unless two fingers moved. */
 function zoomAt(zoom, from, to = from) {
+  if (studio.gridDesign) return
   const next = Math.min(6, Math.max(0.3, zoom))
   const k = next / ui.zoom
   const bounds = root.value.getBoundingClientRect()
@@ -349,10 +349,10 @@ defineExpose({ toDesign, frame })
 
 <template>
   <div
-    ref="root" class="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag }" data-drop="stage"
+    ref="root" class="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag }"
     @pointerdown.capture="countTouch" @pointerdown="press" @pointermove="hover" @pointermove.capture="followTouch" @pointerup.capture="release" @pointercancel.capture="release">
     <canvas ref="ambient" class="ambient" width="32" height="20" aria-hidden="true" />
-    <div ref="frame" class="frame" :class="{ settling, transparent: !design.background }" :style="frameStyle">
+    <div ref="frame" class="frame" data-drop="stage" :class="{ settling, transparent: !design.background }" :style="frameStyle">
       <canvas ref="main" class="picture" role="img" :aria-label="label" />
       <template v-if="earlier">
         <canvas ref="before" class="picture before" aria-hidden="true" :style="{ clipPath: `inset(0 ${(1 - ui.compare.at) * 100}% 0 0)` }" />
@@ -365,12 +365,12 @@ defineExpose({ toDesign, frame })
           @keydown.left.prevent.stop="ui.compare.at = Math.max(0.02, ui.compare.at - 0.05)"
           @keydown.right.prevent.stop="ui.compare.at = Math.min(0.98, ui.compare.at + 0.05)"><i /></button>
       </template>
-      <SafeZones v-if="ui.safeZone !== 'none'" :kind="ui.safeZone" />
+      <SafeZones v-if="!studio.gridDesign && ui.safeZone !== 'none'" :kind="ui.safeZone" />
       <slot />
-      <template v-if="!earlier && ui.tool === 'move'">
+      <template v-if="!earlier && !studio.editingTiles && ui.tool === 'move'">
         <SelectionBox v-for="layer in selection" :key="layer.id" :layer="layer" :design="design" :solo="selection.length === 1" :scale="box.scale" :to-design="toDesign" />
-        <MeshNodes v-if="hasMesh && ui.showNodes" :design="design" :to-design="toDesign" />
-        <LightOrb v-if="ui.showLight && lit" :design="design" :to-design="toDesign" />
+        <MeshNodes v-if="ui.panels.inspector && hasMesh && ui.showNodes" :design="design" :to-design="toDesign" />
+        <LightOrb v-if="ui.panels.inspector && ui.showLight && lit" :design="design" :to-design="toDesign" />
       </template>
       <i v-for="guide in ui.guides" :key="`${guide.axis}${guide.at}`" class="guide" :class="guide.axis" :style="{ [guide.axis === 'x' ? 'left' : 'top']: percent(guide.at, guide.axis === 'x' ? design.width : design.height) }" />
       <div v-if="region" class="region" :style="regionStyle" tabindex="0" role="group" aria-label="Cut box. Arrow keys move it, Alt with arrow keys resizes it." @keydown="nudgeRegion">

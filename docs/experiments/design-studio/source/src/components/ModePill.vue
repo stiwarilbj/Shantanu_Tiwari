@@ -1,5 +1,5 @@
 <script setup>
-import { Columns2, Grid2x2, History, Image, Layers, PackageOpen, Redo2, Undo2 } from 'lucide-vue-next'
+import { Columns2, FolderOpen, Grid2x2, History, Image, Layers, PackageOpen, Redo2, Undo2 } from 'lucide-vue-next'
 import { AnimatePresence, motion } from 'motion-v'
 import { computed, nextTick, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
@@ -45,6 +45,7 @@ function compareWith(index) {
 <template>
   <div class="top-zone">
   <div class="mode-pill glass" data-panel>
+    <button type="button" class="chip-button projects" aria-label="Projects" title="Projects" @click="studio.save(); ui.projectsOpen = true"><FolderOpen :size="17" /><span>Projects</span></button>
     <nav class="modes" aria-label="Studio modes">
       <button
         v-for="[id, short, name, icon] in modes" :key="id" type="button" :aria-current="studio.mode === id ? 'page' : undefined" :aria-label="name" :title="name"
@@ -57,9 +58,9 @@ function compareWith(index) {
       <button type="button" class="icon-button" aria-label="Undo" title="Undo (Ctrl+Z)" :disabled="!studio.canUndo" @click="studio.undo()"><Undo2 :size="18" /></button>
       <button ref="trigger" type="button" class="icon-button" aria-label="History" title="History" :aria-expanded="timelineOpen" @click="openTimeline"><History :size="18" /></button>
       <button type="button" class="icon-button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" :disabled="!studio.canRedo" @click="studio.redo()"><Redo2 :size="18" /></button>
-      <button type="button" class="icon-button" aria-label="Compare before and now" title="Compare before and now" :aria-pressed="ui.compare.on" :disabled="!studio.design" @click="toggleCompare"><Columns2 :size="18" /></button>
+      <button type="button" class="icon-button" aria-label="Compare before and now" title="Compare before and now" :aria-pressed="ui.compare.on" :disabled="!studio.design || studio.editingTiles" @click="toggleCompare"><Columns2 :size="18" /></button>
     </div>
-    <button type="button" class="solid-button export" @click="ui.openExport()"><PackageOpen :size="17" aria-hidden="true" /><span>Export</span></button>
+    <button type="button" class="solid-button export" aria-label="Export" title="Export" @click="ui.openExport()"><PackageOpen :size="17" aria-hidden="true" /><span>Export</span></button>
 
     <AnimatePresence>
       <motion.div
@@ -107,20 +108,25 @@ li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowra
 li time { color: var(--ink-soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 li.undone { opacity: 0.55; }
 @container studio (width < 760px) { .top-zone { inset: 0.6rem 0.5rem auto; } }
-@container top-zone (width < 720px) {
+@container top-zone (width < 800px) {
   .mode-pill { gap: 0.35rem; }
   .modes button { padding-inline: 0.75rem; }
 }
-@container top-zone (width < 640px) {
+@container top-zone (width < 745px) {
   .mode-pill { gap: 0.15rem; }
   .mode-name { display: none; }
   .modes button { padding-inline: 0.7rem; }
   .export { padding-inline: 0.8rem; }
   .tools .icon-button { inline-size: 2.2rem; }
 }
-@container top-zone (width < 430px) {
-  .export span { display: none; }
+@container top-zone (width < 510px) {
+  .projects span, .export span { display: none; }
+  .projects, .export { padding-inline: 0.6rem; }
   .tools .icon-button { inline-size: 1.95rem; }
   .modes button { padding-inline: 0.58rem; }
+}
+@container top-zone (width < 360px) {
+  .mode-pill { gap: 0; padding: 0.2rem; }
+  .tools .icon-button, .modes button, .projects, .export { inline-size: calc((100cqw - 12px) / 9); padding: 0; justify-content: center; }
 }
 </style>

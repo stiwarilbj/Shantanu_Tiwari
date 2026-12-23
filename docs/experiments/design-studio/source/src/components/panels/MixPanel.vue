@@ -4,6 +4,7 @@ import { ArrowLeftRight, Blend, Sparkles } from 'lucide-vue-next'
 import { computed, reactive, ref } from 'vue'
 import { clone, defaultMix, patchDesign, styleLayer } from '../../engine/design.js'
 import { composeWallpaper } from '../../engine/prompt.js'
+import { styles } from '../../engine/styles/index.js'
 import { newSeed } from '../../engine/random.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
@@ -22,7 +23,7 @@ const ready = computed(() => slots.a.source && slots.b.source)
 const ratio = computed(() => studio.design.width / studio.design.height)
 const preview = computed(() => ready.value && { type: 'mix', seed: studio.design.seed, mix: { ...settings, a: slots.a.source, b: slots.b.source } })
 
-/** Anything from the tray or dock can be one side of a mix. */
+/** Anything from the library can be one side of a mix. */
 function toSource(asset) {
   if (asset.kind === 'style') return styleLayer(studio.design, asset.id)
   if (asset.kind === 'tile') return { type: 'tile', tile: clone(asset.tile), name: asset.name }
@@ -63,6 +64,10 @@ useEventListener(window, 'mix-drop', event => put(event.detail.slot, event.detai
           <Thumb v-if="slot.source" :source="slot.source" :palette="studio.design.palette" :ratio="ratio" :size="260" />
           <span v-else>{{ id === 'a' ? 'First idea' : 'Second idea' }}</span>
         </button>
+        <select :aria-label="id === 'a' ? 'First style' : 'Second style'" :value="slot.source?.style ?? ''" @change="put(id, { kind: 'style', id: $event.target.value })">
+          <option value="" disabled>Pick a style</option>
+          <option v-for="style in styles" :key="style.id" :value="style.id">{{ style.name }}</option>
+        </select>
         <span class="prompt">
           <input v-model="slot.words" type="text" maxlength="200" :aria-label="`${id === 'a' ? 'First' : 'Second'} idea prompt`" :placeholder="id === 'a' ? 'Stormy ocean' : 'Golden sunset'">
           <button type="submit" class="icon-button small" :aria-label="`Create the ${id === 'a' ? 'first' : 'second'} idea`"><Sparkles :size="16" /></button>

@@ -12,7 +12,8 @@ import { alignBoxes, cropBox, distributeBoxes, uncropBox } from '../engine/snapp
 import { styleById } from '../engine/styles/index.js'
 import { editText } from '../engine/text.js'
 import { useAssets } from './assets.js'
-import { readWorkspace, writeWorkspace } from './database.js'
+import { readState, writeState } from './database.js'
+import { projectOf, rescueProjects } from './projects.js'
 import { useUi } from './ui.js'
 
 const HISTORY_LIMIT = 80
@@ -25,6 +26,11 @@ function mosaicDesign(mosaic) {
   return design
 }
 
+function blankCanvas() {
+  return createDesign({ name: 'My composition', palette: curatedPalettes[1].colors, ...workingSize(16 / 9), background: '#ffffff' })
+}
+
+// Recognize the old unedited example during migration only.
 function starterCanvas() {
   const palette = curatedPalettes[1].colors
   const design = createDesign({ name: 'My composition', seed: 'airmail-orbit-318', palette, ...workingSize(16 / 9), light: { x: 0.28, y: 0.16 } })
@@ -43,11 +49,13 @@ const snapshotOf = state => JSON.stringify({ mode: state.mode, docs: state.docs,
 
 export const useStudio = defineStore('studio', {
   state: () => ({
-    mode: 'mosaic',
+    mode: 'canvas',
+    tileView: null,
+    saveTimer: null,
     docs: {
       mosaic: mosaicDesign(createMosaic({ seed: 'palm-sparrow-204', palette: curatedPalettes[0].colors })),
       wallpaper: null,
-      canvas: starterCanvas(),
+      canvas: blankCanvas(),
     },
     draft: { prompt: '', seed: 'lagoon-kite-507', palette: null, harmony: 'auto', pinned: [], aspect: '16:9', resolution: '4k' },
     selected: [],
@@ -60,7 +68,10 @@ export const useStudio = defineStore('studio', {
   getters: {
     design: state => state.docs[state.mode],
     context: state => (state.mode === 'wallpaper' && !state.docs.wallpaper ? 'gallery' : state.mode),
-    mosaicLayer: state => state.docs.mosaic.layers.find(layer => layer.type === 'mosaic'),
+    placedMosaic() { return this.mode === 'canvas' && this.layer?.type === 'mosaic' ? this.layer : null },
+    mosaicLayer() { return this.placedMosaic ?? this.docs.mosaic.layers.find(layer => layer.type === 'mosaic') },
+    editingTiles() { return Boolean(this.tileView && this.placedMosaic?.visible && !this.placedMosaic.locked) },
+    gridDesign() { return this.editingTiles && this.tileView === 'full' ? mosaicDesign(this.mosaic) : null },
     mosaic() { return this.mosaicLayer?.mosaic },
     layer() { return this.selected.length === 1 ? this.design?.layers.find(layer => layer.id === this.selected[0]) : undefined },
     selectedLayers() { return this.design?.layers.filter(layer => this.selected.includes(layer.id)) ?? [] },
@@ -77,12 +88,12 @@ export const useStudio = defineStore('studio', {
   actions: {
     // ---- History ------------------------------------------------------------------------
     /** Save a step. Repeated changes with the same key, such as a slider drag, share one step. */
-    record(label, key = null) {
+    record(label, key = null, mode = this.mode) {
       const last = this.history[this.step]
       const state = snapshotOf(this)
       if (last?.state === state) return
       const now = Date.now()
-      const entry = { id: newId('step'), label, key, time: now, mode: this.mode, state }
+      const entry = { id: newId('step'), label, key, time: now, mode, state }
       if (key && last?.key === key && this.step === this.history.length - 1 && now - last.time < 1200 && this.step > 0) {
         this.history.splice(this.step, 1, { ...entry, id: last.id })
       } else {
@@ -91,12 +102,16 @@ export const useStudio = defineStore('studio', {
         if (this.history.length > HISTORY_LIMIT) this.history.splice(1, 1)
         this.step = this.history.length - 1
       }
-      this.saveSoon()
+      if (!last) return
+      // Unlocking a poster tile in Assets can edit a different project than the one on screen.
+      if (mode === this.mode) this.saveSoon()
+      else useAssets().saveProject(projectOf(this.docs[mode]))
     },
     /** `mode` is where to show the step, which is normally where it was made. */
     goTo(step, mode = this.history[step]?.mode) {
       const entry = this.history[step]
       if (!entry) return
+      if (mode !== this.mode || JSON.parse(entry.state).docs[mode]?.id !== this.design?.id) this.save()
       const { docs, draft } = JSON.parse(entry.state)
       this.step = step
       this.mode = mode
@@ -121,38 +136,72 @@ export const useStudio = defineStore('studio', {
       this.saveTimer = setTimeout(() => this.save(), 500)
     },
     save(leaving = false) {
-      // With no change waiting, there is nothing to rush out while the page closes.
-      if (leaving && !this.saveTimer) return
-      clearTimeout(this.saveTimer)
-      this.saveTimer = null
-      writeWorkspace(snapshotOf(this), leaving).catch(() => { useAssets().saves = false })
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer)
+        this.saveTimer = null
+        const assets = useAssets()
+        if (this.design) assets.saveProject(projectOf(this.design))
+        if (this.mode === 'wallpaper') writeState('draft', clone(this.draft)).catch(() => { assets.saves = false })
+      }
+      if (leaving) rescueProjects()
+    },
+    resetHistory() {
+      this.selected = []
+      this.chosenTiles = []
+      this.tileView = null
+      this.history = []
+      this.step = -1
+      this.record('Start')
     },
     async restore() {
-      const { state, unsaved } = await readWorkspace().catch(() => ({}))
-      try {
-        const { mode, docs, draft } = JSON.parse(state)
-        const mosaic = readDesign(docs.mosaic)
-        const canvas = readDesign(docs.canvas)
-        if (mosaic?.layers.some(layer => layer.type === 'mosaic')) this.docs.mosaic = mosaic
-        if (canvas) this.docs.canvas = canvas
-        this.docs.wallpaper = docs.wallpaper ? readDesign(docs.wallpaper) : null
-        this.draft = { ...this.draft, ...draft }
-        if (['mosaic', 'wallpaper', 'canvas'].includes(mode)) this.mode = mode
-      } catch {
-        // Nothing saved yet, so keep the starting designs.
+      await useAssets().load({ ...this.docs, canvas: starterCanvas() })
+      const draft = await readState('draft').catch(() => null)
+      if (draft) Object.assign(this.draft, draft)
+      this.resetHistory()
+    },
+    openProject(item) {
+      this.save()
+      const design = item ? clone(item.design) : blankCanvas()
+      if (!design) return useUi().toast('This design could not be opened.', 'bad')
+      if (item) design.id = item.id
+      this.mode = design.kind
+      this.docs[this.mode] = design
+      this.resetHistory()
+      useUi().projectsOpen = false
+    },
+    async deleteProject(item) {
+      this.save()
+      if (!await useAssets().deleteProject(item.id)) return useUi().toast('Could not delete this project.', 'bad')
+      const mode = item.design.kind
+      if (this.docs[mode]?.id === item.id) {
+        this.docs[mode] = mode === 'canvas' ? blankCanvas() : mode === 'mosaic' ? mosaicDesign(createMosaic({ palette: curatedPalettes[0].colors })) : null
       }
-      this.record('Start')
-      if (unsaved) this.save()
+      // A history entry must never restore a deleted project under its old ID.
+      if (this.history.some(entry => entry.state.includes(item.id))) this.resetHistory()
+    },
+    renameProject(item, name) {
+      const design = this.docs[item.design.kind]
+      if (design?.id === item.id) design.name = name
+      // The project title belongs to the gallery, outside the artwork's undo history.
+      for (const entry of this.history) {
+        const state = JSON.parse(entry.state)
+        const previous = state.docs[item.design.kind]
+        if (previous?.id !== item.id) continue
+        previous.name = name
+        entry.state = JSON.stringify(state)
+      }
+      useAssets().saveProject(projectOf({ ...item.design, name }))
     },
 
     // ---- Modes ----------------------------------------------------------------------------
     setMode(mode) {
       if (mode === this.mode) return
+      this.save()
       this.mode = mode
       this.selected = []
-      this.saveSoon()
     },
     openDesign(design, mode = 'canvas', label = 'Open design') {
+      this.save()
       if (mode === 'wallpaper') this.keepWallpaper()
       this.docs[mode] = { ...clone(design), id: newId('design'), kind: mode }
       this.mode = mode
@@ -160,6 +209,7 @@ export const useStudio = defineStore('studio', {
       this.record(label)
     },
     closeWallpaper() {
+      this.save()
       const kept = this.keepWallpaper()
       this.docs.wallpaper = null
       this.selected = []
@@ -184,13 +234,18 @@ export const useStudio = defineStore('studio', {
     changeMosaic(label, edit, key) {
       const design = this.docs.mosaic
       edit(this.mosaic)
+      if (this.placedMosaic) {
+        this.dropMissingTiles()
+        this.record(label, key && this.placedMosaic.id + '-' + key)
+        return
+      }
       design.palette = [...this.mosaic.palette]
       design.seed = this.mosaic.seed
       const { width, height } = mosaicSize(this.mosaic)
       const size = { width: width * POSTER_SCALE, height: height * POSTER_SCALE }
       if (design.width !== size.width || design.height !== size.height) Object.assign(design, reframe(design, size.width, size.height))
       this.dropMissingTiles()
-      this.record(label, key)
+      this.record(label, key, 'mosaic')
     },
     dropMissingTiles() {
       const keys = mosaicKeys(this.mosaic)
@@ -250,7 +305,7 @@ export const useStudio = defineStore('studio', {
         name: 'Mosaic tile', tile: clone(tileAt(this.mosaic, cell.key)), w: 100 * scale, h: 100 * scale,
         x: design.width / 2 + (cell.x + 50 - left - wide / 2) * scale, y: design.height / 2 + (cell.y + 50 - top - tall / 2) * scale,
       }))
-      this.mode = 'canvas'
+      this.setMode('canvas')
       design.layers.push(...layers)
       this.selected = layers.map(layer => layer.id)
       this.record(keys.length > 1 ? `Add ${keys.length} tiles` : 'Add tile')
@@ -283,7 +338,33 @@ export const useStudio = defineStore('studio', {
       this.record(label)
       return layer
     },
-    addStyle(id) {
+    placement(at, ratio = this.design.width / this.design.height, share = 0.6) {
+      const { width, height } = this.design
+      const w = Math.min(width * share, height * share * ratio)
+      const h = w / ratio
+      return { fill: false, w, h, x: at?.x ?? width / 2, y: at?.y ?? height / 2 }
+    },
+    addMosaic(at) {
+      this.setMode('canvas')
+      const mosaic = clone(this.docs.mosaic.layers.find(layer => layer.type === 'mosaic').mosaic)
+      const { width, height } = mosaicSize(mosaic)
+      return this.addLayer(createLayer('mosaic', this.design, {
+        name: 'Mosaic', mosaic, sizing: 'fit', ...this.placement(at, width / height, 0.68),
+      }))
+    },
+    setFill(on) {
+      const { width, height } = this.design
+      Object.assign(this.layer, on
+        ? { fill: true, x: width / 2, y: height / 2, w: width, h: height, rotation: 0 }
+        : this.placement())
+      this.record(on ? 'Fill the canvas' : 'Unpin from canvas')
+    },
+    setSizing(sizing) {
+      if (!this.placedMosaic || this.layer.locked) return
+      this.layer.sizing = sizing
+      this.record('Change mosaic sizing')
+    },
+    addStyle(id, at) {
       const style = styleById.get(id)
       if (this.context === 'gallery') {
         const pinned = this.draft.pinned
@@ -291,35 +372,32 @@ export const useStudio = defineStore('studio', {
         this.record('Pin style')
         return
       }
-      const { design } = this
-      const back = design.layers.findIndex(isBackground)
-      // An opaque style replaces the current background instead of hiding everything above it.
-      if (style.base && !style.backdrop && this.mode !== 'mosaic') {
+      if (this.mode === 'wallpaper' && style.base && !style.backdrop) {
+        const { design } = this
         const layer = styleLayer(design, id)
-        if (back === 0) design.layers.splice(0, 1, layer)
+        if (design.layers.length && isBackground(design.layers[0])) design.layers.splice(0, 1, layer)
         else design.layers.unshift(layer)
         this.selected = [layer.id]
         if (style.light) Object.assign(design.light, { x: style.light[0], y: style.light[1] })
         this.record(`Set background to ${style.name}`)
         return
       }
-      const layer = styleLayer(design, id, style.base && !style.backdrop ? { opacity: 0.6, blend: 'soft-light' } : {})
-      if (style.text) {
-        design.layers.push(layer)
-        this.addText()
-        return
-      }
-      this.addLayer(layer, `Add ${style.name}`)
+      const options = this.mode === 'canvas' ? { ...this.placement(at), blend: 'normal' }
+        : style.base && !style.backdrop ? { opacity: 0.6, blend: 'soft-light' } : {}
+      this.addLayer(styleLayer(this.design, id, options), `Add ${style.name}`)
     },
-    addPattern(kind, variant) {
+    addPattern(kind, variant, at) {
       if (this.context === 'gallery') return
       const { design } = this
-      const color = kind === 'grain' ? '#ffffff' : sortByLightness(design.palette).at(this.mode === 'mosaic' ? 0 : -1)
-      this.addLayer(patternLayer(design, kind, color, variant ? { pattern: { variant } } : {}))
+      const lightPaper = this.mode === 'mosaic' || (this.mode === 'canvas' && design.background === '#ffffff')
+      const color = kind === 'grain' ? '#ffffff' : sortByLightness(design.palette).at(lightPaper ? 0 : -1)
+      const options = this.mode === 'canvas' ? { ...this.placement(at), blend: 'normal', opacity: 0.85 } : {}
+      this.addLayer(patternLayer(design, kind, color, { ...options, pattern: variant ? { variant } : {} }))
     },
     addText(value) {
       const { design } = this
       const text = { ...createText(value), size: Math.round(design.width * 0.07) }
+      if (design.background === '#ffffff' && !design.layers.some(layer => layer.visible)) text.color = sortByLightness(design.palette)[0]
       const layer = createLayer('text', design, { text, x: design.width / 2, y: design.height / 2, w: design.width * 0.7, h: 0 })
       editText(layer)
       this.addLayer(layer)
@@ -342,16 +420,15 @@ export const useStudio = defineStore('studio', {
         return this.addLayer({ ...clone(asset.layer), id: newId('layer'), x, y, w: w * scale, h: h * scale }, 'Add patch')
       }
       const nested = clone(asset.design)
-      const empty = !design.layers.length
       return this.addLayer(createLayer('design', design, {
-        name: nested.name, design: nested, fill: empty, ...(empty ? {} : fit(nested.width / nested.height, 0.6)),
+        name: nested.name, design: nested, ...fit(nested.width / nested.height, 0.6),
       }))
     },
     applyPalette(colors, label = 'Change palette', key) {
       if (this.context === 'gallery') {
         this.draft.palette = [...colors]
         this.record(label, key)
-      } else if (this.mode === 'mosaic') {
+      } else if (this.mode === 'mosaic' || this.editingTiles) {
         this.changeMosaic(label, mosaic => { mosaic.palette = [...colors] }, key)
       } else {
         this.change(label, design => {
@@ -365,7 +442,7 @@ export const useStudio = defineStore('studio', {
       if (this.context === 'gallery') {
         this.draft.seed = seed
         this.record('Change seed', key)
-      } else if (this.mode === 'mosaic') {
+      } else if (this.mode === 'mosaic' || this.editingTiles) {
         this.changeMosaic('Change seed', mosaic => { mosaic.seed = seed; mosaic.overrides = {} }, key)
       } else {
         this.change('Change seed', design => {
@@ -383,7 +460,7 @@ export const useStudio = defineStore('studio', {
       this.record('Duplicate')
     },
     removeSelected() {
-      const gone = this.selectedLayers.filter(layer => !layer.locked && layer.type !== 'mosaic')
+      const gone = this.selectedLayers.filter(layer => !layer.locked && (this.mode !== 'mosaic' || layer.type !== 'mosaic'))
       if (!gone.length) return
       this.design.layers = this.design.layers.filter(layer => !gone.includes(layer))
       this.selected = []

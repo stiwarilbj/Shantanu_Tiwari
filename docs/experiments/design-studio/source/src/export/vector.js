@@ -61,7 +61,7 @@ function vectorLayer(layer, index) {
   const crop = layer.crop ?? { x: 0, y: 0, w: 1, h: 1 }
   const full = { w: w / crop.w, h: h / crop.h }
   let body
-  if (layer.type === 'mosaic') body = mosaicSvg(layer.mosaic, full.w, full.h, undefined, layer.clearBase ? null : undefined)
+  if (layer.type === 'mosaic') body = mosaicSvg(layer.mosaic, full.w, full.h, undefined, layer.clearBase ? null : undefined, layer.sizing)
   else if (layer.type === 'tile') {
     const size = Math.min(full.w, full.h)
     body = `<g transform="translate(${n((full.w - size) / 2)} ${n((full.h - size) / 2)}) scale(${n(size / 100)})">${tileSvg(layer.tile)}</g>`
@@ -71,7 +71,7 @@ function vectorLayer(layer, index) {
     body = pattern.body
   } else body = textSvg(layer.text, full.w, full.h)
   if (layer.crop) body = `<g transform="translate(${n(-crop.x * full.w)} ${n(-crop.y * full.h)})">${body}</g>`
-  const clipped = layer.mask !== 'none' || layer.crop
+  const clipped = layer.mask !== 'none' || layer.crop || (layer.type === 'mosaic' && layer.sizing === 'fill')
   if (clipped) defs.push(`<clipPath id="mask-${index}"><path d="${maskPath(layer.mask, w, h, layer.shapeSeed)}"/></clipPath>`)
   return {
     defs,

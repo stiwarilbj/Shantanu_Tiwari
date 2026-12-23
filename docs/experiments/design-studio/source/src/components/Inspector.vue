@@ -21,18 +21,19 @@ const tabs = {
   wallpaper: [['design', 'Design'], ['layers', 'Layers'], ['finish', 'Finish']],
   canvas: [['design', 'Design'], ['layers', 'Layers'], ['mix', 'Mix'], ['finish', 'Finish']],
 }
-const tab = computed(() => ui.tab[studio.context])
+const tab = computed(() => studio.editingTiles ? 'mosaic' : ui.tab[studio.context])
 </script>
 
 <template>
   <aside class="inspector" data-panel aria-label="Inspector">
-    <button v-if="!ui.panels.inspector" type="button" class="glass opener" aria-expanded="false" aria-label="Open inspector" title="Inspector" @click="ui.toggle('inspector')"><SlidersHorizontal :size="19" /></button>
+    <button v-if="!ui.panels.inspector" type="button" class="glass opener" aria-expanded="false" aria-label="Open inspector" :title="studio.editingTiles ? 'Mosaic settings' : 'Layers and settings'" @click="ui.toggle('inspector')"><SlidersHorizontal :size="19" /></button>
     <AnimatePresence>
       <motion.div
         v-if="ui.panels.inspector" key="inspector" class="inspector-body glass" :initial="ui.compact ? { y: '105%' } : { x: '110%' }" :animate="{ x: 0, y: 0 }" :exit="ui.compact ? { y: '105%' } : { x: '110%' }"
         :transition="{ type: 'spring', stiffness: 320, damping: 35 }">
         <header>
-          <SegmentedField v-if="tabs[studio.context].length > 1" label="Inspector section" hide-label class="tabs" :model-value="tab" :options="tabs[studio.context]" @update:model-value="ui.tab[studio.context] = $event" />
+          <h2 v-if="studio.editingTiles">Mosaic settings</h2>
+          <SegmentedField v-else-if="tabs[studio.context].length > 1" label="Inspector section" hide-label class="tabs" :model-value="tab" :options="tabs[studio.context]" @update:model-value="ui.tab[studio.context] = $event" />
           <h2 v-else>New wallpapers</h2>
           <button type="button" class="icon-button" aria-label="Close inspector" title="Close" aria-expanded="true" @click="ui.toggle('inspector')"><PanelRightClose :size="19" /></button>
         </header>
@@ -53,6 +54,6 @@ header h2 { padding-inline-start: 0.45rem; }
 .inspector-scroll { flex: 1; display: flex; flex-direction: column; gap: 1.75rem; margin: 0.7rem -0.4rem 0; padding: 0.3rem 0.85rem 1.2rem; }
 @container studio (width < 760px) {
   .opener { inset: auto 0.5rem calc(var(--dock-lift) + 1rem) auto; inline-size: 2.75rem; block-size: 2.75rem; }
-  .inspector-body { inset: auto 0.5rem 0.5rem; inline-size: auto; block-size: min(56cqh, 28rem); background: var(--glass-solid); }
+  .inspector-body { inset: auto 0.5rem 0.5rem; inline-size: auto; block-size: var(--dock-lift); background: var(--glass-solid); }
 }
 </style>

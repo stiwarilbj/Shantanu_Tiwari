@@ -9,7 +9,8 @@ import Inspector from './components/Inspector.vue'
 import ModePill from './components/ModePill.vue'
 import MosaicOverlay from './components/MosaicOverlay.vue'
 import StageView from './components/stage/StageView.vue'
-import StyleDock from './components/StyleDock.vue'
+import StageTools from './components/StageTools.vue'
+import ProjectsDialog from './components/dialogs/ProjectsDialog.vue'
 import TileDialog from './components/dialogs/TileDialog.vue'
 import Toasts from './components/Toasts.vue'
 import WallpaperDialog from './components/dialogs/WallpaperDialog.vue'
@@ -32,15 +33,16 @@ const exportUsed = ref(false)
 const hiddenNotes = ref([])
 
 const { width, height } = useElementSize(() => document.getElementById('app'))
-watch(width, (now, before) => {
+watch(width, now => {
   if (!now) return
-  // On a short screen the open dock would leave almost no room for the artwork, so it waits behind its button.
-  if (!before && height.value < 600) ui.panels.dock = false
   const { compact, narrow } = ui
   ui.compact = now < 760
   ui.narrow = now < 1080
   if (ui.compact && !compact) ui.panels.tray = ui.panels.inspector = false
   else if (ui.narrow && !narrow && ui.panels.inspector) ui.panels.tray = false
+})
+watch([height, () => ui.compact, () => ui.panels.tray, () => ui.panels.inspector], ([h, compact, tray, inspector]) => {
+  ui.sheetHeight = compact && (tray || inspector) ? Math.min(h * (tray ? 0.4 : 0.48), tray ? 320 : 400) : 0
 })
 // Leave space beside the mode pill for the round button that opens a closed panel. With room to spare, do it on both sides so the pill stays centered.
 const buttonRoom = (open, otherOpen) => (!ui.compact && (!open || (!ui.narrow && !otherOpen)) ? '3.6rem' : '0rem')
@@ -50,22 +52,45 @@ const room = computed(() => ({
   '--right-button': buttonRoom(ui.panels.inspector, ui.panels.tray),
   '--left': ui.panels.tray && !ui.compact ? '19.5rem' : '0rem',
   '--right': ui.panels.inspector && !ui.compact ? '20rem' : '0rem',
-  '--dock-lift': ui.panels.dock ? `${ui.dockHeight - 36}px` : '0rem',
+  '--dock-lift': ui.sheetHeight + 'px',
 }))
 // Poster tiles are buttons, except while the Layers panel is open and the layers above them can be moved.
-const editable = computed(() => studio.mode !== 'mosaic' || (ui.panels.inspector && ui.tab.mosaic === 'layers'))
-const modal = computed(() => Boolean(ui.exporting || ui.tileOpen || ui.wallpaperOpen))
-const stageLabel = computed(() => `${studio.design?.name}, ${studio.design?.layers.filter(layer => layer.visible).length} layers`)
+const editable = computed(() => !studio.editingTiles && (studio.mode !== 'mosaic' || (ui.panels.inspector && ui.tab.mosaic === 'layers')))
+const modal = computed(() => Boolean(ui.projectsOpen || ui.exporting || ui.tileOpen || ui.wallpaperOpen))
+const stageLabel = computed(() => {
+  const count = studio.design?.layers.filter(layer => layer.visible).length ?? 0
+  return `${studio.design?.name}, ${count} ${count === 1 ? 'layer' : 'layers'}`
+})
 const notes = computed(() => [
   !renderer.available && ['webgl', 'This browser can’t run WebGL 2, so styles like glass and aurora stay blank. Mosaic tiles, patterns, text, and palettes still work.'],
-  assets.ready && !assets.saves && ['storage', 'This browser is blocking storage, so your work only lasts for this visit. Export anything you want to keep.'],
+  assets.ready && !assets.saves && ['storage', 'Changes couldn’t be saved in this browser. Download a recipe to keep your work.'],
 ].filter(note => note && !hiddenNotes.value.includes(note[0])))
 
-setStage((x, y) => stage.value?.toDesign(x, y))
+setStage((x, y) => {
+  const at = stage.value?.toDesign(x, y)
+  const grid = studio.gridDesign
+  if (!at || !grid) return at
+  // Dropping an asset exits Full grid. Preserve the relative point on the canvas.
+  return { x: at.x * studio.design.width / grid.width, y: at.y * studio.design.height / grid.height }
+})
 watch(() => ui.exporting, open => { if (open) exportUsed.value = true })
 watch([() => studio.mode, () => studio.design?.id], () => {
   ui.compare.on = false
   Object.assign(ui, { guides: [], tool: 'move', zoom: 1, choosingTiles: false })
+})
+
+watch(() => studio.mosaicLayer?.id, () => {
+  studio.chosenTiles = []
+  studio.tileView = null
+  ui.tileOpen = null
+  ui.choosingTiles = false
+})
+watch(() => studio.editingTiles, editing => {
+  ui.choosingTiles = false
+  if (editing) { ui.compare.on = false; ui.tool = 'move' }
+})
+watch(() => studio.context, context => {
+  if (context === 'gallery' && ui.dockGroup === 'pattern') ui.dockGroup = 'all'
 })
 
 /** A shared link carries the whole design in its hash. */
@@ -79,7 +104,7 @@ function openLink() {
   ui.toast('Shared design opened. Undo brings yours back.')
 }
 onMounted(async () => {
-  await Promise.all([assets.load(), studio.restore()])
+  await studio.restore()
   ready.value = true
   studio.revision++
   openLink()
@@ -109,10 +134,11 @@ useEventListener(window, 'keydown', event => {
   if (event.key === 'Escape') {
     if (ui.tool === 'cut') return done(() => { ui.tool = 'move' })
     if (ui.choosingTiles) return done(() => { ui.choosingTiles = false })
+    if (studio.editingTiles) return done(() => { studio.tileView = null })
     if (studio.selected.length) return done(() => studio.select(null))
     return
   }
-  if (studio.context === 'gallery' || !studio.selected.length || event.target.closest?.('select')) return
+  if (studio.editingTiles || studio.context === 'gallery' || !studio.selected.length || event.target.closest?.('select')) return
   if (command && key === 'd') return done(() => studio.duplicate())
   if (event.key === 'Delete' || event.key === 'Backspace') return done(() => studio.removeSelected())
   if (key === ']' || key === '[') return done(() => studio.moveLayer(studio.selected.at(-1), key === ']' ? 1 : -1))
@@ -137,17 +163,18 @@ useEventListener(window, 'keydown', event => {
         <AnimatePresence>
           <motion.div v-if="studio.context === 'gallery'" key="gallery" class="view" :initial="{ opacity: 0, scale: 0.985 }" :animate="{ opacity: 1, scale: 1 }" :exit="{ opacity: 0, scale: 1.015 }" :transition="{ duration: 0.28 }"><WallpaperGallery /></motion.div>
           <motion.div v-else key="stage" class="view" :initial="{ opacity: 0, scale: 0.985 }" :animate="{ opacity: 1, scale: 1 }" :exit="{ opacity: 0, scale: 1.015 }" :transition="{ duration: 0.28 }">
-            <StageView ref="stage" :design="studio.design ?? studio.docs.canvas" :editable="editable" :label="stageLabel">
-              <MosaicOverlay v-if="studio.mode === 'mosaic' && !editable && !ui.compare.on && ui.tool === 'move'" />
+            <StageView ref="stage" :design="studio.gridDesign ?? studio.design ?? studio.docs.canvas" :editable="editable" :label="stageLabel">
+              <MosaicOverlay v-if="(studio.mode === 'mosaic' || studio.editingTiles) && !editable && !ui.compare.on && ui.tool === 'move'" />
             </StageView>
           </motion.div>
         </AnimatePresence>
         <ModePill />
         <AssetTray />
         <Inspector />
-        <StyleDock />
+        <StageTools />
+        <ProjectsDialog />
         <div v-if="notes.length" class="notes">
-          <p v-for="[id, text] in notes" :key="id" class="glass">{{ text }}<button type="button" class="icon-button small" aria-label="Dismiss" @click="hiddenNotes.push(id)"><X :size="16" /></button></p>
+          <p v-for="[id, text] in notes" :key="id" class="glass">{{ text }}<button v-if="id === 'storage' && studio.design" type="button" class="chip-button" @click="ui.openExport({ tab: 'pack' })">Style Pack</button><button type="button" class="icon-button small" aria-label="Dismiss" @click="hiddenNotes.push(id)"><X :size="16" /></button></p>
         </div>
         <TileDialog />
         <WallpaperDialog />
@@ -160,7 +187,7 @@ useEventListener(window, 'keydown', event => {
 </template>
 
 <style scoped>
-.studio { position: absolute; inset: 0; overflow: clip; }
+.studio { position: absolute; inset: 0; overflow: clip; background: radial-gradient(ellipse at 70% 0%, #d9e9ff, transparent 66%), radial-gradient(ellipse at 20% 100%, #e2e3fa, transparent 70%); }
 .view { position: absolute; inset: 0; }
 .notes { position: absolute; z-index: 10; inset: auto 1rem calc(var(--dock-lift) + 3.5rem); display: grid; justify-items: center; gap: 0.5rem; pointer-events: none; }
 .notes p { display: flex; align-items: center; gap: 0.6rem; max-inline-size: 38rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; background: var(--glass-solid); pointer-events: auto; }

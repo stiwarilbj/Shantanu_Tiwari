@@ -1,4 +1,4 @@
-import { artwork, difference, drag, expect, middle, openStudio, pick, read, setMode, tab, test } from './helpers.js'
+import { artwork, difference, drag, expect, middle, openStudio, pick, read, reopen, setMode, tab, test } from './helpers.js'
 
 const act = (page, run, value) => page.evaluate(([run, value]) => new Function('studio', 'value', run)(document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('studio'), value), [run, value])
 
@@ -135,6 +135,7 @@ test('a crop shows the same picture it was drawn over, even on a turned layer, a
 
 test('a patch in the mixer shows only its own piece', async ({ page }) => {
   await openStudio(page, 'canvas')
+  await page.locator('.dock .style').first().click()
   // Red on the left half and blue on the right half, then a patch from the red side.
   await act(page, `studio.change("Halves", design => {
     design.background = "#ff0000"
@@ -155,6 +156,7 @@ test('a patch in the mixer shows only its own piece', async ({ page }) => {
   // It looks the same after being saved and read back.
   await page.waitForTimeout(700)
   await page.reload()
+  await reopen(page, 'Open My composition')
   await expect(page.locator('.frame .picture')).toBeVisible()
   await page.waitForTimeout(600)
   expect(difference(colors, await artwork(page))).toBeLessThan(1)

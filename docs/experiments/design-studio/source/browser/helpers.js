@@ -14,8 +14,18 @@ export { expect }
 
 export async function openStudio(page, mode) {
   await page.goto('/')
-  await expect(page.locator('.tile').first()).toBeVisible()
-  if (mode) await setMode(page, mode)
+  await expect(page.locator('.frame')).toBeVisible()
+  await setMode(page, mode ?? 'mosaic')
+  if (page.viewportSize().width >= 760) await page.getByRole('button', { name: 'Open inspector' }).click()
+  await page.waitForTimeout(450)
+}
+
+export async function reopen(page, name) {
+  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Projects' }).getByRole('button', { name }).first().click()
+  const opener = page.getByRole('button', { name: 'Open inspector' })
+  if (await opener.count()) await opener.click()
+  await page.waitForTimeout(450)
 }
 
 const modeNames = { mosaic: 0, wallpaper: 1, canvas: 2 }

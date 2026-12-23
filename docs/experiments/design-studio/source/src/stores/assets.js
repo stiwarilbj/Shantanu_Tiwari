@@ -1,18 +1,20 @@
+import { copyProject, forgetProject, loadProjects, storeProject } from './projects.js'
 import { defineStore } from 'pinia'
 import { markRaw, toRaw } from 'vue'
 import { images } from '../engine/studio-engine.js'
 import { clone, readDesign, readPalette } from '../engine/design.js'
 import { newId } from '../engine/random.js'
 import { createSamples } from '../engine/samples.js'
-import { allItems, deleteItem, putItem, readState, readWorkspace, writeState } from './database.js'
+import { deleteItem, putItem, readState, writeState } from './database.js'
 
 /**
- * Everything the visitor keeps. Kinds are wallpaper, canvas, palette, patch, tile, and image.
+ * Everything the visitor keeps. Includes autosaved projects and assets in the tray.
  * Locked mosaic tiles are not copied here; the tray reads them from the poster itself.
  */
 export const useAssets = defineStore('assets', {
   state: () => ({ items: [], samples: createSamples(), sampleFavorites: [], ready: false, saves: true }),
   getters: {
+    projects: state => state.items.filter(item => item.kind === 'project').sort((a, b) => b.created - a.created),
     ofKind: state => kind => state.items.filter(item => item.kind === kind && !item.hidden),
     wallpapers: state => [
       ...state.items.filter(item => item.kind === 'wallpaper').map(item => ({ id: item.id, design: item.design, favorite: item.favorite, sample: false, created: item.created, resolution: item.resolution })),
@@ -24,9 +26,9 @@ export const useAssets = defineStore('assets', {
     },
   },
   actions: {
-    async load() {
+    async load(defaults) {
       try {
-        const items = await this.withoutLeftovers(await allItems())
+        const items = await this.withoutLeftovers(await loadProjects(defaults))
         this.sampleFavorites = (await readState('sample-favorites')) ?? []
         for (const item of items) {
           if (item.kind !== 'image') continue
@@ -41,12 +43,31 @@ export const useAssets = defineStore('assets', {
     /** Drop pictures that were removed from the tray earlier, once no design needs them. */
     async withoutLeftovers(items) {
       if (!items.some(item => item.hidden)) return items
-      const designs = `${(await readWorkspace()).state}${JSON.stringify(items.filter(item => item.kind !== 'image'))}`
+      const designs = JSON.stringify(items.filter(item => item.kind !== 'image'))
       return items.filter(item => {
         if (!item.hidden || designs.includes(item.id)) return true
         deleteItem(item.id).catch(() => {})
         return false
       })
+    },
+    saveProject(item) {
+      const index = this.items.findIndex(entry => entry.id === item.id)
+      if (index < 0) this.items.unshift(item)
+      else this.items[index] = item
+      return storeProject(item).catch(() => { this.saves = false })
+    },
+    duplicateProject(item) {
+      this.saveProject(copyProject(item))
+    },
+    async deleteProject(id) {
+      try {
+        await forgetProject(id)
+        this.items = this.items.filter(item => item.id !== id)
+        return true
+      } catch {
+        this.saves = false
+        return false
+      }
     },
     async keep(item) {
       try {

@@ -13,23 +13,23 @@ async function swipe(page, from, to) {
   await touch('touchEnd')
 }
 
-test('a finger can pull a style out of the dock, move a layer, and swipe the dock', async ({ page }) => {
+test('a finger can pull a style from Styles, scroll the sidebar and move a layer', async ({ page }) => {
   await openStudio(page)
   await setMode(page, 'canvas')
-  await page.locator('.dock .groups button').filter({ hasText: 'Glass' }).tap()
+  await page.getByRole('button', { name: 'Open asset tray' }).tap()
   await page.waitForTimeout(500)
   const layers = () => read(page, 'studio', 'store.design.layers.map(layer => layer.style ?? layer.type)')
   const before = await layers()
-  await swipe(page, await middle(page.locator('.dock .style').nth(1)), await middle(page.locator('.frame')))
+  await swipe(page, await middle(page.locator('.dock .style .grip').nth(1)), await middle(page.locator('.frame')))
   await expect.poll(layers).toHaveLength(before.length + 1)
 
-  // Sideways swipes scroll the strip and add nothing.
+  // Vertical swipes scroll the library and add nothing.
   const count = (await layers()).length
   const start = await middle(page.locator('.dock .style').nth(2))
-  await swipe(page, start, { x: start.x - 180, y: start.y })
+  await swipe(page, start, { x: start.x, y: start.y - 140 })
   await page.waitForTimeout(300)
   expect(await layers()).toHaveLength(count)
-  expect(await page.locator('.dock .strip').evaluate(strip => strip.scrollLeft)).toBeGreaterThan(40)
+  expect(await page.locator('.dock .strip').evaluate(strip => strip.scrollTop)).toBeGreaterThan(40)
 
   await page.getByRole('button', { name: 'Open inspector' }).tap()
   await page.getByRole('button', { name: 'Text', exact: true }).tap()

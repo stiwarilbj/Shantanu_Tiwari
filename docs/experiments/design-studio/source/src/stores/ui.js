@@ -7,11 +7,12 @@ export const useUi = defineStore('ui', {
     // Phones show one sheet at a time, and medium screens show one side panel at a time.
     compact: false,
     narrow: false,
-    panels: { tray: false, inspector: true, dock: true },
+    panels: { tray: true, inspector: false },
+    trayTab: 'styles',
+    projectsOpen: false,
+    sheetHeight: 0,
     tab: { mosaic: 'mosaic', gallery: 'generate', wallpaper: 'layers', canvas: 'layers' },
     dockGroup: 'all',
-    // Measured by the dock, so the artwork can stay clear of it.
-    dockHeight: 176,
     compare: { on: false, at: 0.5, step: 0 },
     snapping: true,
     showLight: true,
@@ -31,7 +32,7 @@ export const useUi = defineStore('ui', {
   actions: {
     toggle(panel) {
       const open = !this.panels[panel]
-      if (open && this.narrow && panel !== 'dock') this.panels.tray = this.panels.inspector = false
+      if (open && this.narrow) this.panels.tray = this.panels.inspector = false
       this.panels[panel] = open
     },
     /** `action` adds a button, such as { label: 'Undo', run }. */

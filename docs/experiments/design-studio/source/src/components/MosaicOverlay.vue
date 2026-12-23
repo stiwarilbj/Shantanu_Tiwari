@@ -3,7 +3,7 @@ import { Check, Lock, LockOpen } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { startAssetDrag } from '../drag.js'
 import { clone } from '../engine/design.js'
-import { TILE, mosaicKeys, mosaicSize, parseKey, tileAt, tilePosition } from '../engine/mosaic/tiles.js'
+import { TILE, mosaicKeys, mosaicLayout, mosaicSize, parseKey, tileAt, tilePosition } from '../engine/mosaic/tiles.js'
 import { useStudio } from '../stores/studio.js'
 import { useUi } from '../stores/ui.js'
 
@@ -13,21 +13,48 @@ const ui = useUi()
 const root = ref(null)
 const current = ref('0,0')
 const size = computed(() => mosaicSize(studio.mosaic))
+// CSS applies the frame rotation and the stage zoom to the same hit targets
+// the browser uses for keyboard navigation. Clip the grid at the frame edges.
+const frame = computed(() => studio.editingTiles && studio.tileView === 'canvas' ? studio.placedMosaic : null)
+const frameStyle = computed(() => {
+  const layer = frame.value
+  if (!layer) return {}
+  const { width, height } = studio.design
+  return {
+    left: `${100 * layer.x / width}%`, top: `${100 * layer.y / height}%`,
+    width: `${100 * layer.w / width}%`, height: `${100 * layer.h / height}%`,
+    transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+  }
+})
+const bounds = computed(() => {
+  const layer = frame.value
+  if (!layer) return { x: 0, y: 0, w: 1, h: 1 }
+  const crop = layer.crop ?? { x: 0, y: 0, w: 1, h: 1 }
+  const box = mosaicLayout(studio.mosaic, layer.w / crop.w, layer.h / crop.h, layer.sizing)
+  return { x: box.x / layer.w - crop.x / crop.w, y: box.y / layer.h - crop.y / crop.h, w: box.w / layer.w, h: box.h / layer.h }
+})
 const cells = computed(() => mosaicKeys(studio.mosaic).map(key => {
   const { x, y } = tilePosition(studio.mosaic, key)
   const [row, col] = parseKey(key)
   const { width, height } = size.value
+  const box = bounds.value
+  const left = box.x + x / width * box.w
+  const top = box.y + y / height * box.h
+  const w = TILE / width * box.w
+  const h = TILE / height * box.h
+  if (left + w <= 0 || top + h <= 0 || left >= 1 || top >= 1) return null
   return {
     key, row, col, locked: Boolean(studio.mosaic.locks[key]), chosen: studio.chosenTiles.includes(key),
-    style: { left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, width: `${(TILE / width) * 100}%`, height: `${(TILE / height) * 100}%` },
+    style: { left: `${left * 100}%`, top: `${top * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` },
   }
-}))
-const focusable = computed(() => (cells.value.some(cell => cell.key === current.value) ? current.value : '0,0'))
+}).filter(Boolean))
+const focusable = computed(() => (cells.value.some(cell => cell.key === current.value) ? current.value : cells.value[0]?.key))
 
 let painting = null
 function press(event, cell) {
   current.value = cell.key
   if (!ui.choosingTiles) {
+    if (studio.editingTiles) return
     startAssetDrag(event, { id: `lock:${cell.key}`, kind: 'tile', name: 'Mosaic tile', tile: clone(tileAt(studio.mosaic, cell.key)) }, { axis: null })
     return
   }
@@ -64,7 +91,7 @@ function keys(event, cell) {
 </script>
 
 <template>
-  <div ref="root" class="tiles" :class="{ choosing: ui.choosingTiles }" role="group" aria-label="Mosaic tiles. Arrow keys move between tiles, Enter opens one, and L locks it.">
+  <div ref="root" class="tiles" :style="frameStyle" :class="{ choosing: ui.choosingTiles, placed: frame }" role="group" aria-label="Mosaic tiles. Arrow keys move between tiles, Enter opens one, and L locks it.">
     <div v-for="cell in cells" :key="cell.key" class="cell" :class="{ locked: cell.locked, chosen: cell.chosen }" :style="cell.style">
       <button
         type="button" class="tile" :data-tile="cell.key" :tabindex="cell.key === focusable ? 0 : -1" :aria-pressed="ui.choosingTiles ? cell.chosen : undefined"
@@ -80,6 +107,7 @@ function keys(event, cell) {
 
 <style scoped>
 .tiles { position: absolute; z-index: 1; inset: 0; }
+.tiles.placed { overflow: clip; box-shadow: 0 0 0 2px var(--accent); }
 .cell { position: absolute; container-type: inline-size; }
 .tile { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; transition: box-shadow 140ms; touch-action: none; }
 .cell:hover .tile { box-shadow: 0 0 0 2.5px white, 0 8px 22px rgb(14 28 60 / 34%); }

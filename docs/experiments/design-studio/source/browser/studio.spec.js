@@ -1,4 +1,4 @@
-import { artwork, difference, drag, expect, lockTile, middle, openStudio, pick, read, setMode, tab, test } from './helpers.js'
+import { artwork, difference, drag, expect, lockTile, middle, openStudio, pick, read, reopen, setMode, tab, test } from './helpers.js'
 
 test('regenerating keeps locked tiles and changes the rest', async ({ page }) => {
   await openStudio(page)
@@ -108,7 +108,7 @@ test('a prompt makes a wallpaper that can be favorited, inspected, and edited', 
 test('styles, tiles, and palettes drag onto the canvas from any mode', async ({ page }) => {
   await openStudio(page)
   await lockTile(page, '0,0')
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   // Hold a tile over the Canvas button and that mode opens under it.
   const asset = page.locator('.tray .asset').first()
   await expect(asset).toBeVisible()
@@ -125,7 +125,8 @@ test('styles, tiles, and palettes drag onto the canvas from any mode', async ({ 
   expect(tile.y / size[1]).toBeCloseTo(0.75, 1)
 
   const before = await read(page, 'studio', 'store.design.layers.length')
-  await page.locator('.dock .groups button').filter({ hasText: 'Glass' }).click()
+  await pick(page.locator('.tray'), 'Styles')
+  await page.getByLabel('Style category').selectOption({ label: 'Glass' })
   await drag(page, await middle(page.locator('.dock .style').nth(1)), await middle(page.locator('.frame')))
   expect(await read(page, 'studio', 'store.design.layers.length')).toBe(before + 1)
   await expect(page.locator('.ghost')).toHaveCount(0)
@@ -170,6 +171,8 @@ test('layers move with snapping, resize, rotate, align, and delete', async ({ pa
 
 test('a region can be cut out, shaped, sliced, and saved', async ({ page }) => {
   await openStudio(page, 'canvas')
+  await page.getByTitle('Silky Fluid Flow').click()
+  await page.getByRole('button', { name: 'Fill canvas' }).click()
   await tab(page, 'Layers')
   await page.getByRole('button', { name: 'Cut patch' }).click()
   const frame = await page.locator('.frame').boundingBox()
@@ -216,9 +219,10 @@ test('two ideas mix into one layer', async ({ page }) => {
 
 test('the light orb and the mesh nodes reshape the artwork', async ({ page }) => {
   await openStudio(page, 'canvas')
-  await page.locator('.dock .style').filter({ hasText: 'Mesh Gradients' }).click()
-  await page.waitForTimeout(500)
-  for (const target of [page.locator('.orb'), page.locator('.node').first()]) {
+  for (const [style, target] of [['Gradients', page.locator('.orb')], ['Mesh Gradients', page.locator('.node').first()]]) {
+    await page.getByTitle(style, { exact: true }).click()
+    await page.getByRole('button', { name: 'Fill canvas', exact: true }).click()
+    await page.waitForTimeout(500)
     const before = await artwork(page)
     const from = await middle(target)
     await drag(page, from, { x: from.x + 170, y: from.y + 120 })
@@ -233,6 +237,8 @@ test('the light orb and the mesh nodes reshape the artwork', async ({ page }) =>
 
 test('Ambient Motion is off until asked for, then moves', async ({ page }) => {
   await openStudio(page, 'canvas')
+  await page.getByTitle('Silky Fluid Flow').click()
+  await page.getByRole('button', { name: 'Fill canvas' }).click()
   await page.waitForTimeout(500)
   const still = await artwork(page)
   await page.waitForTimeout(500)
@@ -245,6 +251,8 @@ test('Ambient Motion is off until asked for, then moves', async ({ page }) => {
 
 test('finishing sliders and before and after work together', async ({ page }) => {
   await openStudio(page, 'canvas')
+  await page.getByTitle('Silky Fluid Flow').click()
+  await page.getByRole('button', { name: 'Fill canvas' }).click()
   await tab(page, 'Finish')
   await page.waitForTimeout(300)
   const before = await artwork(page)
@@ -272,7 +280,7 @@ test('an uploaded picture gives a palette and becomes a layer', async ({ page })
   }), 'base64')
   await page.locator('.palette-editor input[type=file]').setInputFiles({ name: 'flag.png', mimeType: 'image/png', buffer: picture })
   await expect.poll(async () => (await read(page, 'studio', 'store.mosaic.palette')).some(color => parseInt(color.slice(1, 3), 16) > 180 && parseInt(color.slice(3, 5), 16) < 60)).toBe(true)
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   await setMode(page, 'canvas')
   const layers = await read(page, 'studio', 'store.design.layers.length')
   await page.locator('.tray input[accept="image/*"]').setInputFiles({ name: 'flag.png', mimeType: 'image/png', buffer: picture })
@@ -301,11 +309,13 @@ test('work is still there after a reload', async ({ page }) => {
   await setMode(page, 'canvas')
   await page.locator('.dock .style').filter({ hasText: 'Aurora Glow' }).click()
   const layers = await read(page, 'studio', 'store.design.layers.map(layer => layer.style)')
-  expect(layers).toHaveLength(3)
+  expect(layers).toHaveLength(1)
   await page.waitForTimeout(900)
   await page.reload()
+  await reopen(page, 'Open My composition')
   await expect(page.locator('.selection, canvas.picture').first()).toBeVisible()
   await expect.poll(() => read(page, 'studio', 'store.docs.canvas.layers.map(layer => layer.style)')).toEqual(layers)
+  await reopen(page, 'Open Mosaic poster')
   expect(await read(page, 'studio', 'store.lockedTiles.length')).toBe(1)
 })
 
@@ -346,7 +356,7 @@ test('every segmented control shows its names, and layer icons are drawn', async
   await openStudio(page)
   await lockTile(page, '1,2')
   await setMode(page, 'canvas')
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   await page.locator('.tray .asset').first().click()
   await expect(page.locator('.inspector').getByText('Soft light', { exact: true })).toBeVisible()
   for (const label of await page.locator('.inspector .segments label').all()) {
@@ -366,12 +376,14 @@ test('the canvas works from the keyboard alone, and closing a dialog returns to 
   const canvasButton = page.locator('.modes button').nth(2)
   await canvasButton.focus()
   await page.keyboard.press('Enter')
-  await page.locator('.dock .groups button').filter({ hasText: 'Glass' }).focus()
+  await page.getByLabel('Style category').focus()
+  await page.keyboard.press('g')
+  await page.locator('.dock .style').first().focus()
   await page.keyboard.press('Enter')
   await page.locator('.dock .style').nth(1).focus()
   await page.keyboard.press('Enter')
   const layers = () => read(page, 'studio', 'store.design.layers.map(layer => layer.style)')
-  expect(await layers()).toHaveLength(3)
+  expect(await layers()).toHaveLength(2)
   await page.keyboard.press('[')
   const moved = await layers()
   await page.keyboard.press(']')

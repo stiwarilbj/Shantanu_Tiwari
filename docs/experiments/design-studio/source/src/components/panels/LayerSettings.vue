@@ -41,13 +41,6 @@ const aligns = [
   ['top', 'Align top', AlignStartHorizontal], ['middle', 'Center vertically', AlignCenterHorizontal], ['bottom', 'Align bottom', AlignEndHorizontal],
 ]
 const swatches = computed(() => sortByLightness(studio.design.palette))
-function setFill(on) {
-  const { design } = studio
-  Object.assign(layer.value, on
-    ? { fill: true, x: design.width / 2, y: design.height / 2, w: design.width, h: design.height, rotation: 0 }
-    : { fill: false, w: design.width * 0.6, h: design.height * 0.6 })
-  studio.record(on ? 'Fill the canvas' : 'Unpin from canvas')
-}
 function setSize(field, event) {
   const value = Math.min(20000, Math.max(4, Number(event.target.value) || layer.value[field]))
   const other = field === 'w' ? 'h' : 'w'
@@ -76,7 +69,10 @@ function savePatch() {
   </div>
 
   <template v-if="layer">
-    <div v-if="layer.type === 'style'" class="section">
+    <div v-if="studio.placedMosaic" class="section">
+      <SegmentedField label="Mosaic sizing" :model-value="layer.sizing" :options="[['fit', 'Fit'], ['fill', 'Fill'], ['stretch', 'Stretch']]" @update:model-value="studio.setSizing" />
+    </div>
+    <div v-else-if="layer.type === 'style'" class="section">
       <h3>{{ styleById.get(layer.style).name }}</h3>
       <SliderField label="Scale" :model-value="layer.params.scale" :min="0.3" :max="3" :factor="100" unit="%" :reset="1" @update:model-value="setIn('params', 'scale', $event)" />
       <SliderField label="Strength" :model-value="layer.params.intensity" :max="2" :factor="100" unit="%" :reset="1" @update:model-value="setIn('params', 'intensity', $event)" />
@@ -125,7 +121,7 @@ function savePatch() {
     </div>
     <div class="section">
       <h3>Shape</h3>
-      <SwitchField v-if="layer.type !== 'text' && layer.type !== 'mosaic'" label="Fill the whole canvas" :model-value="layer.fill" @update:model-value="setFill" />
+      <SwitchField v-if="layer.type !== 'text' && (layer.type !== 'mosaic' || studio.placedMosaic)" label="Fill the whole canvas" :model-value="layer.fill" @update:model-value="studio.setFill" />
       <SegmentedField label="Mask" :model-value="layer.mask" :options="maskShapes" @update:model-value="set('mask', $event, 'Change mask')" />
       <SliderField label="Feathered edge" :model-value="layer.feather" :factor="100" unit="%" :reset="0" @update:model-value="set('feather', $event)" />
       <template v-if="!layer.fill">

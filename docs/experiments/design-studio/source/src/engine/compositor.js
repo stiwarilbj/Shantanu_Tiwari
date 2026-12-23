@@ -173,7 +173,7 @@ export class Compositor {
         ctx.restore()
         break
       case 'mosaic':
-        drawMosaic(ctx, source.mosaic, w, h, undefined, source.clearBase ? null : undefined)
+        drawMosaic(ctx, source.mosaic, w, h, undefined, source.clearBase ? null : undefined, source.sizing)
         break
       case 'tile': {
         const size = Math.min(w, h)

@@ -71,7 +71,8 @@ test('one tile, one layer, a pattern tile, and a cluster export alone', async ({
   await dialog.getByRole('button', { name: 'Close' }).click()
 
   await setMode(page, 'canvas')
-  await page.locator('.dock .groups button').filter({ hasText: 'Patterns' }).click()
+  await page.getByTitle('Floating Glass Orbs').click()
+  await page.getByLabel('Style category').selectOption({ label: 'Patterns' })
   await page.locator('.dock .style').nth(1).click()
   await page.getByRole('button', { name: 'Export seamless tile' }).click()
   await pick(dialog, 'SVG')
@@ -95,6 +96,7 @@ for (const [name, codec, rate] of [['MP4', 'h264', 60], ['WebM', 'vp9', 30], ['G
   test(`${name} exports loop at the chosen speed and length`, async ({ page }) => {
     test.setTimeout(170000)
     await openStudio(page, 'canvas')
+    await page.getByTitle('Gradients', { exact: true }).click()
     const dialog = await openExport(page, 'Motion')
     await dialog.getByRole('button', { name: 'Turn on Ambient Motion' }).click()
     await pick(dialog, name)
@@ -117,6 +119,8 @@ test('a Style Pack has all five folders, and opening it brings the design back',
   await openStudio(page)
   for (const key of ['0,0', '2,3']) await lockTile(page, key)
   await setMode(page, 'canvas')
+  await page.getByTitle('Silky Fluid Flow').click()
+  await page.getByTitle('Floating Glass Orbs').click()
   await page.waitForTimeout(400)
   const [original, layers] = [await artwork(page), await read(page, 'studio', 'store.design.layers')]
   const dialog = await openExport(page, 'Style Pack')
@@ -177,7 +181,7 @@ test('chosen tray items export together', async ({ page }) => {
   for (const key of ['0,0', '0,1']) await lockTile(page, key)
   await setMode(page, 'wallpaper')
   await page.locator('.heart').first().click()
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   await page.getByRole('button', { name: 'Choose items to export together' }).click()
   for (const item of await page.locator('.tray .asset').all()) await item.click()
   await page.getByRole('button', { name: 'Export 3 items' }).click()

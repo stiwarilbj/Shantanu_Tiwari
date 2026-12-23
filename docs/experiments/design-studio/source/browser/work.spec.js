@@ -1,4 +1,4 @@
-import { expect, lockTile, openExport, openStudio, pick, read, setMode, tab, test } from './helpers.js'
+import { expect, lockTile, openExport, openStudio, pick, read, reopen, setMode, tab, test } from './helpers.js'
 
 const toast = (page, text) => page.locator('.toast', { hasText: text })
 /** True when a person can see and select this, because nothing is drawn over it. */
@@ -41,7 +41,7 @@ test('undo and redo stay where the change was made', async ({ page }) => {
   await setMode(page, 'canvas')
   await page.locator('.dock .style').nth(12).click()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
-  expect(await read(page, 'studio', '[store.mode, store.docs.canvas.layers.length]')).toEqual(['canvas', 2])
+  expect(await read(page, 'studio', '[store.mode, store.docs.canvas.layers.length]')).toEqual(['canvas', 0])
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   expect(await read(page, 'studio', '[store.mode, store.mosaic.cols]')).toEqual(['mosaic', 8])
   await page.getByRole('button', { name: 'Redo', exact: true }).click()
@@ -108,6 +108,7 @@ test('an edited wallpaper is kept when you go back to the gallery', async ({ pag
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.locator('.dock .style').nth(12).click()
   await page.reload()
+  await reopen(page, /^Open /)
   await page.getByRole('button', { name: 'All wallpapers' }).click()
   await expect(toast(page, 'saved under Yours')).toBeVisible()
   expect(await read(page, 'assets', 'store.ofKind("wallpaper")[0].design.layers.length')).toBeGreaterThan(1)
@@ -120,6 +121,7 @@ test('a change made right before leaving is kept', async ({ page }) => {
   await openStudio(page)
   await page.getByRole('slider', { name: 'Columns' }).fill('11')
   await page.reload()
+  await reopen(page, 'Open Mosaic poster')
   await expect(page.locator('.tile').first()).toBeVisible()
   expect(await read(page, 'studio', 'store.mosaic.cols')).toBe(11)
   // The kept copy moves into the database, so it can't bring back old work later.
@@ -127,6 +129,7 @@ test('a change made right before leaving is kept', async ({ page }) => {
   await page.getByRole('slider', { name: 'Columns' }).fill('6')
   await page.waitForTimeout(700)
   await page.reload()
+  await reopen(page, 'Open Mosaic poster')
   await expect(page.locator('.tile').first()).toBeVisible()
   expect(await read(page, 'studio', 'store.mosaic.cols')).toBe(6)
 })
@@ -135,7 +138,7 @@ test('removing a tray picture can be undone and never blanks a design that uses 
   await openStudio(page, 'canvas')
   await page.locator('.inspector input[type="file"]').setInputFiles(await picture(page))
   await expect.poll(() => read(page, 'studio', 'store.docs.canvas.layers.at(-1).type')).toBe('image')
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   const remove = page.getByRole('button', { name: /^Remove photo/ })
   await remove.click()
   await expect(remove).toHaveCount(0)
@@ -144,6 +147,7 @@ test('removing a tray picture can be undone and never blanks a design that uses 
   await expect(remove).toHaveCount(0)
   await page.waitForTimeout(700)
   await page.reload()
+  await reopen(page, 'Open My composition')
   await expect(page.locator('.frame .picture')).toBeVisible()
   const id = await read(page, 'studio', 'store.docs.canvas.layers.at(-1).assetId')
   expect(await read(page, 'assets', `store.items.some(item => item.id === "${id}")`)).toBe(true)
@@ -163,12 +167,12 @@ test('removing a tray picture can be undone and never blanks a design that uses 
 
 test('other tray items can be brought back after removing them', async ({ page }) => {
   await openStudio(page, 'canvas')
-  await page.getByRole('button', { name: 'Open asset tray' }).click()
+  await pick(page.locator('.tray'), 'Assets')
   await page.getByRole('button', { name: 'Save design' }).click()
   await page.getByRole('button', { name: 'Remove My composition' }).click()
-  expect(await read(page, 'assets', 'store.items.length')).toBe(0)
+  expect(await read(page, 'assets', 'store.ofKind("canvas").length')).toBe(0)
   await toast(page, 'removed').getByRole('button', { name: 'Undo' }).click()
-  expect(await read(page, 'assets', 'store.items.length')).toBe(1)
+  expect(await read(page, 'assets', 'store.ofKind("canvas").length')).toBe(1)
 })
 
 test('new wallpapers keep their order after a reload, with the exact seed first', async ({ page }) => {
@@ -180,6 +184,7 @@ test('new wallpapers keep their order after a reload, with the exact seed first'
   expect(await order()).toEqual(wanted)
   await page.waitForTimeout(700)
   await page.reload()
+  await setMode(page, 'wallpaper')
   await expect(page.locator('.card').first()).toBeVisible()
   expect(await order()).toEqual(wanted)
 })

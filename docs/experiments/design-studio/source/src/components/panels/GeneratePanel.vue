@@ -28,7 +28,7 @@ function setHarmony(event) {
   </div>
   <div class="section">
     <h3>Pinned styles</h3>
-    <p v-if="!draft.pinned.length" class="field-hint">Select styles in the dock to use them in every new wallpaper.</p>
+    <p v-if="!draft.pinned.length" class="field-hint">Select styles in the sidebar to use them in every new wallpaper.</p>
     <ul v-else class="pins">
       <li v-for="id in draft.pinned" :key="id"><button type="button" class="chip-button" :aria-label="`Unpin ${styleById.get(id).name}`" @click="studio.addStyle(id)">{{ styleById.get(id).name }} <X :size="14" /></button></li>
     </ul>

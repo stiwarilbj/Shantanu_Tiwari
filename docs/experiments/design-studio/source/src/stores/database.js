@@ -43,16 +43,3 @@ export const readWorkspace = async () => {
   }
   return { state: await readState('workspace'), unsaved: false }
 }
-export async function writeWorkspace(state, leaving = false) {
-  try {
-    if (leaving) localStorage.setItem(lastMoment, state)
-  } catch {
-    // Too big or blocked. The database write below may still make it.
-  }
-  await writeState('workspace', state)
-  try {
-    localStorage.removeItem(lastMoment)
-  } catch {
-    // Nothing was stored, so nothing needs clearing.
-  }
-}

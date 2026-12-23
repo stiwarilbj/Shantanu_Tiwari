@@ -14,7 +14,7 @@ const studio = useStudio()
 // Text is as tall as its lines, so it has no top and bottom handles.
 const handles = computed(() => (props.layer.type === 'text' ? ['nw', 'ne', 'e', 'se', 'sw', 'w'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']))
 // Pictures look wrong when squashed, so these keep their shape unless Shift is held.
-const keepsShape = computed(() => ['tile', 'image', 'design', 'mosaic'].includes(props.layer.type))
+const keepsShape = computed(() => ['tile', 'image', 'design'].includes(props.layer.type))
 const style = computed(() => ({
   left: `${(props.layer.x / props.design.width) * 100}%`, top: `${(props.layer.y / props.design.height) * 100}%`,
   width: `${(props.layer.w / props.design.width) * 100}%`, height: `${(props.layer.h / props.design.height) * 100}%`,

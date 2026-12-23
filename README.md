@@ -12,7 +12,7 @@ Watch blobs hunt, gather food, and pass on traits like size and speed. Open Fami
 
 ### [Design Studio](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/design-studio/)
 
-Make mosaic posters, wallpapers, and layered art right in your browser. Lock the tiles you like while the rest change, describe a wallpaper in a few words, or stack 40 styles on a canvas and drag the light around. When you finish, export images, looping videos, and color files, or pack everything into one ZIP.
+Start with a blank canvas and drag in a style, photo, or mosaic. Edit each mosaic tile by tile, or describe a wallpaper and choose from four designs. Open Projects to find work saved in this browser, or download a Style Pack to keep a copy.
 
 ## [Learning](https://stiwarilbj.github.io/Shantanu_Tiwari/learning/)
 

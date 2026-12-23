@@ -140,16 +140,31 @@ export function drawTile(ctx, tile, size) {
   ctx.restore()
 }
 
-export function drawMosaic(ctx, mosaic, width, height, keys = mosaicKeys(mosaic), base = mosaicBase(mosaic)) {
+// One transform for the artwork, its interactive tiles, and exported vectors.
+export function mosaicLayout(mosaic, width, height, sizing = 'fit') {
   const size = mosaicSize(mosaic)
-  const scale = Math.min(width / size.width, height / size.height)
+  const sx = width / size.width
+  const sy = height / size.height
+  const scale = sizing === 'fill' ? Math.max(sx, sy) : Math.min(sx, sy)
+  const scaleX = sizing === 'stretch' ? sx : scale
+  const scaleY = sizing === 'stretch' ? sy : scale
+  const w = size.width * scaleX
+  const h = size.height * scaleY
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h, scaleX, scaleY }
+}
+
+export function drawMosaic(ctx, mosaic, width, height, keys = mosaicKeys(mosaic), base = mosaicBase(mosaic), sizing = 'fit') {
+  const box = mosaicLayout(mosaic, width, height, sizing)
   ctx.save()
   if (base) {
     ctx.fillStyle = base
     ctx.fillRect(0, 0, width, height)
   }
-  ctx.translate((width - size.width * scale) / 2, (height - size.height * scale) / 2)
-  ctx.scale(scale, scale)
+  ctx.beginPath()
+  ctx.rect(0, 0, width, height)
+  ctx.clip()
+  ctx.translate(box.x, box.y)
+  ctx.scale(box.scaleX, box.scaleY)
   for (const key of keys) {
     const { x, y } = tilePosition(mosaic, key)
     ctx.save()
@@ -176,15 +191,14 @@ export function tileSvg(tile) {
     [shapes.background, ...shapes.art].map(shapeSvg).join('')}</g>`
 }
 
-export function mosaicSvg(mosaic, width, height, keys = mosaicKeys(mosaic), base = mosaicBase(mosaic)) {
-  const size = mosaicSize(mosaic)
-  const scale = Math.min(width / size.width, height / size.height)
+export function mosaicSvg(mosaic, width, height, keys = mosaicKeys(mosaic), base = mosaicBase(mosaic), sizing = 'fit') {
+  const box = mosaicLayout(mosaic, width, height, sizing)
   const tiles = keys.map(key => {
     const { x, y } = tilePosition(mosaic, key)
     return `<g transform="translate(${n(x)} ${n(y)})">${tileSvg(tileAt(mosaic, key))}</g>`
   }).join('\n')
   return `${base ? `<rect width="${n(width)}" height="${n(height)}" fill="${base}"/>` : ''}
-<g transform="translate(${n((width - size.width * scale) / 2)} ${n((height - size.height * scale) / 2)}) scale(${Math.round(scale * 1e5) / 1e5})">
+<g transform="translate(${n(box.x)} ${n(box.y)}) scale(${box.scaleX} ${box.scaleY})">
 ${tiles}
 </g>`
 }

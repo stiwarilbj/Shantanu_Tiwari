@@ -26,7 +26,7 @@ export const kits = [
 /** The design redrawn for another shape. */
 export function fitDesign(design, width, height) {
   const index = design.layers.findIndex(layer => layer.type === 'mosaic')
-  if (index < 0) return reframe(design, (design.height * width) / height, design.height)
+  if (design.kind !== 'mosaic' || index < 0) return reframe(design, (design.height * width) / height, design.height)
   const mosaic = adaptMosaic(design.layers[index].mosaic, width / height)
   const h = Math.sqrt((design.width * design.height * height) / width)
   const framed = reframe(design, (h * width) / height, h)
@@ -76,10 +76,10 @@ async function slide(design, index, width, height) {
 /** The poster a pack's tiles come from: the visitor's own locked or chosen tiles, or a set made to match. */
 export function packTiles(design, studio) {
   const kept = [...new Set([...studio.lockedTiles.map(({ key }) => key), ...studio.chosenTiles])]
-  const own = design.layers.find(layer => layer.type === 'mosaic')?.mosaic
+  const owner = design.layers.find(layer => layer.id === studio.mosaicLayer?.id) ?? design.layers.find(layer => layer.type === 'mosaic')
+  const own = owner?.mosaic
   if (own) {
-    const { mosaic } = studio
-    const same = mosaic && own.seed === mosaic.seed
+    const same = owner.id === studio.mosaicLayer?.id
     return { mosaic: own, keys: same && kept.length ? kept : mosaicKeys(own), source: same && kept.length ? 'kept' : 'all' }
   }
   if (kept.length) return { mosaic: studio.mosaic, keys: kept, source: 'kept' }

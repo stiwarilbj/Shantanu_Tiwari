@@ -6,10 +6,12 @@ Make mosaics, wallpapers, and layered designs in your browser, then download the
 
 ## Try it
 
+- **Canvas** opens blank. Drag a preview from **Styles** to place it, or choose one to center it. On a phone, use the grip to drag. Move and resize each layer or choose **Fill canvas**. Open **Layers** to add text or an image. **Mix** blends two ideas into one layer.
+- **Add mosaic** places an independent copy of the current mosaic on your canvas. **Fit** keeps every tile square and visible. **Fill** crops the grid to cover the frame. **Stretch** makes the whole grid match the frame. Choose **Edit tiles** to work in place or **Full grid** to see even the cropped tiles.
+- **Projects** keeps separate designs in this browser. Each design saves automatically after its first edit. Reopen a project to keep working, duplicate it to start a new version, or choose **New canvas** to start fresh. Download a recipe or Style Pack before clearing browser data.
 - **Mosaic** fills a grid with mid-century stamp tiles. Type a master seed to get the same poster again, lock the tiles you like, and select **Regenerate the rest**. Open a tile to change its design or colors. Use **Choose tiles** to export a strip or any connected shape.
 - **Wallpaper** turns a short description into finished art. The words it understands show up under the prompt, and any other words change the seed. Each prompt makes four versions. Open one to see its seed and styles, or edit its layers.
-- **Canvas** stacks styles, tiles, images, text, and patterns. Drag things in from the tray or dock, cut a patch out of a design, or give a layer a new shape. The Mix tab blends two ideas into one layer.
-- Drag the glowing orb to move the light. Under **Finish**, turn on Ambient Motion, adjust the color, or preview a lock screen.
+- Open the inspector and drag the glowing orb to move the light. Under **Finish**, turn on Ambient Motion, adjust the color, or preview a lock screen.
 - **Export** saves PNG, JPG, WebP, SVG, MP4, WebM, and GIF files. A Style Pack puts wallpapers, tiles, separate layers, color files, and a recipe in one ZIP. Open that ZIP or its recipe later to keep editing.
 
 ## Good to know
@@ -44,7 +46,7 @@ npm run dev
 
 - `npm test` checks the seeds, layout math, share links, and color files.
 - `npm run test:browser` draws all 40 styles, opens real exported files, and checks the layout at ten screen sizes. It needs `ffprobe`, which comes with FFmpeg.
-- `npm run thumbnails` redraws the small pictures in the style dock. Run it after adding or changing a style.
+- `npm run thumbnails` redraws the previews in the Styles sidebar. Run it after adding or changing a style.
 - `npm run build:pages` builds the Project Lab page, copies it into the parent folder, and refreshes the shared navbar.
 
 Each style is a short shader in `src/engine/styles`. A design is plain JSON, described in `src/engine/design.js`, so undo, share links, recipes, and saved work all use the same format.

@@ -1,4 +1,4 @@
-import { expect, openExport, openStudio, setMode, test } from './helpers.js'
+import { expect, openExport, pick, setMode, test } from './helpers.js'
 
 /** Everything on screen that sticks out, gets cut off, or sits under something else. */
 const problemsOn = page => page.evaluate(() => {
@@ -42,7 +42,7 @@ const problemsOn = page => page.evaluate(() => {
   }
   // The artwork stays clear of everything that floats over the bottom of the stage.
   const frame = root.querySelector('.frame')?.getBoundingClientRect()
-  for (const pill of sheet ? [] : root.querySelectorAll('.dock-toggle, .dock-body')) if (frame && pill.getBoundingClientRect().top < frame.bottom - 0.5) found.add(`The artwork is under "${pill.className}"`)
+  for (const pill of root.querySelectorAll('.stage-tools .bar > *')) if (frame && pill.offsetWidth && pill.getBoundingClientRect().top < frame.bottom - 0.5) found.add(`The artwork is under "${pill.className}"`)
   return [...found]
 })
 
@@ -51,6 +51,12 @@ for (const [width, height] of sizes) {
   test.describe(`${width} by ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: width < 800 || height < 400 })
     test('nothing overlaps, wraps badly, or runs off', async ({ page }) => {
+      await page.addInitScript(() => {
+        window.resizeErrors = []
+        window.addEventListener('error', event => {
+          if (event.message?.includes('ResizeObserver')) window.resizeErrors.push(event.message)
+        })
+      })
       const report = {}
       const look = async place => {
         await page.waitForTimeout(500)
@@ -62,13 +68,14 @@ for (const [width, height] of sizes) {
         if (await button.count()) await button.click()
         if (!open) await expect(page.locator('.inspector-body')).toHaveCount(0)
       }
-      await openStudio(page)
-      // Short screens start with the dock closed. Open it, because that is the tightest fit.
-      const styles = page.getByRole('button', { name: 'Styles', exact: true })
-      expect(await styles.getAttribute('aria-expanded')).toBe(String(height >= 600))
-      if (height < 600) await styles.click()
-      await inspector(false)
-      await look('mosaic with panels closed')
+      await page.goto('/')
+      await expect(page.locator('.frame')).toBeVisible()
+      await look('blank canvas')
+      if (width < 760) await page.getByRole('button', { name: 'Open asset tray' }).click()
+      await look('styles')
+      await page.getByRole('button', { name: 'Add mosaic' }).click()
+      await look('placed mosaic')
+      await page.getByRole('button', { name: 'Close asset tray' }).click()
       for (const mode of ['mosaic', 'wallpaper', 'canvas']) {
         await setMode(page, mode)
         if (mode === 'wallpaper') await page.getByRole('textbox', { name: 'Describe a wallpaper' }).fill('Misty teal dawn behind fluted glass with golden sunset clouds over a calm stormy ocean and soft velvet mountains in a warm desert at night')
@@ -90,6 +97,7 @@ for (const [width, height] of sizes) {
         await look(`${mode} with panels closed`)
       }
       await page.getByRole('button', { name: 'Open asset tray' }).click()
+      await pick(page.locator('.tray'), 'Assets')
       await look('tray')
       await page.getByRole('button', { name: 'Close asset tray' }).click()
       await page.waitForTimeout(400)
@@ -109,6 +117,7 @@ for (const [width, height] of sizes) {
       await page.locator('.card .open').first().click()
       await look('wallpaper details')
       expect(report).toEqual({})
+      expect(await page.evaluate(() => window.resizeErrors)).toEqual([])
     })
   })
 }

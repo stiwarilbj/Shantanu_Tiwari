@@ -260,7 +260,7 @@ function readSource(source, palette, depth) {
     }
     case 'mosaic': {
       const mosaic = readMosaic(source.mosaic, palette)
-      return mosaic && { ...base, mosaic }
+      return mosaic && { ...base, mosaic, sizing: oneOf(source.sizing, ['fit', 'fill', 'stretch'], 'fit') }
     }
     case 'tile': {
       const tile = readTile(source.tile, palette)

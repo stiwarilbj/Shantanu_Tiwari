@@ -39,7 +39,7 @@ const choices = computed(() => {
   const list = []
   if (studio.design) {
     list.push(['design', `Whole design: ${studio.design.name}`])
-    if (studio.chosenTiles.length && studio.mode === 'mosaic') list.push(['cluster', `${studio.chosenTiles.length} chosen tiles`])
+    if (studio.chosenTiles.length && (studio.mode === 'mosaic' || studio.placedMosaic)) list.push(['cluster', `${studio.chosenTiles.length} chosen tiles`])
     for (const layer of [...studio.design.layers].reverse()) {
       if (studio.design.layers.length > 1) list.push([`layer:${layer.id}`, `Layer: ${layerLabel(layer)}`])
       if (layer.pattern) list.push([`pattern:${layer.id}`, `Seamless tile: ${layerLabel(layer)}`])

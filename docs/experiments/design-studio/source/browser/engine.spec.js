@@ -121,7 +121,12 @@ test('SVG files match the canvas and stay real shapes', async ({ page }) => {
     mixed.layers.splice(0, 0, styleLayer(mixed, 'mesh-gradients'))
     mixed.layers.push(styleLayer(mixed, 'glass-morphism'))
     const out = []
-    for (const design of [poster, shapes, mixed]) {
+    const placed = ['fit', 'fill', 'stretch'].map(sizing => {
+      const canvas = createDesign({ palette, width: 900, height: 600, background: '#ffffff' })
+      canvas.layers.push(createLayer('mosaic', canvas, { mosaic, sizing, w: 640, h: 200, x: 440, y: 290, rotation: 23 }))
+      return canvas
+    })
+    for (const design of [poster, shapes, mixed, ...placed]) {
       await loadFonts(design)
       const box = { width: design.width, height: design.height }
       const svg = await designSvg(design, box)
@@ -134,7 +139,7 @@ test('SVG files match the canvas and stay real shapes', async ({ page }) => {
     }
     return out
   })
-  expect(report.map(entry => entry.pictures)).toEqual([0, 0, 2])
+  expect(report.map(entry => entry.pictures)).toEqual([0, 0, 2, 0, 0, 0])
   for (const entry of report) {
     expect(entry.valid).toBe(true)
     expect(entry.difference).toBeLessThan(3)

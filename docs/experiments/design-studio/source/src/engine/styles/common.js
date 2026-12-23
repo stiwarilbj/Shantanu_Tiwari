@@ -126,6 +126,9 @@ vec2 toUv(vec2 offset) { return offset * min(uFull.x, uFull.y) / uFull; }
 
 // Glass keeps the refracted backdrop where there is one, and only its tint and shine where there is not.
 vec4 glass(vec4 back, vec3 tint, float amount, vec3 glow) {
+  // Give glass a visible tint even over plain white paper.
+  float paper = smoothstep(0.92, 1.0, min(back.r, min(back.g, back.b))) * back.a;
+  tint = mix(tint, pal(0), 0.62 * paper);
   vec3 c = back.rgb * back.a * (1.0 - amount) + tint * amount;
   float a = back.a * (1.0 - amount) + amount;
   float g = sat(max(glow.r, max(glow.g, glow.b)));

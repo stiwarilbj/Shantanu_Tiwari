@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { colorNames, contrast, curatedPalettes, extractPalette, finishColor, hexToOklch, makePalette, normalizeHex } from '../src/engine/color.js'
 import { createDesign, createLayer, patchDesign, readDesign, reframe, styleLayer } from '../src/engine/design.js'
-import { adaptMosaic, clusterBounds, createMosaic, isConnected, mosaicKeys, mosaicSize, mosaicSvg, parseKey, tileAt, tileShapes, tileSvg } from '../src/engine/mosaic/tiles.js'
+import { adaptMosaic, clusterBounds, createMosaic, isConnected, mosaicKeys, mosaicLayout, mosaicSize, mosaicSvg, parseKey, tileAt, tileShapes, tileSvg } from '../src/engine/mosaic/tiles.js'
 import { patternKinds, patternTileSvg, createPattern } from '../src/engine/patterns.js'
 import { composeWallpaper, readPrompt } from '../src/engine/prompt.js'
 import { createSamples, outputSize } from '../src/engine/samples.js'
@@ -296,4 +296,21 @@ test('designs nested several patches deep survive being saved', () => {
   let read = readDesign(JSON.parse(JSON.stringify(design)))
   for (let i = 0; i < 6; i++) read = read.layers[0].design
   assert.equal(read.layers[0].style, 'gradients')
+})
+
+test('a square mosaic fits, crops or stretches without losing a single tile', () => {
+  const mosaic = createMosaic({ cols: 4, rows: 4, border: false, palette: colors })
+  mosaic.locks['0,0'] = tileAt(mosaic, '0,0')
+  const before = JSON.stringify(mosaic)
+  assert.deepEqual(mosaicLayout(mosaic, 800, 400), { x: 200, y: 0, w: 400, h: 400, scaleX: 1, scaleY: 1 })
+  assert.deepEqual(mosaicLayout(mosaic, 800, 400, 'fill'), { x: 0, y: -200, w: 800, h: 800, scaleX: 2, scaleY: 2 })
+  assert.deepEqual(mosaicLayout(mosaic, 800, 400, 'stretch'), { x: 0, y: 0, w: 800, h: 400, scaleX: 2, scaleY: 1 })
+  assert.equal(JSON.stringify(mosaic), before)
+  const design = createDesign({ palette: colors })
+  for (const sizing of ['fill', 'stretch', undefined, 'invalid']) design.layers.push(createLayer('mosaic', design, { fill: true, mosaic, sizing }))
+  const { layers } = readDesign(design)
+  assert.deepEqual(layers.map(layer => layer.sizing), ['fill', 'stretch', 'fit', 'fit'])
+  assert.ok(layers.every(layer => layer.fill && layer.mosaic.locks['0,0']))
+  layers[0].mosaic.palette[1] = '#ffffff'
+  assert.equal(layers[1].mosaic.palette[1], colors[1])
 })

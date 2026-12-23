@@ -7,8 +7,10 @@ export const setStage = convert => { stageToDesign = convert }
 /** What each asset does when it is clicked, or dropped at a point on the stage. */
 export function applyAsset(asset, at) {
   const studio = useStudio()
-  if (asset.kind === 'style') studio.addStyle(asset.id)
-  else if (asset.kind === 'pattern') studio.addPattern(asset.id, asset.variant)
+  if (asset.kind !== 'palette') studio.tileView = null
+  if (asset.kind === 'style') studio.addStyle(asset.id, at)
+  else if (asset.kind === 'mosaic') studio.addMosaic(at)
+  else if (asset.kind === 'pattern') studio.addPattern(asset.id, asset.variant, at)
   else if (asset.kind === 'palette') studio.applyPalette(asset.colors, `Palette: ${asset.name}`)
   else studio.place(asset, at)
 }

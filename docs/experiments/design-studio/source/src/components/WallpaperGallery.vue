@@ -84,7 +84,8 @@ function create() {
     </div>
 
     <p v-if="!shown.length" class="empty glass">{{ ui.wallpaperFilter === 'favorites' ? 'Select the heart on a wallpaper and it stays here and in your tray.' : 'Nothing here yet. Describe a wallpaper above and select Create.' }}</p>
-    <ul ref="wall" class="wall" :style="{ height: `${layout.height}px` }" aria-label="Wallpapers">
+    <!-- Reserve space for the absolute cards without changing the content box measured by useElementSize. -->
+    <ul ref="wall" class="wall" :style="{ paddingBottom: `${layout.height}px` }" aria-label="Wallpapers">
       <motion.li
         v-for="{ item, spot } in layout.cards" :key="item.id" class="card" :initial="{ ...spot, opacity: 0, scale: 0.92 }" :animate="{ ...spot, opacity: width ? 1 : 0, scale: 1 }"
         :transition="{ type: 'spring', stiffness: 260, damping: 32, opacity: { duration: 0.3 } }">
@@ -128,6 +129,7 @@ function create() {
 @container studio (width < 760px) {
   .gallery { padding: 4.5rem 0.75rem calc(var(--dock-lift) + 4rem); }
   .prompt-bar { position: relative; }
+  .choices { justify-content: center; }
   .choices p { flex-basis: 100%; }
 }
 </style>

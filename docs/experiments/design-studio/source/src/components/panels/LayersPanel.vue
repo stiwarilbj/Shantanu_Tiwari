@@ -43,7 +43,7 @@ function addPattern(event) {
   studio.addPattern(event.target.value)
   event.target.value = ''
 }
-const thumbSource = layer => (['tile', 'image', 'design', 'mix'].includes(layer.type) || (layer.type === 'style' && styleById.get(layer.style).base && !styleById.get(layer.style).backdrop) ? layer : null)
+const thumbSource = layer => (['tile', 'image', 'design', 'mix', 'mosaic'].includes(layer.type) || (layer.type === 'style' && styleById.get(layer.style).base && !styleById.get(layer.style).backdrop) ? layer : null)
 // A background shows its own colors. See-through styles use the dock picture, because alone they look empty.
 const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSource(layer) ? stylePictures[layer.style ?? layer.pattern.kind] : null)
 </script>
@@ -59,7 +59,7 @@ const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSou
       <button type="button" class="chip-button" :aria-pressed="ui.tool === 'cut'" @click="ui.tool = ui.tool === 'cut' ? 'move' : 'cut'"><Scissors :size="15" aria-hidden="true" /> {{ ui.tool === 'cut' ? 'Cancel cut' : 'Cut patch' }}</button>
     </div>
 
-    <p v-if="!shown.length" class="field-hint">Nothing here yet. Select a style in the dock or drag something in from your tray.</p>
+    <p v-if="!shown.length" class="field-hint">Nothing here yet. Choose a style or drag in an asset.</p>
     <Reorder.Group v-else as="ul" axis="y" :values="shown" class="layers" aria-label="Layers, top first" @update:values="pending = $event">
       <Reorder.Item v-for="layer in shown" :key="layer.id" :value="layer" class="layer" :class="{ on: studio.selected.includes(layer.id), off: !layer.visible }" @drag-end="drop">
         <span class="mini checker">
@@ -80,7 +80,7 @@ const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSou
         <button type="button" class="icon-button small" aria-label="Move layer down" title="Move down" @click="studio.moveLayer(studio.layer.id, -1)"><ChevronDown :size="17" /></button>
       </template>
       <button type="button" class="icon-button small" aria-label="Duplicate" title="Duplicate (Ctrl+D)" @click="studio.duplicate()"><Copy :size="15" /></button>
-      <button type="button" class="icon-button small" aria-label="Delete" title="Delete" :disabled="studio.selectedLayers.every(layer => layer.locked || layer.type === 'mosaic')" @click="studio.removeSelected()"><Trash2 :size="15" /></button>
+      <button type="button" class="icon-button small" aria-label="Delete" title="Delete" :disabled="studio.selectedLayers.every(layer => layer.locked || (studio.mode === 'mosaic' && layer.type === 'mosaic'))" @click="studio.removeSelected()"><Trash2 :size="15" /></button>
       <span v-if="studio.selected.length > 1" class="field-hint">{{ studio.selected.length }} selected</span>
     </div>
   </div>
