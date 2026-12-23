@@ -9,6 +9,7 @@ import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
 import { styleById } from '../../engine/styles/index.js'
 import { stylePictures } from '../../style-pictures.js'
+import SelectionOpacity from '../fields/SelectionOpacity.vue'
 import Thumb from '../Thumb.vue'
 import LayerSettings from './LayerSettings.vue'
 
@@ -69,6 +70,7 @@ const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSou
           <Grid2x2 v-else :size="16" aria-hidden="true" />
         </span>
         <button type="button" class="layer-name" :aria-pressed="studio.selected.includes(layer.id)" @click="studio.select(layer.id, $event.shiftKey || $event.metaKey || $event.ctrlKey)">{{ layerLabel(layer) }}</button>
+        <small v-if="layer.opacity < 1" class="field-hint">{{ Math.round(layer.opacity * 100) }}%</small>
         <button type="button" class="icon-button small" :aria-label="`${layer.visible ? 'Hide' : 'Show'} ${layerLabel(layer)}`" @click="toggle(layer, 'visible')"><Eye v-if="layer.visible" :size="15" /><EyeOff v-else :size="15" /></button>
         <button type="button" class="icon-button small" :aria-label="`${layer.locked ? 'Unlock' : 'Lock'} ${layerLabel(layer)}`" @click="toggle(layer, 'locked')"><Lock v-if="layer.locked" :size="15" /><LockOpen v-else :size="15" class="faint" /></button>
       </Reorder.Item>
@@ -83,6 +85,8 @@ const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSou
       <button type="button" class="icon-button small" aria-label="Delete" title="Delete" :disabled="studio.selectedLayers.every(layer => layer.locked || (studio.mode === 'mosaic' && layer.type === 'mosaic'))" @click="studio.removeSelected()"><Trash2 :size="15" /></button>
       <span v-if="studio.selected.length > 1" class="field-hint">{{ studio.selected.length }} selected</span>
     </div>
+    <SelectionOpacity v-if="studio.editableLayers.length" />
+    <p v-if="studio.selectedLayers.length > studio.editableLayers.length" class="field-hint">Locked layers keep their opacity.</p>
   </div>
   <LayerSettings v-if="studio.selected.length" />
 </template>

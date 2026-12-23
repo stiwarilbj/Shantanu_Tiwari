@@ -98,8 +98,8 @@ export async function designSvg(design, { width, height, only, background = true
   if (start < 0) start = layers.length
   if (start > 0) {
     const flat = compositor.render(framed, { width, height, background, only: layers.slice(0, start).map(layer => layer.id) })
-    await picture(flat, background && framed.background ? 'jpg' : 'png')
-  } else if (background && framed.background) body.push(tint(`<rect width="${n(w)}" height="${n(h)}" fill="${framed.background}"/>`))
+    await picture(flat, background && framed.background && (framed.backgroundOpacity ?? 1) === 1 ? 'jpg' : 'png')
+  } else if (background && framed.background) body.push(tint(`<rect width="${n(w)}" height="${n(h)}" fill="${framed.background}" opacity="${framed.backgroundOpacity ?? 1}"/>`))
 
   for (const [index, layer] of layers.entries()) {
     if (index < start) continue

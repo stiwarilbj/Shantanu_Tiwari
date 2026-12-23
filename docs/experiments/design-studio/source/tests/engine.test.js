@@ -314,3 +314,22 @@ test('a square mosaic fits, crops or stretches without losing a single tile', ()
   layers[0].mosaic.palette[1] = '#ffffff'
   assert.equal(layers[1].mosaic.palette[1], colors[1])
 })
+
+test('opacity survives shared designs and is bounded on import, including zero', () => {
+  const mosaic = createMosaic({ palette: colors })
+  mosaic.locks['0,0'] = { ...tileAt(mosaic, '0,0'), opacity: 0.28 }
+  mosaic.overrides['0,1'] = { seed: 'faded', opacity: 0 }
+  const design = createDesign({ palette: colors, background: '#ffffff', backgroundOpacity: 0.4 })
+  design.layers.push(createLayer('mosaic', design, { mosaic, fill: true, opacity: 0.75 }))
+  const restored = decodeDesign(encodeDesign(design))
+  assert.equal(restored.backgroundOpacity, 0.4)
+  assert.equal(restored.layers[0].opacity, 0.75)
+  const grid = restored.layers[0].mosaic
+  assert.equal(tileAt(grid, '0,0').opacity, 0.28)
+  assert.equal(tileAt(grid, '0,1').opacity, 0)
+  assert.match(tileSvg(tileAt(grid, '0,0')), /^<g opacity="0.28">/)
+  mosaic.locks['0,0'].opacity = 10
+  assert.equal(readDesign(design).layers[0].mosaic.locks['0,0'].opacity, 1)
+  assert.equal(readDesign({ layers: [], backgroundOpacity: -0.5 }).backgroundOpacity, 0)
+  assert.equal(readDesign({ layers: [] }).backgroundOpacity, 1)
+})

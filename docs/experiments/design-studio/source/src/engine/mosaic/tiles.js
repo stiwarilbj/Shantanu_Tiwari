@@ -125,8 +125,28 @@ export function drawShapes(ctx, shapes) {
   }
 }
 
-/** Draw one tile into a square of `size` pixels at the current origin. */
+let tileBuffer
+/** Fade the whole stamp together so overlapping shapes don't darken one another. */
 export function drawTile(ctx, tile, size) {
+  const opacity = tile.opacity ?? 1
+  if (opacity === 1) return paintTile(ctx, tile, size)
+  if (opacity === 0) return
+
+  const transform = ctx.getTransform()
+  const scale = Math.max(Math.hypot(transform.a, transform.b), Math.hypot(transform.c, transform.d))
+  const pixels = Math.min(4096, Math.max(1, Math.ceil(size * scale)))
+  tileBuffer ??= document.createElement('canvas')
+  if (tileBuffer.width !== pixels || tileBuffer.height !== pixels) tileBuffer.width = tileBuffer.height = pixels
+  const buffer = tileBuffer.getContext('2d')
+  buffer.clearRect(0, 0, pixels, pixels)
+  paintTile(buffer, tile, pixels)
+  ctx.save()
+  ctx.globalAlpha *= opacity
+  ctx.drawImage(tileBuffer, 0, 0, size, size)
+  ctx.restore()
+}
+
+function paintTile(ctx, tile, size) {
   const shapes = tileShapes(tile)
   ctx.save()
   ctx.scale(size / TILE, size / TILE)
@@ -187,8 +207,9 @@ export const artClip = '<clipPath id="tile-art"><path d="M0 0h100v100h-100Z"/></
 /** One tile as SVG markup in a 100 by 100 box. The document needs `artClip` in its defs. */
 export function tileSvg(tile) {
   const shapes = tileShapes(tile)
-  return `${shapes.paper ? shapeSvg(shapes.paper) : ''}<g transform="translate(${shapes.inset} ${shapes.inset}) scale(${n(shapes.scale)})" clip-path="url(#tile-art)">${
+  const body = `${shapes.paper ? shapeSvg(shapes.paper) : ''}<g transform="translate(${shapes.inset} ${shapes.inset}) scale(${n(shapes.scale)})" clip-path="url(#tile-art)">${
     [shapes.background, ...shapes.art].map(shapeSvg).join('')}</g>`
+  return tile.opacity < 1 ? `<g opacity="${tile.opacity}">${body}</g>` : body
 }
 
 export function mosaicSvg(mosaic, width, height, keys = mosaicKeys(mosaic), base = mosaicBase(mosaic), sizing = 'fit') {

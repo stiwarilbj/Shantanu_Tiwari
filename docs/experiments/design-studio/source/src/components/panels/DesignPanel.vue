@@ -5,6 +5,7 @@ import { useStudio } from '../../stores/studio.js'
 import ColorField from '../fields/ColorField.vue'
 import PaletteEditor from '../fields/PaletteEditor.vue'
 import SeedField from '../fields/SeedField.vue'
+import SliderField from '../fields/SliderField.vue'
 import SwitchField from '../fields/SwitchField.vue'
 
 const studio = useStudio()
@@ -47,6 +48,7 @@ function rename(event) {
     </div>
     <SwitchField label="Background color" :model-value="Boolean(studio.design.background)" @update:model-value="on => studio.change('Change background', design => { design.background = on ? sortByLightness(design.palette).at(-1) : null })" />
     <ColorField v-if="studio.design.background" label="Color" :model-value="studio.design.background" @update:model-value="color => studio.change('Change background', design => { design.background = color }, 'background')" />
+    <SliderField v-if="studio.design.background" label="Background opacity" :model-value="studio.design.backgroundOpacity ?? 1" :factor="100" unit="%" :reset="1" @update:model-value="value => studio.change('Change background opacity', design => { design.backgroundOpacity = value }, 'background-opacity')" />
   </div>
   <div class="section">
     <SeedField :model-value="studio.design.seed" hint="Reshapes every style in this design." @update:model-value="studio.applySeed($event)" />

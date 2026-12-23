@@ -22,6 +22,7 @@ const locks = computed(() => studio.lockedTiles.length)
     <SeedField :model-value="mosaic.seed" @update:model-value="studio.applySeed($event)" />
   </div>
   <div class="section">
+    <SliderField v-if="!studio.gridDesign" label="Mosaic opacity" :model-value="studio.mosaicLayer.opacity" :disabled="studio.mosaicLayer.locked" :factor="100" unit="%" :reset="1" @update:model-value="studio.setOpacity($event, [studio.mosaicLayer])" />
     <SliderField label="Columns" :model-value="mosaic.cols" :min="1" :max="16" :step="1" @update:model-value="set('cols', 'Change columns')($event)" />
     <SliderField label="Rows" :model-value="mosaic.rows" :min="1" :max="16" :step="1" @update:model-value="set('rows', 'Change rows')($event)" />
     <div>

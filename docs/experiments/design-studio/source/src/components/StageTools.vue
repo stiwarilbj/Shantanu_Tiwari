@@ -1,12 +1,27 @@
 <script setup>
-import { Images, Minus, Plus, Settings2 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { Blend, Images, Minus, Plus, Settings2 } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
+import { onClickOutside } from '@vueuse/core'
+import SelectionOpacity from './fields/SelectionOpacity.vue'
 import { useStudio } from '../stores/studio.js'
 import { useUi } from '../stores/ui.js'
 
 const studio = useStudio()
 const ui = useUi()
 const selected = computed(() => studio.mode === 'canvas' && studio.layer?.visible && !studio.layer.locked && studio.layer.type !== 'text' && !ui.compare.on && ui.tool === 'move')
+const opacityButton = ref(null)
+const opacityPanel = ref(null)
+const opacityOpen = ref(false)
+const canFade = computed(() => !ui.compare.on && ui.tool === 'move' && !studio.editingTiles && studio.editableLayers.length > 0)
+watch([canFade, () => studio.selected.join(',')], () => { opacityOpen.value = false })
+onClickOutside(opacityPanel, () => { opacityOpen.value = false }, { ignore: [opacityButton] })
+
+async function toggleOpacity() {
+  opacityOpen.value = !opacityOpen.value
+  await nextTick()
+  if (opacityOpen.value) opacityPanel.value?.querySelector('input')?.focus()
+  else opacityButton.value?.focus()
+}
 </script>
 
 <template>
@@ -29,6 +44,16 @@ const selected = computed(() => studio.mode === 'canvas' && studio.layer?.visibl
         </template>
         <button type="button" @click="studio.setFill(!studio.layer.fill)">{{ studio.layer.fill ? 'Unpin' : 'Fill canvas' }}</button>
       </div>
+      <template v-if="canFade">
+        <button ref="opacityButton" type="button" class="glass opacity" title="Opacity" aria-label="Opacity" :aria-expanded="opacityOpen" @click="toggleOpacity">
+          <Blend :size="16" aria-hidden="true" />
+          <span class="opacity-label">Opacity</span>
+          <span class="opacity-value">{{ studio.selectionOpacity === null ? 'Mixed' : Math.round(studio.selectionOpacity * 100) + '%' }}</span>
+        </button>
+        <div v-if="opacityOpen" ref="opacityPanel" class="glass opacity-panel" @keydown.esc.stop.prevent="toggleOpacity">
+          <SelectionOpacity />
+        </div>
+      </template>
       <div v-if="!studio.gridDesign" class="zoom glass group" role="group" aria-label="Zoom">
         <button type="button" aria-label="Zoom out" @click="ui.zoom = Math.max(0.3, ui.zoom / 1.25)"><Minus :size="14" /></button>
         <button type="button" aria-label="Fit to screen" title="Fit to screen" @click="ui.zoom = 1">{{ Math.round(ui.zoom * 100) }}%</button>
@@ -48,17 +73,35 @@ button, select { inline-size: auto; padding: 0.35rem 0.7rem; border: none; borde
 .group select, .group button:hover, .group [aria-pressed="true"] { background: white; }
 .group select { appearance: auto; }
 .group .done, .group .done:hover { color: white; background: var(--accent); }
+.opacity { min-block-size: 2.4rem; border-radius: 2rem; }
+.opacity[aria-expanded="true"], .opacity:hover { background: white; }
+.opacity-value { color: var(--accent); font-variant-numeric: tabular-nums; }
+.opacity-panel { position: absolute; bottom: calc(100% + 0.55rem); width: min(16rem, 100%); border-radius: 1.2rem; padding: 0.8rem 1rem; }
 .zoom button { padding-inline: 0.45rem; font-variant-numeric: tabular-nums; }
 @container studio (width < 760px) {
   .stage-tools { inset-inline: 3.4rem; }
 }
+@container tools (width < 570px) {
+  .bar > * + .opacity .opacity-label { display: none; }
+}
+@container tools (width < 500px) {
+  .group ~ .opacity ~ .zoom { display: none; }
+}
+@container tools (width < 360px) {
+  .bar > * + .opacity .opacity-value { display: none; }
+  .bar > * + .opacity { min-inline-size: 2rem; padding-inline: 0.3rem; }
+}
 @container tools (width < 410px) {
   .bar > * + .zoom { display: none; }
 }
-@container tools (width < 290px) {
+@container tools (width < 310px) {
   button, #app .group select { padding-inline: 0.36rem; font-size: 0.74rem; }
 }
-@container tools (width < 235px) {
+@container tools (width < 258px) {
   button, #app .group select { padding-inline: 0.18rem; font-size: 0.68rem; }
+}
+@container tools (width < 225px) {
+  .group:has(select) { padding-inline: 0; }
+  .group:has(select) button, #app .group select { padding-inline: 0.12rem; }
 }
 </style>

@@ -41,8 +41,13 @@ function starterCanvas() {
 /** What a design looks like, without the ids that change with every copy. */
 const contentOf = design => JSON.stringify(readDesign(design), (key, value) => (key === 'id' ? undefined : value))
 const lockTile = (mosaic, key) => {
-  const { seed, palette, weight, motif } = tileAt(mosaic, key)
-  mosaic.locks[key] = { seed, palette: [...palette], weight, ...(motif && { motif }) }
+  const { seed, palette, weight, motif, opacity } = tileAt(mosaic, key)
+  mosaic.locks[key] = { seed, palette: [...palette], weight, opacity, ...(motif && { motif }) }
+}
+
+// Move the tile's opacity onto the layer so a faded tile can be made opaque again.
+function tileProps({ opacity = 1, ...tile }) {
+  return { name: 'Mosaic tile', tile: clone(tile), opacity }
 }
 
 const snapshotOf = state => JSON.stringify({ mode: state.mode, docs: state.docs, draft: state.draft })
@@ -75,6 +80,11 @@ export const useStudio = defineStore('studio', {
     mosaic() { return this.mosaicLayer?.mosaic },
     layer() { return this.selected.length === 1 ? this.design?.layers.find(layer => layer.id === this.selected[0]) : undefined },
     selectedLayers() { return this.design?.layers.filter(layer => this.selected.includes(layer.id)) ?? [] },
+    editableLayers() { return this.selectedLayers.filter(layer => !layer.locked) },
+    selectionOpacity() {
+      const first = this.editableLayers[0]?.opacity
+      return this.editableLayers.every(layer => layer.opacity === first) ? first : null
+    },
     canUndo: state => state.step > 0,
     canRedo: state => state.step < state.history.length - 1,
     clusterConnected: state => isConnected(state.chosenTiles),
@@ -130,6 +140,12 @@ export const useStudio = defineStore('studio', {
       if (!this.design) return
       edit(this.design)
       this.record(label, key)
+    },
+    setOpacity(value, layers = this.editableLayers) {
+      const targets = layers.filter(layer => !layer.locked)
+      if (!targets.length || !Number.isFinite(value)) return
+      for (const layer of targets) layer.opacity = Math.min(1, Math.max(0, value))
+      this.record('Change opacity', 'opacity-' + targets.map(layer => layer.id).join(','))
     },
     saveSoon() {
       clearTimeout(this.saveTimer)
@@ -262,8 +278,8 @@ export const useStudio = defineStore('studio', {
       this.changeMosaic(locked ? 'Unlock tile' : 'Lock tile', mosaic => {
         if (locked) {
           // Keep the tile on screen the same until the next regenerate.
-          const { seed, palette, motif } = mosaic.locks[key]
-          mosaic.overrides[key] = { seed, ...(motif && { motif }), ...(palette.join() !== mosaic.palette.join() && { palette }) }
+          const { seed, palette, motif, opacity } = mosaic.locks[key]
+          mosaic.overrides[key] = { seed, opacity, ...(motif && { motif }), ...(palette.join() !== mosaic.palette.join() && { palette }) }
           delete mosaic.locks[key]
         } else {
           lockTile(mosaic, key)
@@ -287,7 +303,7 @@ export const useStudio = defineStore('studio', {
       this.changeMosaic(label, mosaic => {
         lockTile(mosaic, key)
         Object.assign(mosaic.locks[key], changes)
-      })
+      }, 'opacity' in changes ? 'tile-opacity-' + key : null)
     },
     chooseTile(key) {
       this.chosenTiles = this.chosenTiles.includes(key) ? this.chosenTiles.filter(other => other !== key) : [...this.chosenTiles, key]
@@ -302,7 +318,7 @@ export const useStudio = defineStore('studio', {
       const design = this.docs.canvas
       const scale = Math.min((design.width * 0.62) / wide, (design.height * 0.7) / tall, 3.4)
       const layers = cells.map(cell => createLayer('tile', design, {
-        name: 'Mosaic tile', tile: clone(tileAt(this.mosaic, cell.key)), w: 100 * scale, h: 100 * scale,
+        ...tileProps(tileAt(this.mosaic, cell.key)), w: 100 * scale, h: 100 * scale,
         x: design.width / 2 + (cell.x + 50 - left - wide / 2) * scale, y: design.height / 2 + (cell.y + 50 - top - tall / 2) * scale,
       }))
       this.setMode('canvas')
@@ -412,7 +428,7 @@ export const useStudio = defineStore('studio', {
         const w = Math.min(design.width * share, design.height * share * ratio)
         return { x, y, w, h: w / ratio }
       }
-      if (asset.kind === 'tile') return this.addLayer(createLayer('tile', design, { name: 'Mosaic tile', tile: clone(asset.tile), ...fit(1, 0.38) }))
+      if (asset.kind === 'tile') return this.addLayer(createLayer('tile', design, { ...tileProps(asset.tile), ...fit(1, 0.38) }))
       if (asset.kind === 'image') return this.addLayer(createLayer('image', design, { name: asset.name, assetId: asset.id, ...fit(asset.width / asset.height, 0.62) }))
       if (asset.kind === 'patch') {
         const { w, h } = asset.layer

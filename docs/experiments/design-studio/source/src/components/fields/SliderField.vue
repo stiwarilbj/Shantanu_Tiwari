@@ -12,6 +12,7 @@ const props = defineProps({
   unit: { type: String, default: '' },
   reset: { type: Number, default: undefined },
   disabled: Boolean,
+  mixed: Boolean,
 })
 const emit = defineEmits(['update:modelValue'])
 const digits = computed(() => Math.max(0, Math.ceil(-Math.log10(props.step * props.factor) - 1e-6)))
@@ -23,7 +24,7 @@ function set(value) {
 }
 function type(event) {
   if (event.target.value.trim() !== '') set(Number(event.target.value) / props.factor)
-  event.target.value = shown.value
+  event.target.value = props.mixed ? '' : shown.value
 }
 </script>
 
@@ -33,11 +34,11 @@ function type(event) {
       <span class="field-label">{{ label }}</span>
       <input
         type="range" :min="min" :max="max" :step="step" :value="modelValue" :disabled="disabled" :aria-label="label"
-        :aria-valuetext="`${shown}${unit}`" :style="{ '--filled': filled }"
-        @input="set($event.target.value)" @dblclick="reset !== undefined && set(reset)">
+        :aria-valuetext="mixed ? 'Mixed' : `${shown}${unit}`" :style="{ '--filled': filled }"
+        @click="mixed && set($event.target.value)" @input="set($event.target.value)" @dblclick="reset !== undefined && set(reset)">
     </label>
     <span class="slider-value">
-      <input type="text" inputmode="decimal" :value="shown" :disabled="disabled" :aria-label="`${label} value`" @change="type" @keydown.enter="$event.target.blur()">{{ unit }}
+      <input type="text" inputmode="decimal" :value="mixed ? '' : shown" :placeholder="mixed ? 'Mixed' : undefined" :disabled="disabled" :aria-label="`${label} value`" @change="type" @keydown.enter="$event.target.blur()">{{ mixed ? '' : unit }}
     </span>
   </div>
 </template>
@@ -55,6 +56,7 @@ label { display: grid; gap: 0.3rem; }
   inline-size: 3.2em; padding: 0.05rem 0.2rem; border: 0; border-radius: 0.35rem; background: transparent;
   color: inherit; font: inherit; text-align: end;
 }
+.slider-value input:placeholder-shown { inline-size: 4em; }
 .slider-value input:hover, .slider-value input:focus { background: rgb(255 255 255 / 75%); }
 input[type="range"] {
   --size: 1rem;

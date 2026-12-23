@@ -9,6 +9,7 @@ import { paletteFromCanvas } from '../../palette-image.js'
 import { useAssets } from '../../stores/assets.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
+import SliderField from '../fields/SliderField.vue'
 import ModalShell from '../ModalShell.vue'
 
 const studio = useStudio()
@@ -37,7 +38,7 @@ function setColor(index, color) {
 function takePalette() {
   // Read the colors that are actually visible in this tile, not the whole poster palette.
   const picture = createCanvas(TILE, TILE)
-  drawTile(picture.getContext('2d'), { ...tile.value, border: false }, TILE)
+  drawTile(picture.getContext('2d'), { ...tile.value, border: false, opacity: 1 }, TILE)
   const colors = paletteFromCanvas(picture)
   assets.savePalette(colors, `Tile ${place.value.join('-')}`)
   studio.applyPalette(colors, 'Palette from tile')
@@ -83,6 +84,7 @@ function keys(event) {
             <option v-for="(name, id) in motifNames" :key="id" :value="id">{{ name }}</option>
           </select>
         </label>
+        <SliderField label="Tile opacity" :model-value="tile.opacity ?? 1" :factor="100" unit="%" :reset="1" @update:model-value="studio.editTile(key, { opacity: $event }, 'Change tile opacity')" />
         <div class="stack">
           <span class="field-label">Tile colors</span>
           <div class="colors"><label v-for="(color, i) in tile.palette" :key="i" :style="{ background: color }"><input type="color" :value="color" :aria-label="`Tile color ${i + 1}`" @change="setColor(i, $event.target.value)"></label></div>

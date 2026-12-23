@@ -184,12 +184,13 @@ export function patternSvg(pattern, width, height, id) {
 }
 
 /** A single repeat that tiles without seams, as its own SVG file. */
-export function patternTileSvg(pattern, size) {
+export function patternTileSvg(pattern, size, opacity = 1) {
+  const group = content => opacity < 1 ? `<g opacity="${n(opacity)}">${content}</g>` : content
   if (pattern.kind === 'grain') {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256"><defs>${grainFilter(pattern, 'tile')}</defs><rect width="256" height="256" filter="url(#tile-grain)"/></svg>`
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256"><defs>${grainFilter(pattern, 'tile')}</defs>${group('<rect width="256" height="256" filter="url(#tile-grain)"/>')}</svg>`
   }
   const cell = patternCell(pattern)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(size)}" height="${n((size * cell.h) / cell.w)}" viewBox="0 0 ${n(cell.w)} ${n(cell.h)}"><defs>${fluteDefs(cell, 'tile')}</defs>${seamlessMarkup(cell, 'tile')}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(size)}" height="${n((size * cell.h) / cell.w)}" viewBox="0 0 ${n(cell.w)} ${n(cell.h)}"><defs>${fluteDefs(cell, 'tile')}</defs>${group(seamlessMarkup(cell, 'tile'))}</svg>`
 }
 
 export function drawPatternTile(ctx, pattern, width, height) {

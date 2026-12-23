@@ -52,7 +52,7 @@ function setSize(field, event) {
   studio.record('Resize layer', `${layer.value.id}-${field}`)
 }
 function savePatch() {
-  assets.add('patch', { name: layer.value.name || 'Layer', layer: clone({ ...layer.value, opacity: 1, blend: 'normal', rotation: 0, fill: false }) })
+  assets.add('patch', { name: layer.value.name || 'Layer', layer: clone({ ...layer.value, blend: 'normal', rotation: 0, fill: false }) })
   ui.toast('Layer saved to your tray')
 }
 </script>
@@ -116,7 +116,6 @@ function savePatch() {
 
     <div class="section">
       <h3>Blending</h3>
-      <SliderField label="Opacity" :model-value="layer.opacity" :factor="100" unit="%" :reset="1" @update:model-value="set('opacity', $event)" />
       <SegmentedField label="Blend mode" :model-value="layer.blend" :options="blendModes" @update:model-value="set('blend', $event, 'Change blend mode')" />
     </div>
     <div class="section">

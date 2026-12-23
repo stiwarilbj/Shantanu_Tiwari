@@ -62,8 +62,8 @@ const pixels = computed(() => {
   return { width: Math.round(box.value.width * ratio * cap), height: Math.round(box.value.height * ratio * cap) }
 })
 const moving = computed(() => !studio.editingTiles && props.design.motion.on)
-const hasMesh = computed(() => props.design.layers.some(layer => layer.visible && layer.style === 'mesh-gradients'))
-const lit = computed(() => props.design.layers.some(layer => layer.visible && ['style', 'mix'].includes(layer.type)))
+const hasMesh = computed(() => props.design.layers.some(layer => layer.visible && layer.opacity > 0 && layer.style === 'mesh-gradients'))
+const lit = computed(() => props.design.layers.some(layer => layer.visible && layer.opacity > 0 && ['style', 'mix'].includes(layer.type)))
 const selection = computed(() => (props.editable ? studio.selectedLayers : []))
 
 // ---- Drawing -----------------------------------------------------------------------------
@@ -219,7 +219,7 @@ function press(event) {
   if (ui.tool === 'cut') return drawRegion(event, start)
   // Poster tiles are buttons with their own clicks and drags.
   if (!props.editable) return event.target.closest('button') ? undefined : moveView(event)
-  const hit = [...props.design.layers].reverse().find(layer => layer.visible && !layer.locked && hitLayer(layer, start.x, start.y))
+  const hit = [...props.design.layers].reverse().find(layer => layer.visible && layer.opacity > 0 && !layer.locked && hitLayer(layer, start.x, start.y))
   const extend = event.shiftKey || event.metaKey || event.ctrlKey
   if (!hit) {
     studio.select(null)
@@ -231,7 +231,7 @@ function press(event) {
   if (!layers.some(layer => layer.id === hit.id)) return moveView(event)
   const origins = layers.map(layer => ({ layer, x: layer.x, y: layer.y }))
   const lead = origins.find(({ layer }) => layer.id === hit.id)
-  const others = props.design.layers.filter(layer => layer.visible && !layer.fill && !studio.selected.includes(layer.id))
+  const others = props.design.layers.filter(layer => layer.visible && layer.opacity > 0 && !layer.fill && !studio.selected.includes(layer.id))
   let moved = false
   track(event, (now, next) => {
     let dx = now.x - start.x
@@ -352,7 +352,7 @@ defineExpose({ toDesign, frame })
     ref="root" class="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag }"
     @pointerdown.capture="countTouch" @pointerdown="press" @pointermove="hover" @pointermove.capture="followTouch" @pointerup.capture="release" @pointercancel.capture="release">
     <canvas ref="ambient" class="ambient" width="32" height="20" aria-hidden="true" />
-    <div ref="frame" class="frame" data-drop="stage" :class="{ settling, transparent: !design.background }" :style="frameStyle">
+    <div ref="frame" class="frame" data-drop="stage" :class="{ settling, transparent: !design.background || design.backgroundOpacity < 1 }" :style="frameStyle">
       <canvas ref="main" class="picture" role="img" :aria-label="label" />
       <template v-if="earlier">
         <canvas ref="before" class="picture before" aria-hidden="true" :style="{ clipPath: `inset(0 ${(1 - ui.compare.at) * 100}% 0 0)` }" />

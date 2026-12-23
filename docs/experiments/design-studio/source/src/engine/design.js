@@ -41,7 +41,7 @@ export function defaultNodes(seed) {
   }))
 }
 
-export function createDesign({ name = 'Untitled', seed = newSeed(), palette, width = 1920, height = 1080, background = null, layers = [], light, prompt = '', kind = 'canvas' }) {
+export function createDesign({ name = 'Untitled', seed = newSeed(), palette, width = 1920, height = 1080, background = null, backgroundOpacity = 1, layers = [], light, prompt = '', kind = 'canvas' }) {
   return {
     version: DESIGN_VERSION,
     id: newId('design'),
@@ -53,6 +53,7 @@ export function createDesign({ name = 'Untitled', seed = newSeed(), palette, wid
     width,
     height,
     background,
+    backgroundOpacity,
     light: { x: 0.3, y: 0.18, intensity: 1, on: true, ...light },
     nodes: defaultNodes(seed),
     layers,
@@ -193,6 +194,7 @@ export function readPalette(value, fallback = ['#1f3b4d', '#d9573f', '#f0a04b', 
 function readTile(tile, fallback) {
   if (!isObject(tile)) return null
   const next = { seed: text(tile.seed, 120, 'tile'), palette: readPalette(tile.palette, fallback), weight: number(tile.weight, 0, 1, 0.5), border: tile.border !== false, paper: color(tile.paper, null) }
+  if (Number.isFinite(tile.opacity)) next.opacity = number(tile.opacity, 0, 1, 1)
   if (typeof tile.motif === 'string' && Object.hasOwn(motifs, tile.motif)) next.motif = tile.motif
   return next
 }
@@ -213,11 +215,11 @@ export function readMosaic(mosaic, fallback) {
     paper: color(mosaic.paper, null),
     locks: cells(mosaic.locks, tile => {
       const read = readTile(tile, palette)
-      return read && { seed: read.seed, palette: read.palette, weight: read.weight, ...(read.motif && { motif: read.motif }) }
+      return read && { seed: read.seed, palette: read.palette, weight: read.weight, opacity: read.opacity, ...(read.motif && { motif: read.motif }) }
     }),
     overrides: cells(mosaic.overrides, tile => {
       const read = readTile(tile, palette)
-      return read && { seed: read.seed, ...(read.motif && { motif: read.motif }), ...(tile.palette && { palette: read.palette }) }
+      return read && { seed: read.seed, opacity: read.opacity, ...(read.motif && { motif: read.motif }), ...(tile.palette && { palette: read.palette }) }
     }),
   }
 }
@@ -348,6 +350,7 @@ export function readDesign(input, depth = 0) {
     width,
     height,
     background: color(input.background, null),
+    backgroundOpacity: number(input.backgroundOpacity, 0, 1, 1),
     light: { x: number(input.light?.x, -0.5, 1.5, 0.3), y: number(input.light?.y, -0.5, 1.5, 0.18), intensity: number(input.light?.intensity, 0, 2, 1), on: input.light?.on !== false },
     nodes: Array.isArray(input.nodes) && input.nodes.length
       ? input.nodes.slice(0, 8).filter(isObject).map((node, i) => ({ x: number(node.x, 0, 1, 0.5), y: number(node.y, 0, 1, 0.5), index: Math.round(number(node.index, 0, 7, i)), color: color(node.color, null) }))

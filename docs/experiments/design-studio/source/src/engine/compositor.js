@@ -63,13 +63,16 @@ export class Compositor {
     const ctx = out.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     if (background && design.background) {
+      ctx.save()
+      ctx.globalAlpha = design.backgroundOpacity ?? 1
       ctx.fillStyle = design.background
       ctx.fillRect(0, 0, out.width, out.height)
+      ctx.restore()
     }
     const kx = out.width / design.width
     const ky = out.height / design.height
     const used = new Set()
-    let below = `${design.background}`
+    let below = background && design.background ? design.background + (design.backgroundOpacity ?? 1) : ''
     let alone = null
     design.layers.forEach((stored, index) => {
       if (alone || !stored.visible || stored.opacity <= 0 || (only && !only.includes(stored.id))) return

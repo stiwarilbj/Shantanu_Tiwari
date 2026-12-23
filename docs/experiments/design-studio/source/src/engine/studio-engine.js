@@ -33,7 +33,7 @@ export function whenIdle(run) {
 const thumbs = new Map()
 /** A small picture of a design, remembered until 160 newer ones push it out. */
 export function thumbnail(design, longest) {
-  const key = `${longest}${JSON.stringify([design.layers, design.palette, design.seed, design.light, design.nodes, design.finishing, design.background, design.width, design.height])}`
+  const key = `${longest}${JSON.stringify([design.layers, design.palette, design.seed, design.light, design.nodes, design.finishing, design.background, design.backgroundOpacity, design.width, design.height])}`
   const ready = thumbs.get(key)
   if (ready) return ready
   const scale = longest / Math.max(design.width, design.height)

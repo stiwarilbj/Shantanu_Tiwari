@@ -124,16 +124,24 @@ export function clusterSubject(mosaic, keys) {
   }
 }
 
-export function patternSubject(pattern, name) {
+export function patternSubject(pattern, name, opacity = 1) {
   const ratio = patternTileRatio(pattern)
   return {
     name: `${name} seamless tile`, width: 512, height: Math.round(512 * ratio), reframes: false, clear: true, alwaysClear: true, vector: 'full', animated: false,
     draw({ width, height }) {
       const canvas = createCanvas(width, height)
-      drawPatternTile(canvas.getContext('2d'), pattern, canvas.width, canvas.height)
+      const ctx = canvas.getContext('2d')
+      ctx.save()
+      drawPatternTile(ctx, pattern, canvas.width, canvas.height)
+      ctx.restore()
+      if (opacity < 1) {
+        ctx.globalCompositeOperation = 'destination-in'
+        ctx.globalAlpha = opacity
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+      }
       return canvas
     },
-    svg: ({ width }) => patternTileSvg(pattern, width),
+    svg: ({ width }) => patternTileSvg(pattern, width, opacity),
   }
 }
 
@@ -151,7 +159,7 @@ export function findSubject(target, { studio, assets }) {
   if (kind === 'cluster' && studio.chosenTiles.length) return clusterSubject(studio.mosaic, [...studio.chosenTiles])
   if (kind === 'pattern') {
     const layer = studio.design?.layers.find(other => other.id === id)
-    if (layer?.pattern) return patternSubject(layer.pattern, layerLabel(layer))
+    if (layer?.pattern) return patternSubject(layer.pattern, layerLabel(layer), layer.opacity)
   }
   if (kind === 'layer') {
     const layer = studio.design?.layers.find(other => other.id === id)

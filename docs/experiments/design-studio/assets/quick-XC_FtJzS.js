@@ -1,0 +1,1 @@
+import{m as e,n as t,o as n,r,u as i}from"./files-HVGR0QQ5.js";async function a(a,o){let{width:s,height:c}=i(o.width,o.height);t(await e(n(a),{width:s,height:c,format:`png`}),`${r(a.name)}-${s}x${c}.png`)}export{a as saveDesignImage};
