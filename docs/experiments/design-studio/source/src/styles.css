@@ -1,0 +1,103 @@
+@import "@fontsource-variable/instrument-sans/wght.css";
+@import "@fontsource-variable/josefin-sans/wght.css";
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
+@import "@fontsource/young-serif/400.css";
+
+#app {
+  --ui: "Instrument Sans Variable", system-ui, sans-serif;
+  --ink: #14233b;
+  --ink-soft: #475973;
+  --accent: #2355d4;
+  --accent-deep: #1a43ad;
+  --glow: #ffb24a;
+  --alert: #b3261e;
+  --glass: rgb(247 250 255 / 66%);
+  --glass-solid: rgb(246 249 255 / 94%);
+  --edge: inset 0 0 0 1px rgb(255 255 255 / 58%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  --float: 0 18px 50px -12px rgb(20 45 95 / 30%), 0 3px 12px rgb(20 45 95 / 8%);
+  --panel-gap: 1rem;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  color: var(--ink);
+  background: #e8eff8;
+  font: 450 0.875rem/1.4 var(--ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app *, #app *::before, #app *::after, dialog, dialog * { box-sizing: border-box; }
+#app :is(h1, h2, h3, h4, p) { margin: 0; text-wrap: pretty; }
+#app :is(h2, h3) { font-weight: 640; letter-spacing: -0.012em; }
+#app h2 { font-size: 1.0625rem; line-height: 1.2; }
+#app h3 { font-size: 0.9375rem; line-height: 1.25; }
+#app button, #app input, #app select, #app textarea { font-family: inherit; }
+#app :is(button, a, summary, [tabindex]):focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+#app [hidden] { display: none !important; }
+
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.field-label { font-size: 0.8125rem; font-weight: 550; }
+.field-hint { color: var(--ink-soft); font-size: 0.8rem; line-height: 1.4; }
+.stack { display: grid; gap: 0.4rem; }
+.section { display: grid; gap: 0.85rem; }
+
+.glass {
+  border-radius: 1.65rem;
+  background: var(--glass);
+  box-shadow: var(--edge), var(--float);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-solid); } }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--glass-solid); } }
+
+#app :is(input[type="text"], input[type="number"], textarea, select) {
+  min-inline-size: 0; border: 0; border-radius: 0.8rem; background: rgb(255 255 255 / 72%); color: var(--ink);
+  box-shadow: inset 0 0 0 1px rgb(24 52 104 / 10%); font-size: 0.875rem;
+}
+#app :is(.stack, .wide) > :is(input, textarea, select) { inline-size: 100%; padding: 0.6rem 0.75rem; }
+#app select { padding: 0.55rem 0.7rem; }
+#app :is(input[type="text"], input[type="number"], textarea, select):focus { outline: 2.5px solid var(--accent); outline-offset: 0; }
+#app ::placeholder { color: #5b6c85; opacity: 1; }
+
+.icon-button {
+  flex: none; display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink); cursor: pointer; transition: background-color 140ms;
+}
+.icon-button:hover:not(:disabled) { background: rgb(255 255 255 / 70%); }
+.icon-button[aria-pressed="true"], .icon-button[aria-expanded="true"] { background: white; color: var(--accent-deep); box-shadow: 0 2px 8px rgb(24 52 104 / 14%); }
+.icon-button:disabled { opacity: 0.32; cursor: default; }
+.icon-button.small { inline-size: 1.85rem; block-size: 1.85rem; }
+
+.chip-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-block-size: 2rem; padding: 0.3rem 0.75rem; border: 0; border-radius: 1rem;
+  background: rgb(255 255 255 / 62%); color: var(--ink); font-size: 0.8125rem; font-weight: 550; cursor: pointer; transition: background-color 140ms;
+}
+.chip-button:hover:not(:disabled) { background: white; }
+.chip-button[aria-pressed="true"] { background: var(--ink); color: white; }
+.chip-button:disabled { opacity: 0.45; cursor: default; }
+
+.solid-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-block-size: 2.5rem; padding: 0.5rem 1.1rem; border: 0; border-radius: 1.25rem;
+  background: var(--accent); color: white; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgb(35 85 212 / 75%), inset 0 1px 0 rgb(255 255 255 / 25%); transition: background-color 140ms, scale 140ms;
+}
+.solid-button:hover:not(:disabled) { background: var(--accent-deep); }
+.solid-button:active:not(:disabled) { scale: 0.98; }
+.solid-button:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+
+.checker { background: repeating-conic-gradient(#dfe5ee 0 25%, #f7f9fc 0 50%) 0 0 / 1.1rem 1.1rem; }
+.scroll { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(24 52 104 / 26%) transparent; }
+
+@media (pointer: coarse) {
+  .icon-button { inline-size: 2.6rem; block-size: 2.6rem; }
+  .icon-button.small { inline-size: 2.3rem; block-size: 2.3rem; }
+  .chip-button { min-block-size: 2.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app *, #app *::before, #app *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+/* Outside Project Lab the page has no navbar, so the studio fills the window itself. */
+body:not(.project-lab-page) { margin: 0; }
+body:not(.project-lab-page) > #app { block-size: 100dvh; }
+#app { container: studio / size; }
