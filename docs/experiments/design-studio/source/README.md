@@ -43,7 +43,7 @@ npm run dev
 ```
 
 - `npm test` checks the seeds, layout math, share links, and color files.
-- `npm run test:browser` draws all 40 styles and opens real exported files. It needs `ffprobe`, which comes with FFmpeg.
+- `npm run test:browser` draws all 40 styles, opens real exported files, and checks the layout at ten screen sizes. It needs `ffprobe`, which comes with FFmpeg.
 - `npm run thumbnails` redraws the small pictures in the style dock. Run it after adding or changing a style.
 - `npm run build:pages` builds the Project Lab page, copies it into the parent folder, and refreshes the shared navbar.
 

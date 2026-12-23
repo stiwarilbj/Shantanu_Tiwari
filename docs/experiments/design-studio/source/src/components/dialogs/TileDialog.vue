@@ -62,7 +62,7 @@ function keys(event) {
 
 <template>
   <ModalShell :open="Boolean(key)" label="Mosaic tile" @close="close">
-    <motion.div class="tile-dialog glass" :initial="{ y: 24, scale: 0.96 }" :animate="{ y: 0, scale: 1 }" :exit="{ y: 12, scale: 0.98 }" :transition="{ type: 'spring', stiffness: 380, damping: 32 }" @keydown="keys">
+    <motion.div class="tile-dialog glass" :initial="{ y: 24, scale: 0.96 }" :animate="{ y: 0, scale: 1 }" :exit="{ y: 12, scale: 0.98, transition: { duration: 0.18 } }" :transition="{ type: 'spring', stiffness: 380, damping: 32 }" @keydown="keys">
       <div class="picture">
         <canvas ref="canvas" width="900" height="900" role="img" :aria-label="`Tile in row ${place[0]}, column ${place[1]}`" />
         <button type="button" class="icon-button previous" aria-label="Previous tile" @click="step(-1)"><ChevronLeft :size="22" /></button>
@@ -99,7 +99,7 @@ function keys(event) {
 </template>
 
 <style scoped>
-.tile-dialog { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr); inline-size: min(56rem, 100%); max-block-size: 100%; border-radius: 2rem; background: var(--glass-solid); overflow: clip; }
+.tile-dialog { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1.25fr) minmax(16rem, 1fr); inline-size: min(56rem, 100%); max-block-size: 100%; border-radius: 2rem; background: var(--glass-solid); overflow: clip; }
 .picture { position: relative; display: grid; place-items: center; padding: clamp(1.25rem, 5vmin, 3rem); }
 .picture canvas { inline-size: 100%; max-block-size: 74dvh; object-fit: contain; filter: drop-shadow(0 18px 30px rgb(20 45 95 / 26%)); }
 .previous, .next { position: absolute; inset-block-start: calc(50% - 1.1rem); background: white; box-shadow: 0 3px 12px rgb(24 52 104 / 18%); }

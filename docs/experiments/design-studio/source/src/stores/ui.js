@@ -10,6 +10,8 @@ export const useUi = defineStore('ui', {
     panels: { tray: false, inspector: true, dock: true },
     tab: { mosaic: 'mosaic', gallery: 'generate', wallpaper: 'layers', canvas: 'layers' },
     dockGroup: 'all',
+    // Measured by the dock, so the artwork can stay clear of it.
+    dockHeight: 176,
     compare: { on: false, at: 0.5, step: 0 },
     snapping: true,
     showLight: true,
@@ -21,6 +23,7 @@ export const useUi = defineStore('ui', {
     exporting: null,
     tileOpen: null,
     wallpaperOpen: null,
+    wallpaperFilter: 'all',
     choosingTiles: false,
     drag: null,
     toasts: [],

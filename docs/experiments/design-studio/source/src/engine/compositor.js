@@ -1,9 +1,10 @@
-import { canvasBlend, fontFamily, reframe } from './design.js'
+import { canvasBlend, reframe } from './design.js'
 import { isNeutral } from './gl.js'
 import { drawMosaic, drawTile } from './mosaic/tiles.js'
 import { drawPattern } from './patterns.js'
 import { maskPath } from './shapes.js'
 import { styleById } from './styles/index.js'
+import { layOutText, withTextRoom } from './text.js'
 
 export function createCanvas(width, height) {
   const canvas = document.createElement('canvas')
@@ -25,27 +26,6 @@ export function isAnimated(source) {
   if (source.type === 'mix') return isAnimated(source.mix.a) || isAnimated(source.mix.b)
   if (source.type === 'text') return Boolean(source.text.fill)
   return false
-}
-
-/** Break text into lines that fit the box. */
-export function layOutText(ctx, text, width) {
-  ctx.font = `${text.weight} ${text.size}px ${fontFamily(text.font)}`
-  if ('letterSpacing' in ctx) ctx.letterSpacing = `${text.spacing * text.size}px`
-  const lines = []
-  for (const paragraph of text.value.split('\n')) {
-    let line = ''
-    for (const word of paragraph.split(' ')) {
-      const next = line ? `${line} ${word}` : word
-      if (line && ctx.measureText(next).width > width) {
-        lines.push(line)
-        line = word
-      } else {
-        line = next
-      }
-    }
-    lines.push(line)
-  }
-  return lines
 }
 
 export const textAnchor = { left: 0, center: 0.5, right: 1 }
@@ -91,8 +71,9 @@ export class Compositor {
     const used = new Set()
     let below = `${design.background}`
     let alone = null
-    design.layers.forEach((layer, index) => {
-      if (alone || !layer.visible || layer.opacity <= 0 || (only && !only.includes(layer.id))) return
+    design.layers.forEach((stored, index) => {
+      if (alone || !stored.visible || stored.opacity <= 0 || (only && !only.includes(stored.id))) return
+      const layer = withTextRoom(stored)
       const cacheId = `${scope}${layer.id}`
       used.add(cacheId)
       const content = this.layerContent(design, layer, { kx, ky, phase, pointer, quality, out, below, cacheId })

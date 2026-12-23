@@ -58,7 +58,7 @@ label { display: grid; gap: 0.3rem; }
 .slider-value input:hover, .slider-value input:focus { background: rgb(255 255 255 / 75%); }
 input[type="range"] {
   --size: 1rem;
-  inline-size: 100%; block-size: 1.5rem; margin: 0; background: none; appearance: none; cursor: pointer; touch-action: pan-y;
+  inline-size: 100%; block-size: 1.5rem; margin: 0; border-radius: 0.6rem; background: none; appearance: none; cursor: pointer; touch-action: pan-y;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   block-size: 0.3rem; border-radius: 1rem;

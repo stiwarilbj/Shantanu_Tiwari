@@ -1,4 +1,5 @@
 <script setup>
+import { useElementSize } from '@vueuse/core'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Images, Minus, Plus } from 'lucide-vue-next'
 import { AnimatePresence, motion } from 'motion-v'
 import { computed, ref, watch } from 'vue'
@@ -12,6 +13,9 @@ import { stylePictures } from '../style-pictures.js'
 const studio = useStudio()
 const ui = useUi()
 const strip = ref(null)
+const dock = ref(null)
+const { height } = useElementSize(dock)
+watch(height, now => { if (now && ui.panels.dock) ui.dockHeight = now })
 const all = [
   ...styles.map(style => ({ kind: 'style', id: style.id, name: style.name, group: style.group })),
   ...Object.entries(patternKinds).map(([id, { name }]) => ({ kind: 'pattern', id, name, group: 'pattern' })),
@@ -34,7 +38,7 @@ function add(item) {
 </script>
 
 <template>
-  <section class="dock" data-panel aria-label="Styles and effects">
+  <section ref="dock" class="dock" data-panel aria-label="Styles and effects">
     <div class="dock-row">
       <button v-if="studio.context === 'wallpaper'" type="button" class="dock-toggle glass" @click="studio.closeWallpaper()"><Images :size="15" aria-hidden="true" /> All wallpapers</button>
       <button type="button" class="dock-toggle glass" :aria-expanded="ui.panels.dock" @click="ui.toggle('dock')">
@@ -73,7 +77,7 @@ function add(item) {
 .dock { position: absolute; z-index: 6; inset: auto var(--right) 1rem var(--left); transition: inset 300ms; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.5rem; pointer-events: none; }
 .dock > * { pointer-events: auto; }
 .dock-row { display: flex; gap: 0.4rem; }
-.zoom { gap: 0; padding-inline: 0.25rem; }
+.dock-toggle.zoom { gap: 0; padding-inline: 0.25rem; }
 .zoom button { display: grid; place-items: center; min-inline-size: 1.75rem; min-block-size: 1.5rem; padding: 0; border: 0; border-radius: 1rem; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
 .zoom button:nth-child(2) { min-inline-size: 2.9rem; }
 .zoom button:hover { background: rgb(255 255 255 / 80%); }

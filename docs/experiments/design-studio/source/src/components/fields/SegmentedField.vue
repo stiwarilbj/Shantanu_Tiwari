@@ -38,6 +38,7 @@ label:hover, label.on { color: var(--ink); }
 .segment-pill { position: absolute; inset: 0; border-radius: inherit; background: white; box-shadow: 0 2px 8px rgb(24 52 104 / 16%); }
 input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 label:has(input:focus-visible) { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+.segment-name { white-space: nowrap; }
 .segment-name, svg { position: relative; pointer-events: none; }
 @media (pointer: coarse) { label { min-block-size: 2.5rem; } }
 </style>

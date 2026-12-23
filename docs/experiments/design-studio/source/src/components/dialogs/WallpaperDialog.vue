@@ -34,9 +34,16 @@ watch([design, canvas], () => {
   copyCanvas(compositor.render(toRaw(design.value), { width: design.value.width * scale, height: design.value.height * scale }), target)
 }, { flush: 'post' })
 
+// Move through what the gallery is showing. The open wallpaper may have just left that list, so its place comes from the full one.
+const listed = computed(() => new Set(assets.wallpapersIn(ui.wallpaperFilter).map(entry => entry.id)))
+const others = computed(() => [...listed.value].some(id => id !== item.value?.id))
 function step(by) {
+  if (!item.value || !others.value) return
   const all = assets.wallpapers
-  ui.wallpaperOpen = all[(all.findIndex(entry => entry.id === item.value.id) + by + all.length) % all.length].id
+  let at = all.findIndex(entry => entry.id === item.value.id)
+  do at = (at + by + all.length) % all.length
+  while (!listed.value.has(all[at].id))
+  ui.wallpaperOpen = all[at].id
 }
 async function download() {
   busy.value = true
@@ -87,18 +94,18 @@ function keys(event) {
 
 <template>
   <ModalShell :open="Boolean(item)" :label="design?.name ?? 'Wallpaper'" bare @close="close">
-    <motion.div class="inspect" :initial="{ scale: 0.94 }" :animate="{ scale: 1 }" :exit="{ scale: 0.97 }" :transition="{ type: 'spring', stiffness: 320, damping: 34 }" @keydown="keys">
+    <motion.div class="inspect" :initial="{ scale: 0.94 }" :animate="{ scale: 1 }" :exit="{ scale: 0.97, transition: { duration: 0.18 } }" :transition="{ type: 'spring', stiffness: 320, damping: 34 }" @keydown="keys">
       <AnimatePresence>
-        <motion.canvas :key="item.id" ref="canvas" class="picture" role="img" :aria-label="design.name" :initial="{ opacity: 0 }" :animate="{ opacity: 1 }" :exit="{ opacity: 0 }" :transition="{ duration: 0.25 }" />
+        <motion.canvas :key="item.id" ref="canvas" class="picture" role="img" :aria-label="design.name" :initial="{ opacity: 0 }" :animate="{ opacity: 1 }" :exit="{ opacity: 0 }" :transition="{ duration: 0.18 }" />
       </AnimatePresence>
-      <button type="button" class="icon-button float previous" aria-label="Previous wallpaper" @click="step(-1)"><ChevronLeft :size="24" /></button>
-      <button type="button" class="icon-button float next" :class="{ shifted: details }" aria-label="Next wallpaper" @click="step(1)"><ChevronRight :size="24" /></button>
+      <button type="button" class="icon-button float previous" aria-label="Previous wallpaper" :disabled="!others" @click="step(-1)"><ChevronLeft :size="24" /></button>
+      <button type="button" class="icon-button float next" :class="{ shifted: details }" aria-label="Next wallpaper" :disabled="!others" @click="step(1)"><ChevronRight :size="24" /></button>
       <div class="corner">
         <button type="button" class="icon-button float" :aria-expanded="details" :aria-label="details ? 'Hide details' : 'Show details'" @click="details = !details"><PanelRightClose v-if="details" :size="20" /><PanelRightOpen v-else :size="20" /></button>
         <button type="button" class="icon-button float" aria-label="Close" @click="close"><X :size="21" /></button>
       </div>
       <AnimatePresence>
-        <motion.div v-if="details" key="details" class="details glass scroll" :initial="{ x: 40, opacity: 0 }" :animate="{ x: 0, opacity: 1 }" :exit="{ x: 40, opacity: 0 }" :transition="{ type: 'spring', stiffness: 360, damping: 34 }">
+        <motion.div v-if="details" key="details" class="details glass scroll" :initial="{ x: 40, opacity: 0 }" :animate="{ x: 0, opacity: 1 }" :exit="{ x: 40, opacity: 0, transition: { duration: 0.18 } }" :transition="{ type: 'spring', stiffness: 360, damping: 34 }">
           <h2>{{ design.name }}</h2>
           <dl>
             <div v-if="design.prompt"><dt>Prompt</dt><dd>{{ design.prompt }}</dd></div>

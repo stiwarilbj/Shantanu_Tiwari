@@ -2,13 +2,15 @@
 import { AnimatePresence, motion } from 'motion-v'
 import { useUi } from '../stores/ui.js'
 
+// An open dialog covers the page, so it shows the messages itself.
+defineProps({ active: Boolean })
 const ui = useUi()
 </script>
 
 <template>
   <div class="toasts" role="status" aria-live="polite">
     <AnimatePresence>
-      <motion.p v-for="toast in ui.toasts" :key="toast.id" layout class="toast" :class="toast.tone" :initial="{ opacity: 0, y: -14, scale: 0.95 }" :animate="{ opacity: 1, y: 0, scale: 1 }" :exit="{ opacity: 0, scale: 0.95 }" :transition="{ type: 'spring', stiffness: 460, damping: 34 }">
+      <motion.p v-for="toast in active ? ui.toasts : []" :key="toast.id" layout class="toast" :class="toast.tone" :initial="{ opacity: 0, y: -14, scale: 0.95 }" :animate="{ opacity: 1, y: 0, scale: 1 }" :exit="{ opacity: 0, scale: 0.95 }" :transition="{ type: 'spring', stiffness: 460, damping: 34 }">
         {{ toast.message }}
         <button v-if="toast.action" type="button" @click="toast.action.run(); ui.dismiss(toast.id)">{{ toast.action.label }}</button>
       </motion.p>

@@ -34,7 +34,7 @@ async function saveBundle() {
   working.value = ''
 }
 const idle = { running: false, progress: null }
-const outline = (width, height) => { const k = 34 / Math.max(width, height); return { width: `${width * k}px`, height: `${height * k}px` } }
+const outline = (width, height) => { const k = 34 / Math.max(width, height); return { flexBasis: `${width * k}px`, aspectRatio: `${width} / ${height}` } }
 </script>
 
 <template>
@@ -76,13 +76,13 @@ const outline = (width, height) => { const k = 34 / Math.max(width, height); ret
 <style scoped>
 .stack { gap: 0.8rem; }
 .kits { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr)); gap: 0.6rem; }
-.kits label { position: relative; display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem; border-radius: 1.2rem; background: rgb(255 255 255 / 55%); cursor: pointer; }
+.kits label { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.2rem; padding: 0.8rem; border-radius: 1.2rem; background: rgb(255 255 255 / 55%); cursor: pointer; }
 .kits label.on { background: white; box-shadow: 0 0 0 2.5px var(--accent); }
 .kits label:has(:focus-visible) { outline: 2.5px solid var(--ink); outline-offset: 3px; }
 .kits input { position: absolute; opacity: 0; }
 .kits b { font-weight: 600; }
 .shapes { display: flex; align-items: end; gap: 0.25rem; block-size: 2.4rem; margin-block-end: 0.3rem; }
-.shapes i { flex: none; border-radius: 3px; background: color-mix(in oklab, var(--accent) 30%, white); }
+.shapes i { flex: 0 1 auto; min-inline-size: 0; border-radius: 3px; background: color-mix(in oklab, var(--accent) 30%, white); }
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.55rem; }
 .items button { position: relative; block-size: 4.6rem; padding: 0; border: 0; border-radius: 0.9rem; background: rgb(255 255 255 / 45%); overflow: clip; cursor: pointer; }
 .items :deep(canvas) { object-fit: cover; }

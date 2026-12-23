@@ -53,9 +53,12 @@ export function startAssetDrag(event, asset, { axis = 'y', preview } = {}) {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     window.removeEventListener('pointercancel', stop)
+    window.removeEventListener('pointerdown', second, true)
     window.removeEventListener('keydown', cancel, true)
     ui.drag = null
   }
+  // A second finger is the start of a pinch, so let go of the asset.
+  const second = next => { if (next.pointerType === 'touch' && next.pointerId !== event.pointerId) stop() }
   const cancel = key => {
     if (key.key !== 'Escape' || !dragging) return
     key.preventDefault()
@@ -79,5 +82,6 @@ export function startAssetDrag(event, asset, { axis = 'y', preview } = {}) {
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', stop)
+  window.addEventListener('pointerdown', second, true)
   window.addEventListener('keydown', cancel, true)
 }

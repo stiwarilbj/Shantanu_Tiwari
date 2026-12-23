@@ -13,10 +13,6 @@ const ui = useUi()
 const mosaic = computed(() => studio.mosaic)
 const set = (field, label) => value => studio.changeMosaic(label, target => { target[field] = value }, field)
 const locks = computed(() => studio.lockedTiles.length)
-function lockChosen() {
-  studio.changeMosaic('Lock chosen tiles', () => {})
-  for (const key of studio.chosenTiles) if (!mosaic.value.locks[key]) studio.toggleLock(key)
-}
 </script>
 
 <template>
@@ -46,7 +42,7 @@ function lockChosen() {
     <div v-if="studio.chosenTiles.length" class="actions">
       <button type="button" class="chip-button" @click="studio.tilesToCanvas(studio.chosenTiles)"><Layers :size="15" aria-hidden="true" /> To canvas</button>
       <button type="button" class="chip-button" @click="ui.openExport({ target: 'cluster' })"><Download :size="15" aria-hidden="true" /> Export</button>
-      <button type="button" class="chip-button" @click="lockChosen"><Lock :size="15" aria-hidden="true" /> Lock</button>
+      <button type="button" class="chip-button" @click="studio.lockTiles(studio.chosenTiles)"><Lock :size="15" aria-hidden="true" /> Lock</button>
       <button type="button" class="chip-button" @click="studio.chosenTiles = []"><X :size="15" aria-hidden="true" /> Clear</button>
     </div>
   </div>

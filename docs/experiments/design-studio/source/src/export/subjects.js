@@ -1,9 +1,10 @@
 import { createCanvas, isAnimated, usesBackdrop } from '../engine/compositor.js'
-import { clone, createDesign, createLayer, isBackground, layerLabel, reframe } from '../engine/design.js'
+import { isBackground, layerLabel, patchDesign, reframe } from '../engine/design.js'
 import { TILE, artClip, clusterBacking, clusterBounds, drawMosaic, drawTile, mosaicSvg, parseKey, tileAt, tileSvg, mosaicBase, mosaicKeys } from '../engine/mosaic/tiles.js'
 import { n } from '../engine/paths.js'
 import { drawPatternTile, patternTileRatio, patternTileSvg } from '../engine/patterns.js'
 import { createCompositor } from '../engine/studio-engine.js'
+import { withTextRoom } from '../engine/text.js'
 import { capSize } from './raster.js'
 import { designSvg, isVector, pictureSvg, vectorKind } from './vector.js'
 
@@ -38,7 +39,8 @@ export function designSubject(design, name = design.name) {
 }
 
 /** One layer by itself on a clear background, trimmed to its own edges. */
-export function layerSubject(design, layer) {
+export function layerSubject(design, stored) {
+  const layer = withTextRoom(stored)
   const angle = (layer.rotation * Math.PI) / 180
   const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))]
   const box = layer.fill ? { x: 0, y: 0, w: design.width, h: design.height } : (() => {
@@ -137,11 +139,8 @@ export function patternSubject(pattern, name) {
 
 /** A tray patch is one layer without a design around it. */
 export function patchSubject(layer, name) {
-  const palette = layer.type === 'design' ? layer.design.palette : layer.palette ?? ['#1f3b4d', '#d9573f', '#f0a04b', '#7fb7a6', '#f6ead2']
-  const design = createDesign({ name, palette, seed: layer.seed ?? 'patch', width: layer.w, height: layer.h })
-  const placed = createLayer(layer.type, design, { ...clone(layer), x: layer.w / 2, y: layer.h / 2, rotation: 0, fill: false })
-  design.layers.push(placed)
-  return { ...layerSubject(design, placed), name }
+  const design = patchDesign(layer, name)
+  return { ...layerSubject(design, design.layers[0]), name }
 }
 
 /** Turn an export target, such as "layer:abc" or "tile:0,3", into a subject. */

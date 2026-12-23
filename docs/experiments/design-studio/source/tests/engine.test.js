@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { colorNames, contrast, curatedPalettes, extractPalette, finishColor, hexToOklch, makePalette, normalizeHex } from '../src/engine/color.js'
-import { createDesign, createLayer, readDesign, reframe, styleLayer } from '../src/engine/design.js'
+import { createDesign, createLayer, patchDesign, readDesign, reframe, styleLayer } from '../src/engine/design.js'
 import { adaptMosaic, clusterBounds, createMosaic, isConnected, mosaicKeys, mosaicSize, mosaicSvg, parseKey, tileAt, tileShapes, tileSvg } from '../src/engine/mosaic/tiles.js'
 import { patternKinds, patternTileSvg, createPattern } from '../src/engine/patterns.js'
 import { composeWallpaper, readPrompt } from '../src/engine/prompt.js'
 import { createSamples, outputSize } from '../src/engine/samples.js'
+import { layOutText, textHeight } from '../src/engine/text.js'
 import { decodeDesign, encodeDesign } from '../src/engine/share.js'
-import { alignBoxes, distributeBoxes, resizeBox, snapAngle, snapMove } from '../src/engine/snapping.js'
+import { alignBoxes, cropBox, distributeBoxes, resizeBox, snapAngle, snapMove, uncropBox } from '../src/engine/snapping.js'
 import { styles } from '../src/engine/styles/index.js'
 import { aseFile, cssVariables, jsonTokens, tailwindConfig } from '../src/export/palette-files.js'
 import { webBackground } from '../src/export/snippets.js'
@@ -235,4 +236,64 @@ test('patterns save as shapes and code needs no script', () => {
   const code = webBackground(createDesign({ palette: colors, seed: 'web' }), 12)
   assert.ok(code.includes('@keyframes') && code.includes('prefers-reduced-motion') && !code.includes('<script'))
   assert.equal(normalizeHex('ABC'), '#aabbcc')
+})
+
+const near = (box, wanted) => Object.entries(wanted).forEach(([key, value]) => assert.ok(Math.abs(box[key] - value) < 1e-6, `${key} is ${box[key]}, not ${value}`))
+
+test('cropping follows a turned layer, and removing the crop puts it back', () => {
+  const layer = { x: 500, y: 300, w: 400, h: 200, rotation: 0, crop: null }
+  const flat = cropBox(layer, { x: 300, y: 200, w: 100, h: 50 })
+  near(flat, { x: 350, y: 225, w: 100, h: 50 })
+  near(flat.crop, { x: 0, y: 0, w: 0.25, h: 0.25 })
+  // A quarter turn clockwise puts the layer's left end at the top.
+  const turned = cropBox({ ...layer, rotation: 90 }, { x: 450, y: 100, w: 100, h: 80 })
+  near(turned, { x: 500, y: 140, w: 80, h: 100 })
+  near(turned.crop, { x: 0, y: 0.25, w: 0.2, h: 0.5 })
+  for (const rotation of [0, 30, 90, -140]) {
+    const before = { ...layer, rotation }
+    const part = cropBox(before, { x: 470, y: 260, w: 90, h: 70 })
+    const again = cropBox({ ...before, ...part }, { x: 490, y: 280, w: 40, h: 30 })
+    near(uncropBox({ ...before, ...part, ...again }), { x: 500, y: 300, w: 400, h: 200 })
+  }
+  assert.equal(cropBox(layer, { x: 0, y: 0, w: 50, h: 50 }), null)
+})
+
+test('text wraps, breaks words that are too long, and needs room for every line', () => {
+  // Every character is 10 units wide here.
+  const ctx = { measureText: value => ({ width: [...value].length * 10 }) }
+  const text = { value: 'one two three', size: 20, weight: 500, font: 'josefin', spacing: 0, leading: 1.2 }
+  assert.deepEqual(layOutText(ctx, text, 80), ['one two', 'three'])
+  assert.deepEqual(layOutText(ctx, { ...text, value: 'a extraordinary day\nend' }, 60), ['a', 'extrao', 'rdinar', 'y day', 'end'])
+  assert.deepEqual(layOutText(ctx, { ...text, value: 'hi' }, 4), ['h', 'i'])
+  assert.deepEqual(layOutText(ctx, { ...text, value: '' }, 60), [''])
+  assert.equal(textHeight(text, 200, ctx), 28)
+  assert.ok(Math.abs(textHeight(text, 80, ctx) - (28 + 24)) < 1e-9)
+})
+
+test('a patch keeps its crop and proportions inside another design', () => {
+  const whole = createDesign({ palette: colors, width: 1600, height: 900, layers: [] })
+  whole.layers.push(styleLayer(whole, 'gradients'))
+  const layer = createLayer('design', whole, { design: whole, crop: { x: 0.5, y: 0, w: 0.25, h: 0.5 }, w: 400, h: 450 })
+  const patch = patchDesign(layer, 'Patch', { width: 1600, height: 900 })
+  const [placed] = patch.layers
+  assert.deepEqual(placed.crop, layer.crop)
+  assert.ok(placed.w >= 1600 && placed.h >= 900)
+  assert.ok(Math.abs(placed.w / placed.h - 400 / 450) < 1e-9)
+  // Another shape shows more or less of it, but never stretches it.
+  const [tall] = reframe(patch, 900, 1600).layers
+  assert.ok(tall.w >= 900 - 1e-6 && tall.h >= 1600 - 1e-6)
+  assert.ok(Math.abs(tall.w / tall.h - 400 / 450) < 1e-9)
+})
+
+test('designs nested several patches deep survive being saved', () => {
+  let design = createDesign({ palette: colors })
+  design.layers.push(styleLayer(design, 'gradients'))
+  for (let i = 0; i < 6; i++) {
+    const next = createDesign({ palette: colors })
+    next.layers.push(createLayer('design', next, { design, fill: true }))
+    design = next
+  }
+  let read = readDesign(JSON.parse(JSON.stringify(design)))
+  for (let i = 0; i < 6; i++) read = read.layers[0].design
+  assert.equal(read.layers[0].style, 'gradients')
 })

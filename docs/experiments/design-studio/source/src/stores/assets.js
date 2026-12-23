@@ -4,7 +4,7 @@ import { images } from '../engine/studio-engine.js'
 import { clone, readDesign, readPalette } from '../engine/design.js'
 import { newId } from '../engine/random.js'
 import { createSamples } from '../engine/samples.js'
-import { allItems, deleteItem, putItem, readState, writeState } from './database.js'
+import { allItems, deleteItem, putItem, readState, readWorkspace, writeState } from './database.js'
 
 /**
  * Everything the visitor keeps. Kinds are wallpaper, canvas, palette, patch, tile, and image.
@@ -13,16 +13,20 @@ import { allItems, deleteItem, putItem, readState, writeState } from './database
 export const useAssets = defineStore('assets', {
   state: () => ({ items: [], samples: createSamples(), sampleFavorites: [], ready: false, saves: true }),
   getters: {
-    ofKind: state => kind => state.items.filter(item => item.kind === kind),
+    ofKind: state => kind => state.items.filter(item => item.kind === kind && !item.hidden),
     wallpapers: state => [
       ...state.items.filter(item => item.kind === 'wallpaper').map(item => ({ id: item.id, design: item.design, favorite: item.favorite, sample: false, created: item.created, resolution: item.resolution })),
       ...state.samples.map(design => ({ id: design.id, design, favorite: state.sampleFavorites.includes(design.id), sample: true, created: 0 })),
     ],
+    /** Wallpapers in one gallery filter: all, mine, samples, or favorites. */
+    wallpapersIn() {
+      return filter => this.wallpapers.filter(item => ({ all: true, mine: !item.sample, samples: item.sample, favorites: item.favorite })[filter])
+    },
   },
   actions: {
     async load() {
       try {
-        const items = await allItems()
+        const items = await this.withoutLeftovers(await allItems())
         this.sampleFavorites = (await readState('sample-favorites')) ?? []
         for (const item of items) {
           if (item.kind !== 'image') continue
@@ -33,6 +37,16 @@ export const useAssets = defineStore('assets', {
         this.saves = false
       }
       this.ready = true
+    },
+    /** Drop pictures that were removed from the tray earlier, once no design needs them. */
+    async withoutLeftovers(items) {
+      if (!items.some(item => item.hidden)) return items
+      const designs = `${(await readWorkspace()).state}${JSON.stringify(items.filter(item => item.kind !== 'image'))}`
+      return items.filter(item => {
+        if (!item.hidden || designs.includes(item.id)) return true
+        deleteItem(item.id).catch(() => {})
+        return false
+      })
     },
     async keep(item) {
       try {
@@ -54,10 +68,13 @@ export const useAssets = defineStore('assets', {
       this.keep(item)
     },
     remove(id) {
+      // Designs and undo steps point to pictures by id, so a picture only leaves the tray for now.
+      if (this.items.find(item => item.id === id)?.kind === 'image') return this.change(id, { hidden: true })
       this.items = this.items.filter(item => item.id !== id)
       deleteItem(id).catch(() => {})
     },
     restore(item) {
+      if (this.items.some(entry => entry.id === item.id)) return this.change(item.id, { hidden: false })
       this.items = [item, ...this.items].sort((a, b) => b.created - a.created)
       this.keep(item)
     },

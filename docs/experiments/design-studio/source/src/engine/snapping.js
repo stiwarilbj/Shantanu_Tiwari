@@ -71,14 +71,14 @@ export function distributeBoxes(boxes, axis) {
 }
 
 /** Resize from a handle such as "se" or "w" while the opposite side stays put, even when rotated. */
-export function resizeBox(start, handle, dx, dy, keepShape, smallest = 12) {
+export function resizeBox(start, handle, dx, dy, keepShape, smallest = 12, shortest = smallest) {
   const a = (start.rotation * Math.PI) / 180
   const [c, s] = [Math.cos(a), Math.sin(a)]
   const local = [dx * c + dy * s, -dx * s + dy * c]
   const sx = handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0
   const sy = handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0
   let w = Math.max(smallest, start.w + local[0] * sx)
-  let h = Math.max(smallest, start.h + local[1] * sy)
+  let h = Math.max(shortest, start.h + local[1] * sy)
   if (keepShape) {
     const k = sx && sy ? Math.max(w / start.w, h / start.h) : sx ? w / start.w : h / start.h
     w = Math.max(smallest, start.w * k)
@@ -92,4 +92,41 @@ export function hitLayer(layer, x, y) {
   const a = (-layer.rotation * Math.PI) / 180
   const [dx, dy] = [x - layer.x, y - layer.y]
   return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= layer.w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= layer.h / 2
+}
+
+const wholeLayer = { x: 0, y: 0, w: 1, h: 1 }
+
+/**
+ * The part of a layer under a region, as changes to the layer. On a turned layer the piece keeps the
+ * layer's angle and is centered on the region. Returns null when they barely touch.
+ */
+export function cropBox(layer, region) {
+  const a = (layer.rotation * Math.PI) / 180
+  const [c, s] = [Math.cos(a), Math.sin(a)]
+  // Past 45 degrees the layer's width runs closer to down than across.
+  const [w, h] = Math.abs(s) > Math.SQRT1_2 ? [region.h, region.w] : [region.w, region.h]
+  const [dx, dy] = [region.x + region.w / 2 - layer.x, region.y + region.h / 2 - layer.y]
+  const [x, y] = [dx * c + dy * s, -dx * s + dy * c]
+  const [left, right] = [Math.max(x - w / 2, -layer.w / 2), Math.min(x + w / 2, layer.w / 2)]
+  const [top, bottom] = [Math.max(y - h / 2, -layer.h / 2), Math.min(y + h / 2, layer.h / 2)]
+  if (right - left < 4 || bottom - top < 4) return null
+  const old = layer.crop ?? wholeLayer
+  const middle = [(left + right) / 2, (top + bottom) / 2]
+  return {
+    crop: {
+      x: old.x + (left / layer.w + 0.5) * old.w, y: old.y + (top / layer.h + 0.5) * old.h,
+      w: ((right - left) / layer.w) * old.w, h: ((bottom - top) / layer.h) * old.h,
+    },
+    fill: false, w: right - left, h: bottom - top,
+    x: layer.x + middle[0] * c - middle[1] * s, y: layer.y + middle[0] * s + middle[1] * c,
+  }
+}
+
+/** Bring back everything a crop hid, at the same scale and place. */
+export function uncropBox(layer) {
+  const { crop } = layer
+  const a = (layer.rotation * Math.PI) / 180
+  const [w, h] = [layer.w / crop.w, layer.h / crop.h]
+  const [x, y] = [(0.5 - crop.x - crop.w / 2) * w, (0.5 - crop.y - crop.h / 2) * h]
+  return { crop: null, w, h, x: layer.x + x * Math.cos(a) - y * Math.sin(a), y: layer.y + x * Math.sin(a) + y * Math.cos(a) }
 }

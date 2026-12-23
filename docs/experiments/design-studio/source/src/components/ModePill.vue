@@ -107,11 +107,11 @@ li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowra
 li time { color: var(--ink-soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 li.undone { opacity: 0.55; }
 @container studio (width < 760px) { .top-zone { inset: 0.6rem 0.5rem auto; } }
-@container top-zone (width < 640px) {
+@container top-zone (width < 720px) {
   .mode-pill { gap: 0.35rem; }
   .modes button { padding-inline: 0.75rem; }
 }
-@container top-zone (width < 575px) {
+@container top-zone (width < 640px) {
   .mode-pill { gap: 0.15rem; }
   .mode-name { display: none; }
   .modes button { padding-inline: 0.7rem; }

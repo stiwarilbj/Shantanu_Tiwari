@@ -1,11 +1,12 @@
 import { finishColor } from '../engine/color.js'
-import { createCanvas, layOutText } from '../engine/compositor.js'
+import { createCanvas } from '../engine/compositor.js'
 import { fontFamily, reframe, textFonts } from '../engine/design.js'
 import { isNeutral } from '../engine/gl.js'
 import { artClip, mosaicSvg, tileSvg } from '../engine/mosaic/tiles.js'
 import { n } from '../engine/paths.js'
 import { patternSvg } from '../engine/patterns.js'
 import { maskPath } from '../engine/shapes.js'
+import { layOutText, withTextRoom } from '../engine/text.js'
 import { createCompositor } from '../engine/studio-engine.js'
 import { encode } from './raster.js'
 
@@ -84,7 +85,7 @@ const layerStyle = layer => [layer.opacity < 1 && `opacity:${n(layer.opacity)}`,
 export async function designSvg(design, { width, height, only, background = true }) {
   const framed = reframe(design, (design.height * width) / height, design.height)
   const { width: w, height: h, finishing } = framed
-  const layers = framed.layers.filter(layer => layer.visible && layer.opacity > 0 && (!only || only.includes(layer.id)))
+  const layers = framed.layers.filter(layer => layer.visible && layer.opacity > 0 && (!only || only.includes(layer.id))).map(withTextRoom)
   const compositor = createCompositor()
   const defs = []
   const body = []

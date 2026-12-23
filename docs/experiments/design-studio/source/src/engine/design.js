@@ -61,6 +61,9 @@ export function createDesign({ name = 'Untitled', seed = newSeed(), palette, wid
   }
 }
 
+/** Styles inside a wallpaper inside a patch, and so on. This only stops files built to nest forever. */
+const DEEPEST = 8
+
 const layerDefaults = {
   visible: true,
   locked: false,
@@ -131,6 +134,11 @@ export function reframe(design, width, height) {
     if (layer.fill) return { ...scaleLayer(layer, spread), x: width / 2, y: height / 2, w: width, h: height }
     const fit = Math.min(spread, (width * 0.94) / layer.w, (height * 0.94) / layer.h)
     const covers = layer.w >= design.width * 0.98 && layer.h >= design.height * 0.98
+    if (covers && layer.crop) {
+      // A cropped piece can't be redrawn wider or taller, so it covers the new frame at its own proportions.
+      const cover = Math.max(width / layer.w, height / layer.h)
+      return { ...scaleLayer(layer, cover), x: width / 2, y: height / 2, w: layer.w * cover, h: layer.h * cover }
+    }
     if (covers) return { ...scaleLayer(layer, spread), x: width / 2, y: height / 2, w: width, h: height }
     const w = layer.w * fit
     const h = layer.h * fit
@@ -141,6 +149,16 @@ export function reframe(design, width, height) {
     return { ...scaleLayer(layer, fit), x: inside(layer.x, w, design.width, width), y: inside(layer.y, h, design.height, height), w, h }
   })
   return { ...design, width, height, layers }
+}
+
+/** A patch as a design of its own. With a `frame`, the patch covers that size without being stretched. */
+export function patchDesign(layer, name, { width, height } = { width: layer.w, height: layer.h }) {
+  const palette = layer.type === 'design' ? layer.design.palette : layer.palette ?? ['#1f3b4d', '#d9573f', '#f0a04b', '#7fb7a6', '#f6ead2']
+  const design = createDesign({ name, palette, seed: layer.seed ?? 'patch', width, height })
+  const k = Math.max(width / layer.w, height / layer.h)
+  const placed = scaleLayer(clone(layer), k)
+  design.layers.push(createLayer(layer.type, design, { ...placed, x: width / 2, y: height / 2, w: layer.w * k, h: layer.h * k, rotation: 0, fill: false }))
+  return design
 }
 
 function scaleLayer(layer, k) {
@@ -251,7 +269,7 @@ function readSource(source, palette, depth) {
     case 'image':
       return typeof source.assetId === 'string' ? { ...base, assetId: text(source.assetId, 80) } : null
     case 'design': {
-      const design = depth < 3 ? readDesign(source.design, depth + 1) : null
+      const design = depth < DEEPEST ? readDesign(source.design, depth + 1) : null
       return design && { ...base, design }
     }
     case 'text': {
@@ -270,8 +288,8 @@ function readSource(source, palette, depth) {
       } }
     }
     case 'mix': {
-      const a = depth < 3 ? readSource(source.mix?.a, palette, depth + 1) : null
-      const b = depth < 3 ? readSource(source.mix?.b, palette, depth + 1) : null
+      const a = depth < DEEPEST ? readSource(source.mix?.a, palette, depth + 1) : null
+      const b = depth < DEEPEST ? readSource(source.mix?.b, palette, depth + 1) : null
       return a && b ? { ...base, mix: { ...readMixSettings(source.mix), a, b } } : null
     }
     default:

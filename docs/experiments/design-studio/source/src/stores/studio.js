@@ -8,10 +8,11 @@ import { createMosaic, isConnected, mosaicKeys, mosaicSize, tileAt, tilePosition
 import { composeWallpaper } from '../engine/prompt.js'
 import { newId, newSeed } from '../engine/random.js'
 import { workingSize } from '../engine/samples.js'
-import { alignBoxes, distributeBoxes } from '../engine/snapping.js'
+import { alignBoxes, cropBox, distributeBoxes, uncropBox } from '../engine/snapping.js'
 import { styleById } from '../engine/styles/index.js'
+import { editText } from '../engine/text.js'
 import { useAssets } from './assets.js'
-import { readState, writeState } from './database.js'
+import { readWorkspace, writeWorkspace } from './database.js'
 import { useUi } from './ui.js'
 
 const HISTORY_LIMIT = 80
@@ -29,6 +30,13 @@ function starterCanvas() {
   const design = createDesign({ name: 'My composition', seed: 'airmail-orbit-318', palette, ...workingSize(16 / 9), light: { x: 0.28, y: 0.16 } })
   design.layers.push(styleLayer(design, 'silky-fluid-flow'), styleLayer(design, 'floating-glass-orbs'))
   return design
+}
+
+/** What a design looks like, without the ids that change with every copy. */
+const contentOf = design => JSON.stringify(readDesign(design), (key, value) => (key === 'id' ? undefined : value))
+const lockTile = (mosaic, key) => {
+  const { seed, palette, weight, motif } = tileAt(mosaic, key)
+  mosaic.locks[key] = { seed, palette: [...palette], weight, ...(motif && { motif }) }
 }
 
 const snapshotOf = state => JSON.stringify({ mode: state.mode, docs: state.docs, draft: state.draft })
@@ -85,18 +93,23 @@ export const useStudio = defineStore('studio', {
       }
       this.saveSoon()
     },
-    goTo(step) {
+    /** `mode` is where to show the step, which is normally where it was made. */
+    goTo(step, mode = this.history[step]?.mode) {
       const entry = this.history[step]
       if (!entry) return
-      const { mode, docs, draft } = JSON.parse(entry.state)
+      const { docs, draft } = JSON.parse(entry.state)
       this.step = step
       this.mode = mode
       this.docs = docs
-      this.draft = draft
+      // Typing a prompt or picking a size isn't a step of its own, so moving through the steps leaves them alone.
+      const { prompt, aspect, resolution } = this.draft
+      this.draft = { ...draft, prompt, aspect, resolution }
       this.selected = this.selected.filter(id => this.design?.layers.some(layer => layer.id === id))
+      this.dropMissingTiles()
       this.saveSoon()
     },
-    undo() { if (this.canUndo) this.goTo(this.step - 1) },
+    /** Stay where the change was made, so you can see it being taken back. */
+    undo() { if (this.canUndo) this.goTo(this.step - 1, this.history[this.step].mode) },
     redo() { if (this.canRedo) this.goTo(this.step + 1) },
     change(label, edit, key) {
       if (!this.design) return
@@ -107,14 +120,17 @@ export const useStudio = defineStore('studio', {
       clearTimeout(this.saveTimer)
       this.saveTimer = setTimeout(() => this.save(), 500)
     },
-    save() {
+    save(leaving = false) {
+      // With no change waiting, there is nothing to rush out while the page closes.
+      if (leaving && !this.saveTimer) return
       clearTimeout(this.saveTimer)
-      writeState('workspace', snapshotOf(this)).catch(() => { useAssets().saves = false })
+      this.saveTimer = null
+      writeWorkspace(snapshotOf(this), leaving).catch(() => { useAssets().saves = false })
     },
     async restore() {
-      const saved = await readState('workspace').catch(() => null)
+      const { state, unsaved } = await readWorkspace().catch(() => ({}))
       try {
-        const { mode, docs, draft } = JSON.parse(saved)
+        const { mode, docs, draft } = JSON.parse(state)
         const mosaic = readDesign(docs.mosaic)
         const canvas = readDesign(docs.canvas)
         if (mosaic?.layers.some(layer => layer.type === 'mosaic')) this.docs.mosaic = mosaic
@@ -126,6 +142,7 @@ export const useStudio = defineStore('studio', {
         // Nothing saved yet, so keep the starting designs.
       }
       this.record('Start')
+      if (unsaved) this.save()
     },
 
     // ---- Modes ----------------------------------------------------------------------------
@@ -133,20 +150,34 @@ export const useStudio = defineStore('studio', {
       if (mode === this.mode) return
       this.mode = mode
       this.selected = []
-      useUi().tool = 'move'
-      useUi().zoom = 1
       this.saveSoon()
     },
     openDesign(design, mode = 'canvas', label = 'Open design') {
+      if (mode === 'wallpaper') this.keepWallpaper()
       this.docs[mode] = { ...clone(design), id: newId('design'), kind: mode }
       this.mode = mode
       this.selected = []
       this.record(label)
     },
     closeWallpaper() {
+      const kept = this.keepWallpaper()
       this.docs.wallpaper = null
       this.selected = []
       this.record('Back to gallery')
+      if (!kept) return
+      const { id } = this.history[this.step]
+      useUi().toast('Your edited wallpaper is saved under Yours', 'good', { label: 'Undo', run: () => {
+        useAssets().remove(kept.id)
+        if (this.history[this.step].id === id) this.undo()
+      } })
+    },
+    /** Save the open wallpaper to the gallery if it differs from everything already there. */
+    keepWallpaper() {
+      const design = this.docs.wallpaper
+      if (!design) return null
+      const content = contentOf(design)
+      if (useAssets().wallpapers.some(item => contentOf(item.design) === content)) return null
+      return useAssets().add('wallpaper', { design: { ...clone(design), id: newId('design') }, favorite: false, resolution: this.draft.resolution })
     },
 
     // ---- Mosaic ---------------------------------------------------------------------------
@@ -158,8 +189,12 @@ export const useStudio = defineStore('studio', {
       const { width, height } = mosaicSize(this.mosaic)
       const size = { width: width * POSTER_SCALE, height: height * POSTER_SCALE }
       if (design.width !== size.width || design.height !== size.height) Object.assign(design, reframe(design, size.width, size.height))
-      this.chosenTiles = this.chosenTiles.filter(tile => mosaicKeys(this.mosaic).includes(tile))
+      this.dropMissingTiles()
       this.record(label, key)
+    },
+    dropMissingTiles() {
+      const keys = mosaicKeys(this.mosaic)
+      this.chosenTiles = this.chosenTiles.filter(tile => keys.includes(tile))
     },
     regenerateMosaic() {
       this.changeMosaic('Regenerate mosaic', mosaic => {
@@ -176,11 +211,15 @@ export const useStudio = defineStore('studio', {
           mosaic.overrides[key] = { seed, ...(motif && { motif }), ...(palette.join() !== mosaic.palette.join() && { palette }) }
           delete mosaic.locks[key]
         } else {
-          const { seed, palette, weight, motif } = tileAt(mosaic, key)
-          mosaic.locks[key] = { seed, palette: [...palette], weight, ...(motif && { motif }) }
+          lockTile(mosaic, key)
         }
       })
       return !locked
+    },
+    lockTiles(keys) {
+      this.changeMosaic(keys.length > 1 ? `Lock ${keys.length} tiles` : 'Lock tile', mosaic => {
+        for (const key of keys) if (!mosaic.locks[key]) lockTile(mosaic, key)
+      })
     },
     rerollTile(key) {
       this.changeMosaic('Reroll tile', mosaic => {
@@ -191,8 +230,8 @@ export const useStudio = defineStore('studio', {
     },
     editTile(key, changes, label = 'Edit tile') {
       this.changeMosaic(label, mosaic => {
-        const { seed, palette, weight, motif } = tileAt(mosaic, key)
-        mosaic.locks[key] = { seed, palette: [...palette], weight, ...(motif && { motif }), ...changes }
+        lockTile(mosaic, key)
+        Object.assign(mosaic.locks[key], changes)
       })
     },
     chooseTile(key) {
@@ -221,13 +260,14 @@ export const useStudio = defineStore('studio', {
     generateWallpapers(count = 4) {
       const { prompt, seed, palette, harmony, pinned, aspect } = this.draft
       const ratio = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1 }[aspect]
-      const created = Array.from({ length: count }, (_, i) => {
+      const now = Date.now()
+      // The gallery shows the newest first, so the one that matches the seed exactly is made last.
+      for (let i = count - 1; i >= 0; i--) {
         const design = composeWallpaper({ prompt, seed: i ? `${seed}-${i + 1}` : seed, palette, harmony, pinned, ...workingSize(ratio) })
-        return useAssets().add('wallpaper', { design, favorite: false, created: Date.now() + (count - i), resolution: this.draft.resolution })
-      })
+        useAssets().add('wallpaper', { design, favorite: false, created: now - i, resolution: this.draft.resolution })
+      }
       this.draft.seed = newSeed()
       this.record('Create wallpapers')
-      return created
     },
 
     // ---- Layers ---------------------------------------------------------------------------
@@ -280,7 +320,9 @@ export const useStudio = defineStore('studio', {
     addText(value) {
       const { design } = this
       const text = { ...createText(value), size: Math.round(design.width * 0.07) }
-      this.addLayer(createLayer('text', design, { text, x: design.width / 2, y: design.height / 2, w: design.width * 0.7, h: text.size * 1.5 }))
+      const layer = createLayer('text', design, { text, x: design.width / 2, y: design.height / 2, w: design.width * 0.7, h: 0 })
+      editText(layer)
+      this.addLayer(layer)
     },
     /** Place a tile, wallpaper, patch, image, or whole canvas, centered on a point in design units. */
     place(asset, at) {
@@ -380,20 +422,20 @@ export const useStudio = defineStore('studio', {
     },
     cropLayer(region) {
       const { layer } = this
-      if (!layer || layer.type === 'text') return false
-      const old = layer.crop ?? { x: 0, y: 0, w: 1, h: 1 }
-      const left = Math.max(region.x, layer.x - layer.w / 2)
-      const top = Math.max(region.y, layer.y - layer.h / 2)
-      const right = Math.min(region.x + region.w, layer.x + layer.w / 2)
-      const bottom = Math.min(region.y + region.h, layer.y + layer.h / 2)
-      if (right - left < 4 || bottom - top < 4) return false
-      const within = { x: (left - layer.x) / layer.w + 0.5, y: (top - layer.y) / layer.h + 0.5, w: (right - left) / layer.w, h: (bottom - top) / layer.h }
-      Object.assign(layer, {
-        crop: { x: old.x + within.x * old.w, y: old.y + within.y * old.h, w: within.w * old.w, h: within.h * old.h },
-        fill: false, x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top,
-      })
+      const part = layer && layer.type !== 'text' && cropBox(layer, region)
+      if (!part) return false
+      Object.assign(layer, part)
       this.record('Crop layer')
       return true
+    },
+    uncropLayer() {
+      const { layer, design } = this
+      if (!layer?.crop) return
+      Object.assign(layer, uncropBox(layer))
+      const near = (a, b) => Math.abs(a - b) < 0.5
+      // A layer that filled the canvas before the crop goes back to filling it.
+      layer.fill = !layer.rotation && near(layer.w, design.width) && near(layer.h, design.height) && near(layer.x, design.width / 2) && near(layer.y, design.height / 2)
+      this.record('Remove crop')
     },
     slice(direction) {
       const { layer, design } = this

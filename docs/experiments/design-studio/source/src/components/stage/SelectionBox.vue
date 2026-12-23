@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
+import { clone } from '../../engine/design.js'
 import { resizeBox, snapAngle } from '../../engine/snapping.js'
+import { textHeight } from '../../engine/text.js'
+import { followPointer } from '../../pointer.js'
 import { useStudio } from '../../stores/studio.js'
 
 const props = defineProps({
@@ -8,36 +11,44 @@ const props = defineProps({
   scale: { type: Number, required: true }, toDesign: { type: Function, required: true },
 })
 const studio = useStudio()
-const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
+// Text is as tall as its lines, so it has no top and bottom handles.
+const handles = computed(() => (props.layer.type === 'text' ? ['nw', 'ne', 'e', 'se', 'sw', 'w'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']))
 // Pictures look wrong when squashed, so these keep their shape unless Shift is held.
 const keepsShape = computed(() => ['tile', 'image', 'design', 'mosaic'].includes(props.layer.type))
 const style = computed(() => ({
   left: `${(props.layer.x / props.design.width) * 100}%`, top: `${(props.layer.y / props.design.height) * 100}%`,
   width: `${(props.layer.w / props.design.width) * 100}%`, height: `${(props.layer.h / props.design.height) * 100}%`,
   transform: `translate(-50%, -50%) rotate(${props.layer.rotation}deg)`,
+  // On a small layer the handles move outward, which leaves room in the middle to grab the layer itself.
+  '--out-x': `${Math.min(0, (props.layer.w * props.scale - 44) / 2)}px`, '--out-y': `${Math.min(0, (props.layer.h * props.scale - 44) / 2)}px`,
 }))
 function follow(event, onMove, label) {
-  const target = event.currentTarget
-  target.setPointerCapture(event.pointerId)
+  const { layer } = props
+  const start = clone(layer)
   let moved = false
-  const move = next => { moved = true; onMove(props.toDesign(next.clientX, next.clientY), next) }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', () => {
-    target.removeEventListener('pointermove', move)
-    if (moved) studio.record(label)
-  }, { once: true })
+  followPointer(event, event.currentTarget, {
+    move(next) { moved = true; onMove(props.toDesign(next.clientX, next.clientY), next) },
+    end: () => { if (moved) studio.record(label) },
+    cancel: () => Object.assign(layer, start),
+  })
 }
 function resize(event, handle) {
   const { x, y, w, h, rotation, text } = props.layer
   const start = { x, y, w, h, rotation }
   const size = text?.size
+  const snug = text && h <= textHeight(text, w) * 1.02
   const from = props.toDesign(event.clientX, event.clientY)
   follow(event, (now, next) => {
     const corner = handle.length === 2
     const keep = keepsShape.value ? !next.shiftKey : next.shiftKey || (Boolean(text) && corner)
-    const box = resizeBox(start, handle, now.x - from.x, now.y - from.y, keep, 14 / props.scale)
+    const smallest = 14 / props.scale
+    const box = resizeBox(start, handle, now.x - from.x, now.y - from.y, keep, smallest, text && !corner ? textHeight(text, start.w) : smallest)
+    if (!text) return Object.assign(props.layer, box)
+    if (corner) props.layer.text.size = Math.max(6, size * (box.w / start.w))
     Object.assign(props.layer, box)
-    if (text && corner) props.layer.text.size = Math.max(6, size * (box.w / start.w))
+    // The words wrap again as the box narrows or widens, so the height follows them.
+    const needed = textHeight(props.layer.text, box.w)
+    if (snug || box.h < needed) props.layer.h = needed
   }, 'Resize layer')
 }
 function rotate(event) {
@@ -66,12 +77,12 @@ button::before { position: absolute; inset: -0.55rem; content: ""; }
 .handle { inline-size: 0.7rem; block-size: 0.7rem; margin: -0.35rem; border-radius: 50%; }
 .n, .s { inset-inline-start: 50%; inline-size: 1.3rem; margin-inline: -0.65rem; border-radius: 0.4rem; block-size: 0.45rem; margin-block: -0.225rem; cursor: ns-resize; }
 .e, .w { inset-block-start: 50%; block-size: 1.3rem; margin-block: -0.65rem; border-radius: 0.4rem; inline-size: 0.45rem; margin-inline: -0.225rem; cursor: ew-resize; }
-.n, .nw, .ne { top: 0; }
-.s, .sw, .se { bottom: 0; }
-.w, .nw, .sw { left: 0; }
-.e, .ne, .se { right: 0; }
+.n, .nw, .ne { top: var(--out-y); }
+.s, .sw, .se { bottom: var(--out-y); }
+.w, .nw, .sw { left: var(--out-x); }
+.e, .ne, .se { right: var(--out-x); }
 .nw, .se { cursor: nwse-resize; }
 .ne, .sw { cursor: nesw-resize; }
-.rotate { inset: -2.1rem auto auto calc(50% - 0.5rem); inline-size: 1rem; block-size: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px white, 0 2px 8px rgb(14 28 60 / 35%); cursor: grab; }
+.rotate { inset: calc(var(--out-y) - 2.1rem) auto auto calc(50% - 0.5rem); inline-size: 1rem; block-size: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px white, 0 2px 8px rgb(14 28 60 / 35%); cursor: grab; }
 .rotate::after { position: absolute; inset: 100% auto auto calc(50% - 0.75px); inline-size: 1.5px; block-size: 1.1rem; background: var(--accent); content: ""; pointer-events: none; }
 </style>

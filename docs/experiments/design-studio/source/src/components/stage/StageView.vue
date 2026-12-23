@@ -5,6 +5,8 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { LOOP_SECONDS } from '../../engine/motion.js'
 import { hitLayer, snapMove } from '../../engine/snapping.js'
 import { createCompositor, renderer } from '../../engine/studio-engine.js'
+import { editText, textHeight } from '../../engine/text.js'
+import { followPointer } from '../../pointer.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
 import LightOrb from './LightOrb.vue'
@@ -22,6 +24,7 @@ const before = ref(null)
 const ambient = ref(null)
 const failed = ref('')
 const pan = ref({ x: 0, y: 0 })
+const zoomed = computed(() => ui.zoom > 1.02)
 const region = ref(null)
 const settling = ref(false)
 let settleTimer
@@ -32,13 +35,12 @@ const beforeCompositor = createCompositor()
 
 const area = computed(() => {
   const side = open => (open && !ui.compact ? 332 : 24)
-  const short = rootHeight.value < 560
   const sheet = ui.compact && (ui.panels.tray || ui.panels.inspector)
   return {
     left: side(ui.panels.tray),
     right: side(ui.panels.inspector),
     top: ui.compact ? 72 : 88,
-    bottom: sheet ? Math.min(rootHeight.value * (ui.panels.tray ? 0.62 : 0.56), ui.panels.tray ? 480 : 448) + 24 : ui.panels.dock ? (short ? 140 : 190) : 72,
+    bottom: sheet ? Math.min(rootHeight.value * (ui.panels.tray ? 0.62 : 0.56), ui.panels.tray ? 480 : 448) + 24 : ui.panels.dock ? ui.dockHeight + 32 : 72,
   }
 })
 const box = computed(() => {
@@ -47,7 +49,12 @@ const box = computed(() => {
   const scale = Math.min(w / props.design.width, h / props.design.height) * ui.zoom
   const width = props.design.width * scale
   const height = props.design.height * scale
-  return { scale, width, height, left: area.value.left + (w - width) / 2 + pan.value.x, top: area.value.top + (h - height) / 2 + pan.value.y }
+  const center = { x: area.value.left + w / 2, y: area.value.top + h / 2 }
+  // Every edge can be brought into the clear area, and no further, so the artwork never gets lost.
+  const reach = zoomed.value ? { x: Math.max(0, (width - w) / 2) + 40, y: Math.max(0, (height - h) / 2) + 40 } : { x: 0, y: 0 }
+  const x = Math.min(reach.x, Math.max(-reach.x, pan.value.x))
+  const y = Math.min(reach.y, Math.max(-reach.y, pan.value.y))
+  return { scale, width, height, center, pan: { x, y }, left: center.x + x - width / 2, top: center.y + y - height / 2 }
 })
 const frameStyle = computed(() => ({ left: `${box.value.left}px`, top: `${box.value.top}px`, width: `${box.value.width}px`, height: `${box.value.height}px` }))
 const pixels = computed(() => {
@@ -119,6 +126,8 @@ onBeforeUnmount(() => {
   document.fonts.removeEventListener('loadingdone', fontsReady)
 })
 function fontsReady() {
+  // A new font can wrap words differently from the one that stood in for it.
+  for (const layer of props.design.layers) if (layer.type === 'text' && layer.h < textHeight(layer.text, layer.w)) editText(layer)
   compositor.clear()
   schedule()
 }
@@ -141,14 +150,10 @@ watch([earlier, pixels, before], () => {
   ctx.drawImage(picture, (before.value.width - picture.width) / 2, (before.value.height - picture.height) / 2)
 }, { flush: 'post' })
 function dragDivider(event) {
-  const target = event.currentTarget
-  target.setPointerCapture(event.pointerId)
-  const move = next => {
+  followPointer(event, event.currentTarget, { move(next) {
     const bounds = frame.value.getBoundingClientRect()
     ui.compare.at = Math.min(0.98, Math.max(0.02, (next.clientX - bounds.left) / bounds.width))
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', () => target.removeEventListener('pointermove', move), { once: true })
+  } })
 }
 
 // ---- Pointer work ----------------------------------------------------------------------------
@@ -159,10 +164,33 @@ function toDesign(clientX, clientY) {
 function wheel(event) {
   if (event.target.closest('[data-panel]')) return
   event.preventDefault()
-  if (event.ctrlKey || event.metaKey) ui.zoom = Math.min(6, Math.max(0.3, ui.zoom * Math.exp(-event.deltaY * 0.0045)))
-  else if (ui.zoom > 1.02) pan.value = { x: pan.value.x - event.deltaX, y: pan.value.y - event.deltaY }
+  const spot = { x: event.clientX, y: event.clientY }
+  if (event.ctrlKey || event.metaKey) zoomAt(ui.zoom * Math.exp(-event.deltaY * 0.0045), spot)
+  else if (zoomed.value) panBy(-event.deltaX, -event.deltaY)
 }
-watch(() => ui.zoom, zoom => { if (zoom <= 1) pan.value = { x: 0, y: 0 } })
+function panBy(x, y) {
+  pan.value = { x: box.value.pan.x + x, y: box.value.pan.y + y }
+  pan.value = box.value.pan
+}
+let aiming = false
+/** Zoom so the artwork under `from` ends up under `to`, which is the same spot unless two fingers moved. */
+function zoomAt(zoom, from, to = from) {
+  const next = Math.min(6, Math.max(0.3, zoom))
+  const k = next / ui.zoom
+  const bounds = root.value.getBoundingClientRect()
+  const { center, pan: now } = box.value
+  const middle = { x: bounds.left + center.x, y: bounds.top + center.y }
+  aiming = true
+  ui.zoom = next
+  aiming = false
+  pan.value = { x: to.x - middle.x - (from.x - middle.x - now.x) * k, y: to.y - middle.y - (from.y - middle.y - now.y) * k }
+  pan.value = box.value.pan
+}
+// The zoom buttons keep the middle of the view where it is.
+watch(() => ui.zoom, (zoom, old) => {
+  if (aiming) return
+  pan.value = zoom > 1.02 ? { x: (pan.value.x * zoom) / old, y: (pan.value.y * zoom) / old } : { x: 0, y: 0 }
+}, { flush: 'sync' })
 watch(() => [area.value.left, area.value.right, area.value.bottom, props.design.id, props.design.width, props.design.height], () => {
   settling.value = true
   clearTimeout(settleTimer)
@@ -175,24 +203,34 @@ function hover(event) {
   pointer.ty = ((event.clientY - bounds.top) / bounds.height) * 2 - 1
 }
 
-const pinch = new Map()
+const touches = new Map()
+/** Two fingers always zoom and move the view, whatever is under them. */
+function countTouch(event) {
+  if (event.pointerType !== 'touch') return
+  if (event.isPrimary) touches.clear()
+  touches.set(event.pointerId, event)
+  if (touches.size < 2) return
+  event.stopPropagation()
+  if (touches.size === 2) startPinch()
+}
 function press(event) {
-  if (event.pointerType === 'touch') {
-    pinch.set(event.pointerId, event)
-    if (pinch.size === 2) return startPinch()
-  }
   if (event.button !== 0) return
   const start = toDesign(event.clientX, event.clientY)
   if (ui.tool === 'cut') return drawRegion(event, start)
-  if (!props.editable) return
+  // Poster tiles are buttons with their own clicks and drags.
+  if (!props.editable) return event.target.closest('button') ? undefined : moveView(event)
   const hit = [...props.design.layers].reverse().find(layer => layer.visible && !layer.locked && hitLayer(layer, start.x, start.y))
   const extend = event.shiftKey || event.metaKey || event.ctrlKey
-  if (!hit) return studio.select(null)
+  if (!hit) {
+    studio.select(null)
+    return moveView(event)
+  }
   if (extend || !studio.selected.includes(hit.id)) studio.select(hit.id, extend)
   const layers = studio.selectedLayers.filter(layer => !layer.fill && !layer.locked)
-  if (!layers.length || !studio.selected.includes(hit.id)) return
+  // A layer that fills the canvas can't be dragged, so dragging it moves the view.
+  if (!layers.some(layer => layer.id === hit.id)) return moveView(event)
   const origins = layers.map(layer => ({ layer, x: layer.x, y: layer.y }))
-  const lead = origins.find(({ layer }) => layer.id === hit.id) ?? origins[0]
+  const lead = origins.find(({ layer }) => layer.id === hit.id)
   const others = props.design.layers.filter(layer => layer.visible && !layer.fill && !studio.selected.includes(layer.id))
   let moved = false
   track(event, (now, next) => {
@@ -212,36 +250,51 @@ function press(event) {
   }, () => {
     ui.guides = []
     if (moved) studio.record(layers.length > 1 ? 'Move layers' : 'Move layer')
+  }, () => {
+    ui.guides = []
+    for (const { layer, x, y } of origins) Object.assign(layer, { x, y })
   })
 }
-function track(event, onMove, onEnd) {
-  const target = root.value
-  target.setPointerCapture(event.pointerId)
-  const move = next => { if (next.pointerId === event.pointerId) onMove(toDesign(next.clientX, next.clientY), next) }
-  const end = () => {
-    target.removeEventListener('pointermove', move)
-    onEnd?.()
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', end, { once: true })
+function track(event, onMove, end, cancel) {
+  followPointer(event, root.value, { move: next => onMove(toDesign(next.clientX, next.clientY), next), end, cancel })
+}
+function moveView(event) {
+  if (!zoomed.value) return
+  let last = event
+  followPointer(event, root.value, { move(next) {
+    panBy(next.clientX - last.clientX, next.clientY - last.clientY)
+    last = next
+  } })
 }
 function startPinch() {
-  const spread = () => { const [a, b] = [...pinch.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) }
-  const first = spread()
-  const zoom = ui.zoom
-  const move = next => {
-    if (!pinch.has(next.pointerId)) return
-    pinch.set(next.pointerId, next)
-    if (pinch.size === 2) ui.zoom = Math.min(6, Math.max(0.3, (zoom * spread()) / first))
+  const fingers = () => {
+    const [a, b] = [...touches.values()]
+    return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, spread: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) }
   }
-  const end = () => { if (pinch.size < 2) window.removeEventListener('pointermove', move) }
+  let last = fingers()
+  const move = next => {
+    if (touches.size !== 2 || !touches.has(next.pointerId)) return
+    touches.set(next.pointerId, next)
+    const now = fingers()
+    zoomAt((ui.zoom * now.spread) / last.spread, last, now)
+    last = now
+  }
+  const end = () => {
+    if (touches.size > 1) return
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', end)
+    window.removeEventListener('pointercancel', end)
+  }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', end)
+  window.addEventListener('pointercancel', end)
 }
-function release(event) { pinch.delete(event.pointerId) }
+// A pinch can start after the first finger has already moved.
+function followTouch(event) { if (touches.has(event.pointerId)) touches.set(event.pointerId, event) }
+function release(event) { touches.delete(event.pointerId) }
 
 function drawRegion(event, start) {
-  region.value = null
+  const previous = region.value
   const { width, height } = props.design
   const inside = point => ({ x: Math.min(width, Math.max(0, point.x)), y: Math.min(height, Math.max(0, point.y)) })
   const from = inside(start)
@@ -249,12 +302,13 @@ function drawRegion(event, start) {
     const to = inside(now)
     region.value = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y), done: false }
   }, () => {
-    if (!region.value) return
-    if (region.value.w * box.value.scale < 12 || region.value.h * box.value.scale < 12) region.value = null
+    const { w, h } = region.value ?? { w: 0, h: 0 }
+    // A click or a sliver isn't a new box, so the last one stays.
+    if (w * box.value.scale < 12 || h * box.value.scale < 12) region.value = previous
     else region.value.done = true
-  })
+  }, () => { region.value = previous })
 }
-watch(() => ui.tool, tool => {
+watch([() => ui.tool, () => props.design.width, () => props.design.height], ([tool]) => {
   // A ready-made region means the tool also works from the keyboard.
   region.value = tool === 'cut'
     ? { x: props.design.width * 0.3, y: props.design.height * 0.3, w: props.design.width * 0.4, h: props.design.height * 0.4, done: true }
@@ -296,7 +350,7 @@ defineExpose({ toDesign, frame })
 <template>
   <div
     ref="root" class="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag }" data-drop="stage"
-    @pointerdown="press" @pointermove="hover" @pointerup="release" @pointercancel="release">
+    @pointerdown.capture="countTouch" @pointerdown="press" @pointermove="hover" @pointermove.capture="followTouch" @pointerup.capture="release" @pointercancel.capture="release">
     <canvas ref="ambient" class="ambient" width="32" height="20" aria-hidden="true" />
     <div ref="frame" class="frame" :class="{ settling, transparent: !design.background }" :style="frameStyle">
       <canvas ref="main" class="picture" role="img" :aria-label="label" />

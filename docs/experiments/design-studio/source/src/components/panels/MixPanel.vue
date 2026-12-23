@@ -2,7 +2,7 @@
 import { useEventListener } from '@vueuse/core'
 import { ArrowLeftRight, Blend, Sparkles } from 'lucide-vue-next'
 import { computed, reactive, ref } from 'vue'
-import { clone, defaultMix, styleLayer } from '../../engine/design.js'
+import { clone, defaultMix, patchDesign, styleLayer } from '../../engine/design.js'
 import { composeWallpaper } from '../../engine/prompt.js'
 import { newSeed } from '../../engine/random.js'
 import { useStudio } from '../../stores/studio.js'
@@ -17,9 +17,7 @@ const tray = useTray()
 const slots = reactive({ a: { words: '', source: null }, b: { words: '', source: null } })
 const settings = reactive({ ...defaultMix })
 const choosing = ref('a')
-const choices = computed(() => [
-  ...tray.value.filter(section => ['tiles', 'wallpapers', 'canvases', 'images'].includes(section.id)).flatMap(section => section.items),
-])
+const choices = computed(() => tray.value.filter(section => section.id !== 'palettes').flatMap(section => section.items))
 const ready = computed(() => slots.a.source && slots.b.source)
 const ratio = computed(() => studio.design.width / studio.design.height)
 const preview = computed(() => ready.value && { type: 'mix', seed: studio.design.seed, mix: { ...settings, a: slots.a.source, b: slots.b.source } })
@@ -29,7 +27,8 @@ function toSource(asset) {
   if (asset.kind === 'style') return styleLayer(studio.design, asset.id)
   if (asset.kind === 'tile') return { type: 'tile', tile: clone(asset.tile), name: asset.name }
   if (asset.kind === 'image') return { type: 'image', assetId: asset.id, name: asset.name }
-  if (asset.kind === 'patch') return clone(asset.layer)
+  // As a design of its own, a patch keeps its crop, shape, and proportions inside the mix.
+  if (asset.kind === 'patch') return { type: 'design', design: patchDesign(asset.layer, asset.name, studio.design), name: asset.name }
   if (asset.design) return { type: 'design', design: clone(asset.design), name: asset.name ?? asset.design.name }
   return null
 }
@@ -77,6 +76,7 @@ useEventListener(window, 'mix-drop', event => put(event.detail.slot, event.detai
         <button v-for="item in choices" :key="item.id" type="button" :aria-label="`Use ${item.name}`" :title="item.name" @click="put(choosing, item)">
           <Thumb v-if="item.kind === 'tile'" :tile="item.tile" :size="96" />
           <Thumb v-else-if="item.kind === 'image'" :source="{ type: 'image', assetId: item.id }" :size="96" />
+          <Thumb v-else-if="item.kind === 'patch'" :source="item.layer" :ratio="item.layer.w / item.layer.h" :size="140" />
           <Thumb v-else :design="item.design" :size="140" />
         </button>
       </div>
@@ -97,7 +97,7 @@ useEventListener(window, 'mix-drop', event => put(event.detail.slot, event.detai
 .picture :deep(canvas) { object-fit: cover; }
 .prompt { position: relative; display: flex; }
 .prompt input { inline-size: 100%; padding: 0.5rem 2.1rem 0.5rem 0.65rem; font-size: 0.8125rem !important; }
-.prompt button { position: absolute; inset: 0.1rem 0.1rem auto auto; }
+.prompt button { position: absolute; inset: 0 0.1rem 0 auto; margin-block: auto; }
 .choices { display: flex; gap: 0.4rem; margin-inline: -0.3rem; padding: 0.3rem; overflow: auto hidden; scrollbar-width: thin; }
 .choices button { flex: none; inline-size: 3.4rem; block-size: 3.4rem; padding: 0; border: 0; border-radius: 0.8rem; background: none; overflow: clip; cursor: pointer; }
 .choices :deep(canvas) { object-fit: cover; }

@@ -92,7 +92,7 @@ const picture = layer => (['style', 'pattern'].includes(layer.type) && !thumbSou
 .file { position: relative; }
 .file input, .file select { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 2.5px solid var(--accent); outline-offset: 1px; }
-.layers { display: grid; gap: 0.2rem; margin: 0; padding: 0; list-style: none; }
+.layers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; margin: 0; padding: 0; list-style: none; }
 .layer { position: relative; display: flex; align-items: center; gap: 0.1rem; padding: 0.3rem; border-radius: 0.95rem; cursor: grab; touch-action: pan-y; }
 .layer:hover { background: rgb(255 255 255 / 45%); }
 .layer.on { background: white; box-shadow: 0 2px 10px rgb(24 52 104 / 12%); }

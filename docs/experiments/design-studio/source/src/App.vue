@@ -31,9 +31,11 @@ const stage = ref(null)
 const exportUsed = ref(false)
 const hiddenNotes = ref([])
 
-const { width } = useElementSize(() => document.getElementById('app'))
-watch(width, now => {
+const { width, height } = useElementSize(() => document.getElementById('app'))
+watch(width, (now, before) => {
   if (!now) return
+  // On a short screen the open dock would leave almost no room for the artwork, so it waits behind its button.
+  if (!before && height.value < 600) ui.panels.dock = false
   const { compact, narrow } = ui
   ui.compact = now < 760
   ui.narrow = now < 1080
@@ -48,9 +50,11 @@ const room = computed(() => ({
   '--right-button': buttonRoom(ui.panels.inspector, ui.panels.tray),
   '--left': ui.panels.tray && !ui.compact ? '19.5rem' : '0rem',
   '--right': ui.panels.inspector && !ui.compact ? '20rem' : '0rem',
-  '--dock-lift': ui.panels.dock ? '8.4rem' : '0rem',
+  '--dock-lift': ui.panels.dock ? `${ui.dockHeight - 36}px` : '0rem',
 }))
-const editable = computed(() => studio.mode !== 'mosaic' || ui.tab.mosaic !== 'mosaic')
+// Poster tiles are buttons, except while the Layers panel is open and the layers above them can be moved.
+const editable = computed(() => studio.mode !== 'mosaic' || (ui.panels.inspector && ui.tab.mosaic === 'layers'))
+const modal = computed(() => Boolean(ui.exporting || ui.tileOpen || ui.wallpaperOpen))
 const stageLabel = computed(() => `${studio.design?.name}, ${studio.design?.layers.filter(layer => layer.visible).length} layers`)
 const notes = computed(() => [
   !renderer.available && ['webgl', 'This browser can’t run WebGL 2, so styles like glass and aurora stay blank. Mosaic tiles, patterns, text, and palettes still work.'],
@@ -59,7 +63,10 @@ const notes = computed(() => [
 
 setStage((x, y) => stage.value?.toDesign(x, y))
 watch(() => ui.exporting, open => { if (open) exportUsed.value = true })
-watch([() => studio.mode, () => studio.design?.id], () => { ui.compare.on = false; ui.guides = [] })
+watch([() => studio.mode, () => studio.design?.id], () => {
+  ui.compare.on = false
+  Object.assign(ui, { guides: [], tool: 'move', zoom: 1, choosingTiles: false })
+})
 
 /** A shared link carries the whole design in its hash. */
 function openLink() {
@@ -78,7 +85,7 @@ onMounted(async () => {
   openLink()
 })
 useEventListener(window, 'hashchange', openLink)
-useEventListener(window, 'pagehide', () => { if (ready.value) studio.save() })
+useEventListener(window, 'pagehide', () => { if (ready.value) studio.save(true) })
 
 useEventListener(window, 'dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault() })
 useEventListener(window, 'drop', event => {
@@ -93,7 +100,7 @@ useEventListener(window, 'paste', event => {
 })
 
 useEventListener(window, 'keydown', event => {
-  if (event.defaultPrevented || !ready.value || event.target.closest?.('input:not([type="checkbox"], [type="radio"]), textarea, select, dialog, [data-site-navbar]')) return
+  if (event.defaultPrevented || !ready.value || event.target.closest?.('input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, dialog, [data-site-navbar]')) return
   const command = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
   const done = run => { event.preventDefault(); run() }
@@ -105,12 +112,12 @@ useEventListener(window, 'keydown', event => {
     if (studio.selected.length) return done(() => studio.select(null))
     return
   }
-  if (studio.context === 'gallery' || !studio.selected.length) return
+  if (studio.context === 'gallery' || !studio.selected.length || event.target.closest?.('select')) return
   if (command && key === 'd') return done(() => studio.duplicate())
   if (event.key === 'Delete' || event.key === 'Backspace') return done(() => studio.removeSelected())
   if (key === ']' || key === '[') return done(() => studio.moveLayer(studio.selected.at(-1), key === ']' ? 1 : -1))
   const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
-  if (by && !command && !event.target.closest?.('[role="slider"], [type="radio"]')) {
+  if (by && !command && !event.target.closest?.('[role="slider"], [type="radio"], [type="range"]')) {
     const layers = studio.selectedLayers.filter(layer => !layer.fill && !layer.locked)
     if (!layers.length) return
     done(() => {
@@ -147,7 +154,7 @@ useEventListener(window, 'keydown', event => {
         <ExportStudio v-if="exportUsed" />
         <DragGhost v-if="ui.drag" />
       </template>
-      <Toasts />
+      <Toasts :active="!modal" />
     </div>
   </MotionConfig>
 </template>

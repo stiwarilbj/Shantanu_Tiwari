@@ -1,4 +1,5 @@
 <script setup>
+import { followPointer } from '../../pointer.js'
 import { useStudio } from '../../stores/studio.js'
 
 const props = defineProps({ design: { type: Object, required: true }, toDesign: { type: Function, required: true } })
@@ -6,19 +7,17 @@ const studio = useStudio()
 const colorOf = node => node.color ?? props.design.palette[node.index % props.design.palette.length]
 const limit = value => Math.min(1, Math.max(0, value))
 function drag(event, node) {
-  const target = event.currentTarget
-  target.setPointerCapture(event.pointerId)
+  const start = { ...node }
   let moved = false
-  const move = next => {
-    moved = true
-    const at = props.toDesign(next.clientX, next.clientY)
-    Object.assign(node, { x: limit(at.x / props.design.width), y: limit(at.y / props.design.height) })
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', () => {
-    target.removeEventListener('pointermove', move)
-    if (moved) studio.record('Move color node')
-  }, { once: true })
+  followPointer(event, event.currentTarget, {
+    move(next) {
+      moved = true
+      const at = props.toDesign(next.clientX, next.clientY)
+      Object.assign(node, { x: limit(at.x / props.design.width), y: limit(at.y / props.design.height) })
+    },
+    end: () => { if (moved) studio.record('Move color node') },
+    cancel: () => Object.assign(node, start),
+  })
 }
 function nudge(event, node) {
   const step = event.shiftKey ? 0.08 : 0.02

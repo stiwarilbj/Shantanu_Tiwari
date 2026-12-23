@@ -1,4 +1,5 @@
 <script setup>
+import { followPointer } from '../../pointer.js'
 import { useStudio } from '../../stores/studio.js'
 
 const props = defineProps({ design: { type: Object, required: true }, toDesign: { type: Function, required: true } })
@@ -6,19 +7,17 @@ const studio = useStudio()
 const limit = value => Math.min(1.08, Math.max(-0.08, value))
 const place = (x, y) => Object.assign(props.design.light, { x: limit(x), y: limit(y), on: true })
 function drag(event) {
-  const target = event.currentTarget
-  target.setPointerCapture(event.pointerId)
+  const start = { ...props.design.light }
   let moved = false
-  const move = next => {
-    moved = true
-    const at = props.toDesign(next.clientX, next.clientY)
-    place(at.x / props.design.width, at.y / props.design.height)
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('lostpointercapture', () => {
-    target.removeEventListener('pointermove', move)
-    if (moved) studio.record('Move light')
-  }, { once: true })
+  followPointer(event, event.currentTarget, {
+    move(next) {
+      moved = true
+      const at = props.toDesign(next.clientX, next.clientY)
+      place(at.x / props.design.width, at.y / props.design.height)
+    },
+    end: () => { if (moved) studio.record('Move light') },
+    cancel: () => Object.assign(props.design.light, start),
+  })
 }
 function nudge(event) {
   const step = event.shiftKey ? 0.08 : 0.02

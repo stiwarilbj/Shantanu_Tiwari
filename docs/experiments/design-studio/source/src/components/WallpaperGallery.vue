@@ -17,7 +17,6 @@ const assets = useAssets()
 const ui = useUi()
 const wall = ref(null)
 const scroller = ref(null)
-const filter = ref('all')
 const making = ref(false)
 const { width } = useElementSize(wall)
 const reading = computed(() => readPrompt(studio.draft.prompt))
@@ -27,11 +26,8 @@ const roomStyle = computed(() => {
   const [a, b, c, d] = room.value
   return { '--a': a, '--b': b, '--c': c, '--d': d ?? a }
 })
-const filters = computed(() => [
-  ['all', 'All', assets.wallpapers.length], ['mine', 'Yours', assets.wallpapers.filter(item => !item.sample).length],
-  ['samples', 'Samples', assets.samples.length], ['favorites', 'Favorites', assets.wallpapers.filter(item => item.favorite).length],
-])
-const shown = computed(() => assets.wallpapers.filter(item => ({ all: true, mine: !item.sample, samples: item.sample, favorites: item.favorite })[filter.value]))
+const filters = computed(() => [['all', 'All'], ['mine', 'Yours'], ['samples', 'Samples'], ['favorites', 'Favorites']].map(([id, name]) => [id, name, assets.wallpapersIn(id).length]))
+const shown = computed(() => assets.wallpapersIn(ui.wallpaperFilter))
 
 const GAP = 18
 const CAPTION = 34
@@ -56,7 +52,7 @@ function create() {
   // Let the button show its state before the shaders start.
   requestAnimationFrame(() => setTimeout(() => {
     studio.generateWallpapers(4)
-    if (filter.value !== 'mine') filter.value = 'all'
+    if (ui.wallpaperFilter !== 'mine') ui.wallpaperFilter = 'all'
     scroller.value?.scrollTo({ top: 0, behavior: 'smooth' })
     making.value = false
   }))
@@ -84,10 +80,10 @@ function create() {
     </form>
 
     <div class="filters" role="group" aria-label="Filter wallpapers">
-      <button v-for="[id, name, count] in filters" :key="id" type="button" class="chip-button" :aria-pressed="filter === id" @click="filter = id">{{ name }} <span>{{ count }}</span></button>
+      <button v-for="[id, name, count] in filters" :key="id" type="button" class="chip-button" :aria-pressed="ui.wallpaperFilter === id" @click="ui.wallpaperFilter = id">{{ name }} <span>{{ count }}</span></button>
     </div>
 
-    <p v-if="!shown.length" class="empty glass">{{ filter === 'favorites' ? 'Select the heart on a wallpaper and it stays here and in your tray.' : 'Nothing here yet. Describe a wallpaper above and select Create.' }}</p>
+    <p v-if="!shown.length" class="empty glass">{{ ui.wallpaperFilter === 'favorites' ? 'Select the heart on a wallpaper and it stays here and in your tray.' : 'Nothing here yet. Describe a wallpaper above and select Create.' }}</p>
     <ul ref="wall" class="wall" :style="{ height: `${layout.height}px` }" aria-label="Wallpapers">
       <motion.li
         v-for="{ item, spot } in layout.cards" :key="item.id" class="card" :initial="{ ...spot, opacity: 0, scale: 0.92 }" :animate="{ ...spot, opacity: width ? 1 : 0, scale: 1 }"
@@ -110,12 +106,12 @@ function create() {
     radial-gradient(ellipse 60% 55% at 8% 4%, color-mix(in oklab, var(--b) 70%, white), transparent 70%), radial-gradient(ellipse 55% 60% at 96% 12%, color-mix(in oklab, var(--c) 65%, white), transparent 70%),
     radial-gradient(ellipse 65% 60% at 84% 104%, color-mix(in oklab, var(--a) 55%, white), transparent 72%), radial-gradient(ellipse 60% 55% at 10% 100%, color-mix(in oklab, var(--d) 60%, white), transparent 72%);
 }
-.prompt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: grid; gap: 0.6rem; inline-size: min(48rem, 100%); padding: 0.7rem; border-radius: 1.75rem; background: rgb(247 250 255 / 78%); }
+.prompt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; inline-size: min(48rem, 100%); padding: 0.7rem; border-radius: 1.75rem; background: rgb(247 250 255 / 78%); }
 .prompt { display: flex; gap: 0.5rem; }
 .prompt input { flex: 1; padding: 0.65rem 1.1rem; border-radius: 1.25rem; font-size: 1rem; }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; padding-inline-start: 0.2rem; }
-.choices p { flex: 1 1 14rem; min-block-size: 1.2em; }
-.choices b { margin-inline-end: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 1rem; background: white; color: var(--ink); font-weight: 550; }
+.choices p { flex: 1 1 14rem; min-inline-size: 0; min-block-size: 1.2em; }
+.choices b { display: inline-block; margin: 0.1rem 0.3rem 0.1rem 0; padding: 0.1rem 0.5rem; border-radius: 1rem; background: white; color: var(--ink); font-weight: 550; }
 .filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
 .filters span { opacity: 0.65; font-variant-numeric: tabular-nums; }
 .wall { position: relative; flex: none; inline-size: min(82rem, 100%); margin: 0; padding: 0; list-style: none; }
@@ -133,6 +129,5 @@ function create() {
   .gallery { padding: 4.5rem 0.75rem calc(var(--dock-lift) + 4rem); }
   .prompt-bar { position: relative; }
   .choices p { flex-basis: 100%; }
-  .segments { flex-wrap: nowrap; }
 }
 </style>

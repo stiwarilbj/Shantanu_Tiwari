@@ -39,7 +39,11 @@ function press(event, item) {
 function remove(item) {
   if (item.lock) studio.toggleLock(item.lock)
   else if (item.kind === 'wallpaper') assets.toggleFavorite(item.id)
-  else assets.remove(item.id)
+  else {
+    const gone = assets.items.find(entry => entry.id === item.id)
+    assets.remove(gone.id)
+    ui.toast(`${gone.name} removed`, 'good', { label: 'Undo', run: () => assets.restore(gone) })
+  }
 }
 function save() {
   const design = clone(studio.design)

@@ -78,7 +78,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <template>
   <ModalShell :open="open" label="Export Studio" @close="close">
-    <motion.div class="export glass" :initial="{ y: 30, scale: 0.97 }" :animate="{ y: 0, scale: 1 }" :exit="{ y: 14, scale: 0.98 }" :transition="{ type: 'spring', stiffness: 360, damping: 32 }">
+    <motion.div class="export glass" :initial="{ y: 30, scale: 0.97 }" :animate="{ y: 0, scale: 1 }" :exit="{ y: 14, scale: 0.98, transition: { duration: 0.18 } }" :transition="{ type: 'spring', stiffness: 360, damping: 32 }">
       <div class="preview">
         <canvas ref="preview" :class="{ checker: subject.alwaysClear || clear || subject.shaped }" role="img" :aria-label="`Preview of ${subject.name}`" />
       </div>
@@ -106,7 +106,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <style scoped>
 .export { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(24rem, 1fr); inline-size: min(68rem, 100%); block-size: min(44rem, 100%); border-radius: 2rem; background: var(--glass-solid); overflow: clip; }
-.preview { display: grid; place-items: center; min-block-size: 0; padding: clamp(1rem, 4vmin, 2.5rem); background: radial-gradient(ellipse at 50% 40%, white, #dfe7f3); }
+.preview { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-block-size: 0; padding: clamp(1rem, 4vmin, 2.5rem); background: radial-gradient(ellipse at 50% 40%, white, #dfe7f3); }
 .preview canvas { max-inline-size: 100%; max-block-size: 100%; min-block-size: 0; border-radius: 0.6rem; box-shadow: 0 26px 60px -20px rgb(14 30 70 / 45%); }
 .preview canvas.checker { box-shadow: 0 0 0 1px rgb(24 52 104 / 8%); }
 .side { display: flex; flex-direction: column; gap: 0.9rem; min-block-size: 0; min-inline-size: 0; padding: 1.4rem 0.6rem 0.6rem 1.4rem; }
