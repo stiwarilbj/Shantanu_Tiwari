@@ -10,6 +10,14 @@ const projectPreviews = new Map([
       "Use charts to track changes and compare runs side by side.",
     ].join(" "),
   }],
+  ["design-studio", {
+    description: "Make mosaics, wallpapers, and layered art you can download",
+    details: [
+      "Lock your favorite mosaic tiles while the rest change, or describe a wallpaper in a few words.",
+      "Layer 40 styles such as glass, clouds, and neon on a canvas, then drag the light to see them react.",
+      "Save images, looping videos, colors, or a full style pack.",
+    ].join(" "),
+  }],
   ["learned-media", {
     description: "Find quick facts and videos on topics you choose",
     details: "Pick topics to build a feed of facts based on Wikipedia. You can also browse a curated video library by topic or creator.",

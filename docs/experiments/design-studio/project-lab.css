@@ -1,0 +1,28 @@
+.project-lab-page {
+  display: flex;
+  flex-direction: column;
+  block-size: 100vh;
+  block-size: 100dvh;
+  margin: 0;
+  background: #e8eff8;
+}
+
+/* The open phone menu can be taller than the screen, so only lock scrolling while it is closed. */
+.project-lab-page:not(:has(.menu-toggle[aria-expanded="true"])) {
+  overflow: hidden;
+}
+
+.project-lab-page > [data-site-navbar] {
+  color-scheme: light;
+}
+
+.project-lab-page > #app {
+  /* Keep the studio's floating panels below the shared navbar. */
+  contain: layout;
+  flex: 1 0 0;
+  min-block-size: 0;
+}
+
+.project-lab-page > [data-site-navbar]:has(.menu-toggle[aria-expanded="true"]) + #app {
+  min-block-size: 22rem;
+}

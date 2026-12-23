@@ -1,0 +1,1 @@
+var e=new URL(`bricolage-grotesque-latin-wght-normal-CSj8YlpE.woff2`,import.meta.url).href;export{e as default};

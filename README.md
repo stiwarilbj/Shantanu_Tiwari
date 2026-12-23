@@ -10,6 +10,10 @@ Watch blobs hunt, gather food, and pass on traits like size and speed. Open Fami
 
 [Controls and settings reference](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/reference.html)
 
+### [Design Studio](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/design-studio/)
+
+Make mosaic posters, wallpapers, and layered art right in your browser. Lock the tiles you like while the rest change, describe a wallpaper in a few words, or stack 40 styles on a canvas and drag the light around. When you finish, export images, looping videos, and color files, or pack everything into one ZIP.
+
 ## [Learning](https://stiwarilbj.github.io/Shantanu_Tiwari/learning/)
 
 ### [Learned Media](https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning)

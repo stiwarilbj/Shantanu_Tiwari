@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { createAssetVersions } from "../assets/versions.mjs";
 
 export const sections = [
-  ["experiments", "Experiments", [["evolution-simulator", "Evolution Lab"]]],
+  ["experiments", "Experiments", [
+    ["evolution-simulator", "Evolution Lab"],
+    ["design-studio", "Design Studio"],
+  ]],
   ["learning", "Learning", [
     ["learned-media", "Learned Media", "https://stiwarilbj.github.io/Learned_Media/Shantanu_Tiwari/learning"],
     ["places-game", "Name the Place"],

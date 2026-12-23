@@ -1,0 +1,1 @@
+var e=new URL(`josefin-sans-latin-wght-normal-Y7p7x_b-.woff2`,import.meta.url).href;export{e as default};

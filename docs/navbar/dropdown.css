@@ -104,7 +104,11 @@
 @media (width < 35rem), (hover: none) {
   .site-nav .nav-links {
     position: absolute;
-    inset: 100% 0 auto;
+    /* Hang from the Menu button's right edge, but grow to fit the longest link. */
+    inset: 100% 0 auto auto;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    max-inline-size: 100vw;
     max-block-size: calc(100vh - var(--nav-height));
     max-block-size: calc(100dvh - var(--nav-height));
     overflow-y: auto;

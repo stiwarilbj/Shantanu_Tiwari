@@ -9,12 +9,12 @@ const pages = fileURLToPath(new URL("../", import.meta.url));
 const check = process.argv.includes("--check");
 const versions = createAssetVersions();
 const updatedPages = new Map();
-const simulatorSource = "experiments/evolution-simulator/source";
+const sourceFolder = /^experiments\/[^/]+\/source$/;
 
 function* publishedPages(directory = "") {
   for (const entry of readdirSync(join(pages, directory), { withFileTypes: true })) {
     const path = directory ? `${directory}/${entry.name}` : entry.name;
-    if (entry.isDirectory() && path !== simulatorSource) {
+    if (entry.isDirectory() && !sourceFolder.test(path)) {
       yield* publishedPages(path);
     } else if (entry.isFile() && path.endsWith(".html")) {
       yield path;

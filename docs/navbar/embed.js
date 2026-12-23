@@ -225,7 +225,7 @@ function setupNavbar(header, searchModuleURL) {
 
 const header = document.querySelector("[data-project-lab-embed]");
 if (header) {
-  const stylesheets = await Promise.all(["../navbar/navbar.css?v=4866b50d42b20e2d","../navbar/dropdown.css?v=9cbbdf6b4869e279","../navbar/search.css?v=75a0ec9e3e2a738a"].map((path) =>
+  const stylesheets = await Promise.all(["../navbar/navbar.css?v=4866b50d42b20e2d","../navbar/dropdown.css?v=af2752e119a341ea","../navbar/search.css?v=75a0ec9e3e2a738a"].map((path) =>
     new Promise((resolve) => {
       const link = document.createElement("link");
       link.rel = "stylesheet";
@@ -263,6 +263,7 @@ if (header) {
           <div class="nav-panel" id="experiments-panel" hidden>
             <ul class="nav-panel-links">
               <li><a href="https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/evolution-simulator/" data-nav-search>Evolution Lab</a></li>
+              <li><a href="https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/design-studio/" data-nav-search>Design Studio</a></li>
             </ul>
           </div>
         </li>
