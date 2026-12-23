@@ -64,7 +64,7 @@ function save() {
       <button type="button" class="chip-button" @click="save"><Save :size="15" aria-hidden="true" /> Save</button>
     </div>
 
-    <SegmentedField v-model="tab" label="Palette source" hide-label :options="[['curated', 'Curated'], ['generate', 'Generator']]" />
+    <SegmentedField v-model="tab" label="Palette source" hide-label :options="[['curated', 'Curated'], ['generate', 'AI Palette']]" />
 
     <div v-if="tab === 'curated'" class="curated">
       <button
@@ -76,7 +76,7 @@ function save() {
     </div>
     <form v-else class="generator" @submit.prevent="generate">
       <label class="stack">
-        <span class="field-label">Palette Generator</span>
+        <span class="field-label">AI Palette Generator</span>
         <input v-model="words" type="text" placeholder="Mossy forest at dusk" maxlength="120">
       </label>
       <p v-if="understood.length" class="field-hint">Reads: {{ understood.map(chip => chip.word).join(', ') }}</p>

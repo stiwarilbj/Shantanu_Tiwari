@@ -281,12 +281,12 @@ test('an uploaded picture gives a palette and becomes a layer', async ({ page })
   await expect.poll(() => read(page, 'studio', 'store.design.layers.length')).toBe(layers + 1)
 })
 
-test('the palette generator reads words and keeps locked colors', async ({ page }) => {
+test('the AI Palette Generator reads words and keeps locked colors', async ({ page }) => {
   await openStudio(page)
   const kept = (await read(page, 'studio', 'store.mosaic.palette'))[1]
   await page.getByRole('button', { name: 'Keep color 2 when generating' }).click()
-  await pick(page.locator('.palette-editor'), 'Generator')
-  await page.getByRole('textbox', { name: 'Palette Generator' }).fill('Mossy forest at dusk')
+  await pick(page.locator('.palette-editor'), 'AI Palette')
+  await page.getByRole('textbox', { name: 'AI Palette Generator' }).fill('Mossy forest at dusk')
   await expect(page.getByText(/^Reads:/)).toBeVisible()
   const before = await read(page, 'studio', 'store.mosaic.palette')
   await page.getByRole('button', { name: 'Generate palette' }).click()

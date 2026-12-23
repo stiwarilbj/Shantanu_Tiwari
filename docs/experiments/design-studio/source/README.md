@@ -14,7 +14,7 @@ Make mosaics, wallpapers, and layered designs in your browser, then download the
 
 ## Good to know
 
-- The prompt box and Palette Generator use a built-in word list and color math, not an AI model. They read colors, weather, places, times, moods, and materials, but they can’t draw a specific object.
+- The prompt box and AI Palette Generator use a built-in word list and color math, not an AI model. They read colors, weather, places, times, moods, and materials, but they can’t draw a specific object.
 - Mosaics, line patterns, dots, waves, and text export to SVG as real shapes. Shaded styles such as glass and clouds go into the SVG as a picture.
 - Share links hold the full design except for uploaded images. Send a recipe or Style Pack to include those.
 - GIF files stop at 50 frames per second because of the format. MP4 and WebM go up to 60 in browsers that can encode them.
