@@ -68,7 +68,7 @@ function exportPicked() {
 
 <template>
   <aside class="tray" data-panel aria-label="Asset tray">
-    <button v-if="!ui.panels.tray" type="button" class="glass opener" aria-expanded="false" aria-label="Open asset tray" title="Styles, patterns, and assets" data-drop="open-tray" @click="ui.toggle('tray')">
+    <button v-if="!ui.panels.tray && !ui.compact" type="button" class="glass opener" aria-expanded="false" aria-label="Open asset tray" title="Styles, patterns, and assets" data-drop="open-tray" @click="ui.toggle('tray')">
       <PanelLeftOpen :size="19" /><b v-if="total">{{ total }}</b>
     </button>
     <AnimatePresence>
@@ -120,9 +120,9 @@ function exportPicked() {
 </template>
 
 <style scoped>
-.opener { position: absolute; z-index: 7; inset: 1rem auto auto 1rem; display: grid; place-items: center; inline-size: 3.1rem; block-size: 3.1rem; padding: 0; border: 0; border-radius: 50%; color: var(--ink); cursor: pointer; }
+.opener { position: absolute; z-index: 7; inset: var(--gap) auto auto var(--gap); display: grid; place-items: center; inline-size: 3.2rem; block-size: 3.2rem; padding: 0; border: 0; color: var(--ink); cursor: pointer; }
 .opener b { position: absolute; inset: -0.15rem -0.15rem auto auto; min-inline-size: 1.2rem; padding: 0.1rem 0.3rem; border-radius: 1rem; background: var(--accent); color: white; font-size: 0.7rem; line-height: 1.3; }
-.tray-body { position: absolute; z-index: 9; inset: 1rem auto 1rem 1rem; display: flex; flex-direction: column; inline-size: 18.5rem; padding: 0.9rem; }
+.tray-body { position: absolute; z-index: 9; inset: var(--gap) auto var(--gap) var(--gap); display: flex; flex-direction: column; inline-size: var(--tray); padding: 0.9rem; }
 header { display: flex; align-items: center; gap: 0.2rem; padding-inline-start: 0.35rem; }
 header .segmented-field { flex: 1; }
 header .segmented-field :deep(.segments) { flex-wrap: nowrap; }
@@ -154,8 +154,7 @@ footer > * { flex: 1; white-space: nowrap; }
 .file { position: relative; }
 .file input { position: absolute; inset: 0; inline-size: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 2.5px solid var(--accent); outline-offset: 1px; }
-@container studio (width < 760px) {
-  .opener { inset: auto auto calc(var(--dock-lift) + 1rem) 0.5rem; inline-size: 2.75rem; block-size: 2.75rem; z-index: 7; }
+@container studio (width < 600px) or ((width < 760px) and (orientation: portrait)) {
   .tray-body { inset: auto 0.5rem 0.5rem; inline-size: auto; block-size: var(--dock-lift); background: var(--glass-solid); }
   .tray-body { padding: 0.55rem; }
   footer { gap: 0.2rem; }

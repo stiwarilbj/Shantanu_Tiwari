@@ -219,11 +219,15 @@ export function carry(asset, preview) {
   const ui = useUi()
   let last = null
   let hovered = null
+  let opened = null
   let timer
   const look = (x, y) => {
     last = { x, y }
+    if (opened && Math.hypot(x - opened.x, y - opened.y) > 24) opened = null
     const element = document.elementFromPoint(x, y)?.closest('[data-drop]')
-    const target = element?.dataset.drop ?? null
+    let target = element?.dataset.drop ?? null
+    // Opening a panel moves the strip, so another button or the place to delete can slide under a pointer that is only holding still.
+    if (opened && /^(open-|trash)/.test(target)) target = null
     const drop = dropOn(asset, target, { x, y, element })
     ui.drag = { asset, preview, x, y, target, note: drop?.note, lands: Boolean(drop?.run), edge: drop?.edge, layer: drop?.layer }
     if (target !== hovered) {
@@ -234,6 +238,7 @@ export function carry(asset, preview) {
       if (opens[place] && asset.kind !== 'pin' && !(asset.held && place === 'mode')) {
         timer = setTimeout(async () => {
           opens[place](id)
+          opened = last
           // Something new may be under the pointer now, even if it hasn't moved.
           await nextTick()
           if (ui.drag) look(last.x, last.y)

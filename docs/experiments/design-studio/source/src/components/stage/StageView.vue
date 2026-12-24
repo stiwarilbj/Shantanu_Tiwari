@@ -5,9 +5,10 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { carry, layerAsset } from '../../drag.js'
 import { LOOP_SECONDS } from '../../engine/motion.js'
 import { hitLayer, snapMove } from '../../engine/snapping.js'
-import { createCompositor, renderer } from '../../engine/studio-engine.js'
+import { createCanvas, createCompositor, holdThumbnails, renderer } from '../../engine/studio-engine.js'
 import { editText, textHeight } from '../../engine/text.js'
 import { followPointer } from '../../pointer.js'
+import { EDGE, INSPECTOR, PHONE_STRIP, PHONE_TOP, rem, STRIP, TOP, TRAY } from '../../room.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
 import LightOrb from './LightOrb.vue'
@@ -35,12 +36,14 @@ const compositor = createCompositor()
 const beforeCompositor = createCompositor()
 
 const area = computed(() => {
-  const side = open => (open && !ui.compact ? 332 : 24)
+  const unit = rem()
+  const gap = ui.compact ? 0.6 : 1
+  const side = (open, size) => (open && !ui.compact ? size + EDGE : 0)
   return {
-    left: side(ui.panels.tray),
-    right: side(ui.panels.inspector),
-    top: ui.compact ? 72 : 88,
-    bottom: ui.sheetHeight + 72,
+    left: (side(ui.panels.tray, TRAY) + gap) * unit,
+    right: ((ui.compact ? 0.5 + PHONE_STRIP : side(ui.panels.inspector, INSPECTOR) + EDGE + STRIP) + gap) * unit,
+    top: (ui.compact ? PHONE_TOP : TOP) * unit,
+    bottom: ui.sheetHeight + gap * unit,
   }
 })
 const box = computed(() => {
@@ -73,46 +76,83 @@ const aimed = computed(() => ui.drag?.layer && !studio.gridDesign && props.desig
 let request = 0
 let phase = 0
 let last = 0
+let finished = -Infinity
+let sharpen
+let settled = false
+// The share of full detail this device can draw while things move
 let quality = 1
-let slow = 0
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
 
 function draw(now) {
   request = 0
+  clearTimeout(sharpen)
   if (!main.value || !rootWidth.value) return
+  const gap = now - last
   if (moving.value) {
-    const gap = last ? Math.min(now - last, 200) : 16
-    phase = (phase + (gap / 1000 / LOOP_SECONDS) * props.design.motion.speed) % 1
+    phase = (phase + (Math.min(gap, 200) / 1000 / LOOP_SECONDS) * props.design.motion.speed) % 1
     pointer.x += (pointer.tx - pointer.x) * 0.12
     pointer.y += (pointer.ty - pointer.y) * 0.12
-    // Lower the shader resolution while moving if this device can't keep up, and raise it again if it can.
-    slow = slow * 0.85 + gap * 0.15
-    if (slow > 42) quality = Math.max(0.25, quality * 0.92)
-    else if (slow < 22) quality = Math.min(1, quality * 1.03)
   }
-  last = moving.value ? now : 0
+  // One change is drawn in full detail. A run of them, such as a drag, only gets the detail this device can keep up with.
+  const rushed = moving.value || (!settled && now - finished < REST)
+  settled = false
+  const detail = rushed ? Math.max(0.25, Math.round(quality * 8) / 8) : 1
+  last = now
   try {
     const picture = compositor.render(toRaw(props.design), {
       ...pixels.value,
       phase: moving.value ? phase : 0,
       pointer: moving.value ? [pointer.x, pointer.y] : [0, 0],
-      quality: moving.value ? Math.round(quality * 8) / 8 || 0.25 : 1,
+      quality: detail,
+      reuse: true,
     })
     const canvas = main.value
     if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(picture, 0, 0)
-    // The room picks up the artwork's colors.
-    const glow = ambient.value.getContext('2d')
-    glow.imageSmoothingQuality = 'high'
-    glow.clearRect(0, 0, 32, 20)
-    glow.drawImage(canvas, 0, 0, 32, 20)
+    canvas.dataset.detail = detail
+    if (!rushed || now - glowed > 120) {
+      glowed = now
+      paintGlow(canvas)
+    }
     failed.value = ''
   } catch (error) {
     failed.value = error.message
   }
+  finished = performance.now()
+  requestAnimationFrame(next => { finished = Math.max(finished, next); pace(next - now) })
   if (moving.value) schedule()
+  else if (rushed) {
+    sharpen = setTimeout(() => { settled = true; schedule() }, REST)
+    holdThumbnails()
+  }
+}
+// How long things have to hold still before they are drawn in full detail again
+const REST = 160
+/** Drawing time follows the number of pixels, so aim straight for the detail that fits, then creep back up. */
+function pace(gap) {
+  if (gap > 40 && gap < 1000) quality = Math.max(0.25, quality * Math.max(0.4, Math.sqrt(28 / gap)))
+  else if (gap < 21) quality = Math.min(1, quality * 1.03)
+}
+
+// The room picks up the artwork's colors. Shrinking the picture and growing it in steps blurs it once, for almost nothing.
+// A CSS blur this large has to be worked out again whenever anything on the page moves.
+let glowed = 0
+const steps = [createCanvas(1, 1), createCanvas(1, 1), createCanvas(1, 1)]
+function paintGlow(picture) {
+  // The first step is about one pixel for every 130 on screen, so the glow is equally soft on a phone and a wide monitor.
+  const size = [rootWidth.value, rootHeight.value].map(length => Math.max(3, Math.round((length * 1.24) / 130)))
+  let from = picture
+  ;[...steps, ambient.value].forEach((canvas, i) => {
+    const [width, height] = size.map(length => length * 2 ** i)
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+    const ctx = canvas.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.clearRect(0, 0, width, height)
+    ctx.drawImage(from, 0, 0, width, height)
+    from = canvas
+  })
 }
 function schedule() {
   if (!request) request = requestAnimationFrame(draw)
@@ -125,6 +165,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(request)
+  clearTimeout(sharpen)
   document.fonts.removeEventListener('loadingdone', fontsReady)
 })
 function fontsReady() {
@@ -356,6 +397,13 @@ const regionStyle = computed(() => region.value && {
   left: percent(region.value.x, props.design.width), top: percent(region.value.y, props.design.height),
   width: percent(region.value.w, props.design.width), height: percent(region.value.h, props.design.height),
 })
+// The buttons go under the box, or above it or inside it when it reaches too low.
+const actionsAt = computed(() => {
+  if (!region.value) return ''
+  const { top, scale } = box.value
+  if (top + (region.value.y + region.value.h) * scale + 64 < rootHeight.value - ui.sheetHeight) return ''
+  return top + region.value.y * scale > area.value.top + 64 ? 'above' : 'inside'
+})
 defineExpose({ toDesign, frame })
 </script>
 
@@ -363,7 +411,7 @@ defineExpose({ toDesign, frame })
   <div
     ref="root" class="stage" data-drop="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag && !ui.drag.asset.held, landing: ui.drag?.lands && ui.drag.target === 'stage' && !aimed }"
     @pointerdown.capture="countTouch" @pointerdown="press" @pointermove="hover" @pointermove.capture="followTouch" @pointerup.capture="release" @pointercancel.capture="release">
-    <canvas ref="ambient" class="ambient" width="32" height="20" aria-hidden="true" />
+    <canvas ref="ambient" class="ambient" aria-hidden="true" />
     <div ref="frame" class="frame" :class="{ settling, transparent: !design.background || design.backgroundOpacity < 1 }" :style="frameStyle">
       <canvas ref="main" class="picture" role="img" :aria-label="label" />
       <template v-if="earlier">
@@ -387,7 +435,7 @@ defineExpose({ toDesign, frame })
       <SelectionBox v-if="aimed" class="aimed" :layer="aimed" :design="design" :scale="box.scale" :to-design="toDesign" />
       <i v-for="guide in ui.guides" :key="`${guide.axis}${guide.at}`" class="guide" :class="guide.axis" :style="{ [guide.axis === 'x' ? 'left' : 'top']: percent(guide.at, guide.axis === 'x' ? design.width : design.height) }" />
       <div v-if="region" class="region" :style="regionStyle" tabindex="0" role="group" aria-label="Cut box. Arrow keys move it, Alt with arrow keys resizes it." @keydown="nudgeRegion">
-        <div v-if="region.done" class="region-actions glass" @pointerdown.stop>
+        <div v-if="region.done" class="region-actions glass" :class="actionsAt" @pointerdown.stop>
           <button type="button" class="chip-button" @click="usePatch(true)"><Scissors :size="15" aria-hidden="true" /> Place on canvas</button>
           <button type="button" class="chip-button" @click="usePatch(false)"><SquareDashed :size="15" aria-hidden="true" /> Save patch</button>
           <button v-if="studio.layer && studio.layer.type !== 'mosaic' && studio.layer.type !== 'text'" type="button" class="chip-button" @click="crop"><Crop :size="15" aria-hidden="true" /> Crop layer</button>
@@ -400,9 +448,9 @@ defineExpose({ toDesign, frame })
 
 <style scoped>
 .stage { position: absolute; inset: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
-.ambient { position: absolute; inset: -12%; inline-size: 124%; block-size: 124%; opacity: 0.62; filter: blur(46px) saturate(1.25); pointer-events: none; }
+.ambient { position: absolute; inset: -12%; inline-size: 124%; block-size: 124%; opacity: 0.72; pointer-events: none; }
 .stage::after { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgb(255 255 255 / 34%), rgb(236 243 252 / 46%)); content: ""; pointer-events: none; }
-.frame { position: absolute; z-index: 1; border-radius: 0.5rem; box-shadow: 0 40px 90px -30px rgb(14 30 70 / 55%), 0 10px 30px rgb(14 30 70 / 16%); }
+.frame { position: absolute; z-index: 1; border-radius: 0.6rem; box-shadow: 0 0 0 1px rgb(14 30 70 / 7%), 0 2px 8px rgb(14 30 70 / 8%), 0 26px 60px -30px rgb(14 30 70 / 42%); }
 .frame.transparent { background: repeating-conic-gradient(#dfe5ee 0 25%, #f7f9fc 0 50%) 0 0 / 1.1rem 1.1rem; }
 .frame.settling { transition: left 380ms cubic-bezier(0.25, 0.9, 0.3, 1), top 380ms cubic-bezier(0.25, 0.9, 0.3, 1), width 380ms cubic-bezier(0.25, 0.9, 0.3, 1), height 380ms cubic-bezier(0.25, 0.9, 0.3, 1); }
 .picture { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: inherit; pointer-events: none; }
@@ -421,5 +469,7 @@ defineExpose({ toDesign, frame })
 .guide.y { inset-inline: -1.5rem; block-size: 1.5px; margin-block-start: -0.75px; }
 .region { position: absolute; z-index: 5; border-radius: 0.3rem; box-shadow: 0 0 0 2px white, 0 0 0 4px rgb(35 85 212 / 80%), 0 0 0 200vmax rgb(14 28 60 / 34%); clip-path: none; }
 .region-actions { position: absolute; inset-block-start: calc(100% + 0.75rem); inset-inline-start: 50%; display: flex; gap: 0.35rem; padding: 0.4rem; border-radius: 1.4rem; translate: -50% 0; white-space: nowrap; cursor: default; }
+.region-actions.above { inset-block: auto calc(100% + 0.75rem); }
+.region-actions.inside { inset-block: auto 0.75rem; }
 .failure { position: absolute; z-index: 6; inset: auto 1rem 9rem; inline-size: fit-content; max-inline-size: 30rem; margin-inline: auto; padding: 0.8rem 1.1rem; }
 </style>

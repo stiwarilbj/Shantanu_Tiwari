@@ -13,8 +13,10 @@
   --alert: #b3261e;
   --glass: rgb(247 250 255 / 74%);
   --glass-solid: rgb(246 249 255 / 94%);
-  --edge: inset 0 0 0 1px rgb(255 255 255 / 58%), inset 0 1px 0 rgb(255 255 255 / 90%);
-  --float: 0 18px 50px -12px rgb(20 45 95 / 30%), 0 3px 12px rgb(20 45 95 / 8%);
+  --edge: 0 0 0 1px rgb(24 52 104 / 8%), inset 0 0 0 1px rgb(255 255 255 / 72%);
+  --float: 0 16px 40px -18px rgb(20 45 95 / 32%), 0 2px 8px rgb(20 45 95 / 7%);
+  --round: 1.35rem;
+  --round-inside: 1rem;
   --panel-gap: 1rem;
   position: relative;
   isolation: isolate;
@@ -45,7 +47,7 @@
 .section { display: grid; gap: 0.85rem; }
 
 .glass {
-  border-radius: 1.65rem;
+  border-radius: var(--round);
   background: var(--glass);
   box-shadow: var(--edge), var(--float);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
@@ -92,6 +94,8 @@
 
 .checker { background: repeating-conic-gradient(#dfe5ee 0 25%, #f7f9fc 0 50%) 0 0 / 1.1rem 1.1rem; }
 .scroll { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(24 52 104 / 26%) transparent; }
+/* A long list fades out at the end of its panel instead of being cut off. */
+.fades { -webkit-mask: linear-gradient(#000 calc(100% - 1rem), transparent); mask: linear-gradient(#000 calc(100% - 1rem), transparent); }
 /* Rows keep their height and scroll instead of squeezing together. */
 .scroll > * { flex-shrink: 0; }
 

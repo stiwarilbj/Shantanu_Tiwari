@@ -3,6 +3,7 @@ import { useIntersectionObserver } from '@vueuse/core'
 import { onBeforeUnmount, ref, toRaw, watch } from 'vue'
 import { createDesign, createLayer } from '../engine/design.js'
 import { drawTile } from '../engine/mosaic/tiles.js'
+import { drawSample } from '../sample-pictures.js'
 import { copyCanvas, createCanvas, thumbnail, whenIdle } from '../engine/studio-engine.js'
 
 // Draws a design, a mosaic tile, or one layer source at thumbnail size once it scrolls into view.
@@ -39,10 +40,19 @@ function paint() {
   }
   drawn.value = true
 }
-watch([visible, () => props.design, () => props.tile, () => props.source, () => props.palette], () => {
+watch([visible, () => props.design, () => props.tile, () => props.source, () => props.palette, () => props.size], () => {
   if (!visible.value) return
   cancel()
-  cancel = whenIdle(() => { try { paint() } catch { /* the stage reports drawing problems */ } })
+  const { design } = props
+  const wait = () => { cancel = whenIdle(() => { try { paint() } catch { /* the stage reports drawing problems */ } }) }
+  if (!design?.id?.startsWith('sample-')) return wait()
+  let stopped = false
+  cancel = () => { stopped = true }
+  drawSample(canvas.value, design, props.size).then(done => {
+    if (stopped) return
+    if (done) drawn.value = true
+    else wait()
+  })
 }, { deep: true })
 onBeforeUnmount(() => cancel())
 </script>

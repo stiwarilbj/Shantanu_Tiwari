@@ -40,7 +40,7 @@ function add(item) {
 .mosaic:hover { background: white; }
 .mosaic canvas { block-size: 2.7rem; object-fit: contain; border-radius: 0.45rem; }
 @media (pointer: coarse) { .mosaic > svg { visibility: hidden; } }
-@container studio (width < 760px) {
+@container studio (width < 600px) or ((width < 760px) and (orientation: portrait)) {
   .mosaic { grid-template-columns: 1fr; padding: 0 1.9rem 0 0.55rem; min-block-size: 2.35rem; }
   .mosaic canvas, .mosaic > svg { display: none; }
 }

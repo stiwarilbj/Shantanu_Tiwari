@@ -31,7 +31,7 @@ const id = useId()
 
 <style scoped>
 .segmented-field { display: grid; gap: 0.45rem; }
-.segments { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.2rem; border-radius: 0.95rem; background: rgb(24 52 104 / 8%); }
+.segments { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.2rem; border-radius: var(--round-inside); background: rgb(24 52 104 / 8%); }
 label {
   position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-block-size: 1.95rem; padding-inline: 0.65rem;
   border-radius: 0.78rem; color: var(--ink-soft); font-size: 0.8125rem; font-weight: 550; cursor: pointer; text-align: center;

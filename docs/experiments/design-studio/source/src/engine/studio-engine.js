@@ -8,10 +8,13 @@ export const createCompositor = () => new Compositor(renderer, images)
 
 const queue = []
 let running = false
+let heldUntil = 0
+/** Thumbnails can wait a moment while someone is scrolling or dragging. */
+export const holdThumbnails = (ms = 160) => { heldUntil = performance.now() + ms }
 
 function work() {
   const started = performance.now()
-  while (queue.length && performance.now() - started < 12) {
+  while (queue.length && started >= heldUntil && performance.now() - started < 12) {
     const job = queue.shift()
     if (!job.cancelled) job.run()
   }
