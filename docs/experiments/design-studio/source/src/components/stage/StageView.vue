@@ -2,6 +2,7 @@
 import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { Crop, Scissors, SquareDashed } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
+import { carry, layerAsset } from '../../drag.js'
 import { LOOP_SECONDS } from '../../engine/motion.js'
 import { hitLayer, snapMove } from '../../engine/snapping.js'
 import { createCompositor, renderer } from '../../engine/studio-engine.js'
@@ -65,6 +66,8 @@ const moving = computed(() => !studio.editingTiles && props.design.motion.on)
 const hasMesh = computed(() => props.design.layers.some(layer => layer.visible && layer.opacity > 0 && layer.style === 'mesh-gradients'))
 const lit = computed(() => props.design.layers.some(layer => layer.visible && layer.opacity > 0 && ['style', 'mix'].includes(layer.type)))
 const selection = computed(() => (props.editable ? studio.selectedLayers : []))
+// The layer a dragged color would change
+const aimed = computed(() => ui.drag?.layer && !studio.gridDesign && props.design.layers.find(layer => layer.id === ui.drag.layer))
 
 // ---- Drawing -----------------------------------------------------------------------------
 let request = 0
@@ -233,11 +236,18 @@ function press(event) {
   const lead = origins.find(({ layer }) => layer.id === hit.id)
   const others = props.design.layers.filter(layer => layer.visible && layer.opacity > 0 && !layer.fill && !studio.selected.includes(layer.id))
   let moved = false
+  // While the canvas moves the layer, the trash, Assets tab, and mixer can still catch it.
+  let carried = null
+  let pointer = event
+  const goBack = () => { for (const { layer, x, y } of origins) Object.assign(layer, { x, y }) }
   track(event, (now, next) => {
+    pointer = next
     let dx = now.x - start.x
     let dy = now.y - start.y
     if (!moved && Math.hypot(dx, dy) * box.value.scale < 4) return
     moved = true
+    carried ??= carry(layerAsset(lead.layer, { ids: layers.map(layer => layer.id), held: true }))
+    carried.look(next.clientX, next.clientY)
     if (next.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
     ui.guides = []
     if (ui.snapping && !next.altKey) {
@@ -249,10 +259,12 @@ function press(event) {
     for (const { layer, x, y } of origins) Object.assign(layer, { x: x + dx, y: y + dy })
   }, () => {
     ui.guides = []
-    if (moved) studio.record(layers.length > 1 ? 'Move layers' : 'Move layer')
+    if (!moved || carried.drop(pointer.clientX, pointer.clientY, goBack)) return
+    studio.record(layers.length > 1 ? 'Move layers' : 'Move layer')
   }, () => {
     ui.guides = []
-    for (const { layer, x, y } of origins) Object.assign(layer, { x, y })
+    carried?.stop()
+    goBack()
   })
 }
 function track(event, onMove, end, cancel) {
@@ -349,10 +361,10 @@ defineExpose({ toDesign, frame })
 
 <template>
   <div
-    ref="root" class="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag }"
+    ref="root" class="stage" data-drop="stage" :class="{ cutting: ui.tool === 'cut', receiving: ui.drag && !ui.drag.asset.held, landing: ui.drag?.lands && ui.drag.target === 'stage' && !aimed }"
     @pointerdown.capture="countTouch" @pointerdown="press" @pointermove="hover" @pointermove.capture="followTouch" @pointerup.capture="release" @pointercancel.capture="release">
     <canvas ref="ambient" class="ambient" width="32" height="20" aria-hidden="true" />
-    <div ref="frame" class="frame" data-drop="stage" :class="{ settling, transparent: !design.background || design.backgroundOpacity < 1 }" :style="frameStyle">
+    <div ref="frame" class="frame" :class="{ settling, transparent: !design.background || design.backgroundOpacity < 1 }" :style="frameStyle">
       <canvas ref="main" class="picture" role="img" :aria-label="label" />
       <template v-if="earlier">
         <canvas ref="before" class="picture before" aria-hidden="true" :style="{ clipPath: `inset(0 ${(1 - ui.compare.at) * 100}% 0 0)` }" />
@@ -372,6 +384,7 @@ defineExpose({ toDesign, frame })
         <MeshNodes v-if="ui.panels.inspector && hasMesh && ui.showNodes" :design="design" :to-design="toDesign" />
         <LightOrb v-if="ui.panels.inspector && ui.showLight && lit" :design="design" :to-design="toDesign" />
       </template>
+      <SelectionBox v-if="aimed" class="aimed" :layer="aimed" :design="design" :scale="box.scale" :to-design="toDesign" />
       <i v-for="guide in ui.guides" :key="`${guide.axis}${guide.at}`" class="guide" :class="guide.axis" :style="{ [guide.axis === 'x' ? 'left' : 'top']: percent(guide.at, guide.axis === 'x' ? design.width : design.height) }" />
       <div v-if="region" class="region" :style="regionStyle" tabindex="0" role="group" aria-label="Cut box. Arrow keys move it, Alt with arrow keys resizes it." @keydown="nudgeRegion">
         <div v-if="region.done" class="region-actions glass" @pointerdown.stop>
@@ -394,6 +407,7 @@ defineExpose({ toDesign, frame })
 .frame.settling { transition: left 380ms cubic-bezier(0.25, 0.9, 0.3, 1), top 380ms cubic-bezier(0.25, 0.9, 0.3, 1), width 380ms cubic-bezier(0.25, 0.9, 0.3, 1), height 380ms cubic-bezier(0.25, 0.9, 0.3, 1); }
 .picture { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: inherit; pointer-events: none; }
 .receiving .frame { outline: 3px solid white; outline-offset: 5px; }
+.landing .frame { outline-color: var(--accent); }
 .cutting { cursor: crosshair; }
 .divider { position: absolute; z-index: 3; inset-block: 0; inline-size: 2.5rem; padding: 0; margin-inline-start: -1.25rem; border: 0; background: none; cursor: ew-resize; touch-action: none; }
 .divider::before { position: absolute; inset: 0 auto; inset-inline-start: calc(50% - 1px); inline-size: 2px; background: white; box-shadow: 0 0 10px rgb(10 25 60 / 45%); content: ""; }

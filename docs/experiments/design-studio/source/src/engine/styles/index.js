@@ -26,6 +26,11 @@ const byGroup = {
 export const styles = styleGroups.flatMap(([group]) => byGroup[group].map(style => ({ blend: 'normal', ...style, group })))
 export const styleById = new Map(styles.map(style => [style.id, style]))
 
+/** Styles made only of light or mist. Without help they vanish on pale artwork. */
+export const glows = style => style.blend === 'screen' || Boolean(style.mist)
+/** Styles that look at the artwork under them when someone adds them by hand. */
+export const adapts = style => glows(style) || Boolean(style.text || style.backdrop)
+
 export const defaultParams = style => ({
   scale: style?.scale ?? 1,
   intensity: style?.intensity ?? 1,

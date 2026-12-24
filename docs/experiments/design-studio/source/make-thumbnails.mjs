@@ -12,25 +12,17 @@ try {
   await page.goto('http://localhost:43180/blank')
   const picture = await page.evaluate(async () => {
     const load = path => import(/* @vite-ignore */ `/src/engine/${path}.js`)
-    const [{ StyleRenderer }, { Compositor, createCanvas }, { createDesign, styleLayer, patternLayer }, { styles }, { curatedPalettes }, { patternKinds }] = await Promise.all(
-      ['gl', 'compositor', 'design', 'styles/index', 'color', 'patterns'].map(load))
+    const [{ StyleRenderer }, { Compositor, createCanvas }, { addedStyle, createDesign }, { styles }, { curatedPalettes }] = await Promise.all(
+      ['gl', 'compositor', 'design', 'styles/index', 'color'].map(load))
     const [columns, width, height] = [8, 176, 110]
-    const items = [...styles.map(style => ({ style })), ...Object.keys(patternKinds).map(pattern => ({ pattern }))]
-    const sheet = createCanvas(columns * width, Math.ceil(items.length / columns) * height)
+    const sheet = createCanvas(columns * width, Math.ceil(styles.length / columns) * height)
     const ctx = sheet.getContext('2d')
     const compositor = new Compositor(new StyleRenderer())
-    const night = ['#0c1526', '#13233c', '#1b3352']
     const palettes = { 'volumetric-altocumulus': ['#2b5c93', '#5b93c9', '#a9cdea', '#f3d9c4', '#fdf8f1'] }
-    items.forEach(({ style, pattern }, i) => {
-      const design = createDesign({ seed: 'amber-kite-204', palette: palettes[style?.id] ?? curatedPalettes[(i * 5) % curatedPalettes.length].colors, width: 1040, height: 650, light: style?.light && { x: style.light[0], y: style.light[1] } })
-      if (pattern) {
-        design.layers.push(styleLayer(design, 'gradients'), patternLayer(design, pattern, '#ffffff', { opacity: pattern === 'grain' ? 0.7 : 0.9, pattern: { scale: pattern === 'grain' ? 1 : 2.2 } }))
-      } else {
-        const glow = style.blend === 'screen'
-        if (!style.base || style.backdrop) design.layers.push(styleLayer(design, glow || !style.backdrop ? 'gradients' : 'mesh-gradients', glow ? { palette: night } : {}))
-        if (style.backdrop && !glow) design.layers.push(styleLayer(design, 'translucent-layered-ribbons'))
-        design.layers.push(styleLayer(design, style.id))
-      }
+    styles.forEach((style, i) => {
+      // Each picture shows the style alone on a white canvas, which is what adding it to a new design gives you.
+      const design = createDesign({ seed: 'amber-kite-204', background: '#ffffff', palette: palettes[style.id] ?? curatedPalettes[(i * 5) % curatedPalettes.length].colors, width: 1040, height: 650, light: style.light && { x: style.light[0], y: style.light[1] } })
+      design.layers.push(addedStyle(design, style.id, { blend: 'normal' }))
       ctx.drawImage(compositor.render(design, { width: width * 2, height: height * 2 }), (i % columns) * width, Math.floor(i / columns) * height, width, height)
     })
     return sheet.toDataURL('image/webp', 0.84)

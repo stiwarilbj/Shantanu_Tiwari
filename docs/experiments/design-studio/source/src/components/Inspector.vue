@@ -26,18 +26,18 @@ const tab = computed(() => studio.editingTiles ? 'mosaic' : ui.tab[studio.contex
 
 <template>
   <aside class="inspector" data-panel aria-label="Inspector">
-    <button v-if="!ui.panels.inspector" type="button" class="glass opener" aria-expanded="false" aria-label="Open inspector" :title="studio.editingTiles ? 'Mosaic settings' : 'Layers and settings'" @click="ui.toggle('inspector')"><SlidersHorizontal :size="19" /></button>
+    <button v-if="!ui.panels.inspector" type="button" class="glass opener" aria-expanded="false" aria-label="Open inspector" :title="studio.editingTiles ? 'Mosaic settings' : 'Layers and settings'" data-drop="open-inspector" @click="ui.toggle('inspector')"><SlidersHorizontal :size="19" /></button>
     <AnimatePresence>
       <motion.div
         v-if="ui.panels.inspector" key="inspector" class="inspector-body glass" :initial="ui.compact ? { y: '105%' } : { x: '110%' }" :animate="{ x: 0, y: 0 }" :exit="ui.compact ? { y: '105%' } : { x: '110%' }"
         :transition="{ type: 'spring', stiffness: 320, damping: 35 }">
         <header>
           <h2 v-if="studio.editingTiles">Mosaic settings</h2>
-          <SegmentedField v-else-if="tabs[studio.context].length > 1" label="Inspector section" hide-label class="tabs" :model-value="tab" :options="tabs[studio.context]" @update:model-value="ui.tab[studio.context] = $event" />
+          <SegmentedField v-else-if="tabs[studio.context].length > 1" label="Inspector section" hide-label class="tabs" drops="inspector" :model-value="tab" :options="tabs[studio.context]" @update:model-value="ui.tab[studio.context] = $event" />
           <h2 v-else>New wallpapers</h2>
           <button type="button" class="icon-button" aria-label="Close inspector" title="Close" aria-expanded="true" @click="ui.toggle('inspector')"><PanelRightClose :size="19" /></button>
         </header>
-        <div :key="`${studio.context}-${tab}`" class="inspector-scroll scroll"><component :is="panels[tab]" /></div>
+        <div :key="`${studio.context}-${tab}`" class="inspector-scroll scroll" :data-drop="{ generate: 'prompt', layers: 'layers' }[tab]"><component :is="panels[tab]" /></div>
       </motion.div>
     </AnimatePresence>
   </aside>

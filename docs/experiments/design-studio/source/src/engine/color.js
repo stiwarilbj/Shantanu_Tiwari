@@ -128,6 +128,14 @@ export function paletteRamp(palette, steps) {
   })
 }
 
+/** Five colors made from one, deep to pale, with the color itself in the step closest to it. */
+export function shades(hex) {
+  const { l, c, h } = hexToOklch(hex)
+  const steps = [0.3, 0.5, 0.68, 0.82, 0.95]
+  const own = steps.indexOf([...steps].sort((a, b) => Math.abs(a - l) - Math.abs(b - l))[0])
+  return steps.map((step, i) => (i === own ? hex : oklchToHex({ l: step, c: c * [0.8, 1, 0.95, 0.7, 0.3][i], h: warmShadow(h, step) })))
+}
+
 export const harmonies = [
   ['auto', 'Surprise me'],
   ['analogous', 'Neighbors'],

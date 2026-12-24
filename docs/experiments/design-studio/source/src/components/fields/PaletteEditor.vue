@@ -1,6 +1,7 @@
 <script setup>
 import { Dices, ImagePlus, Lock, LockOpen, Save, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
+import { startAssetDrag } from '../../drag.js'
 import { curatedPalettes, harmonies, readableOn } from '../../engine/color.js'
 import { promptPalette, readPrompt } from '../../engine/prompt.js'
 import { newSeed } from '../../engine/random.js'
@@ -51,7 +52,7 @@ function save() {
 <template>
   <div class="palette-editor">
     <div class="swatches">
-      <div v-for="(color, i) in colors" :key="i" class="swatch" :style="{ background: color, color: readableOn(color) }">
+      <div v-for="(color, i) in colors" :key="i" class="swatch" :style="{ background: color, color: readableOn(color) }" @pointerdown="startAssetDrag($event, { kind: 'color', name: color, color }, { axis: null })">
         <input type="color" :value="color" :aria-label="`Color ${i + 1}, ${color}`" @input="setColor(i, $event.target.value)">
         <button type="button" :aria-pressed="locked.includes(i)" :aria-label="`Keep color ${i + 1} when generating`" @click="toggleLock(i)">
           <Lock v-if="locked.includes(i)" :size="13" /><LockOpen v-else :size="13" />
@@ -61,7 +62,7 @@ function save() {
 
     <div class="row">
       <label class="chip-button file"><ImagePlus :size="15" aria-hidden="true" /> From image<input ref="file" type="file" accept="image/*" @change="fromImage"></label>
-      <button type="button" class="chip-button" @click="save"><Save :size="15" aria-hidden="true" /> Save</button>
+      <button type="button" class="chip-button whole" title="Save these colors, or drag them onto a layer" @pointerdown="startAssetDrag($event, { kind: 'palette', name: 'Saved palette', colors: [...colors] }, { axis: null })" @click="save"><Save :size="15" aria-hidden="true" /> Save</button>
     </div>
 
     <SegmentedField v-model="tab" label="Palette source" hide-label :options="[['curated', 'Curated'], ['generate', 'AI Palette']]" />
@@ -69,7 +70,7 @@ function save() {
     <div v-if="tab === 'curated'" class="curated">
       <button
         v-for="palette in curatedPalettes" :key="palette.name" type="button" :aria-label="`Use ${palette.name}`"
-        :aria-pressed="palette.colors.join() === colors.join()" @click="emit('change', palette.colors, `Palette: ${palette.name}`)">
+        :aria-pressed="palette.colors.join() === colors.join()" @pointerdown="startAssetDrag($event, { kind: 'palette', name: palette.name, colors: palette.colors })" @click="emit('change', palette.colors, `Palette: ${palette.name}`)">
         <span class="strip"><i v-for="color in palette.colors" :key="color" :style="{ background: color }" /></span>
         {{ palette.name }}
       </button>
@@ -93,6 +94,7 @@ function save() {
 <style scoped>
 .palette-editor { display: grid; gap: 0.8rem; }
 .swatches { display: flex; block-size: 4.2rem; border-radius: 1.1rem; overflow: clip; box-shadow: 0 6px 18px rgb(24 52 104 / 16%); }
+.swatch, .whole { touch-action: none; }
 .swatch { position: relative; flex: 1; transition: flex 240ms cubic-bezier(0.3, 1.2, 0.4, 1); }
 .swatch:hover, .swatch:focus-within { flex: 1.5; }
 .swatch input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
@@ -107,7 +109,7 @@ function save() {
 .file input { position: absolute; inset: 0; inline-size: 100%; opacity: 0; cursor: pointer; }
 .file:focus-within { outline: 2.5px solid var(--accent); outline-offset: 1px; }
 .curated { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 0.6rem; }
-.curated button { display: grid; gap: 0.3rem; padding: 0.3rem; border: 0; border-radius: 0.85rem; background: none; color: var(--ink-soft); font: 500 0.78rem/1.2 var(--ui); text-align: start; cursor: pointer; }
+.curated button { display: grid; gap: 0.3rem; padding: 0.3rem; border: 0; border-radius: 0.85rem; background: none; color: var(--ink-soft); font: 500 0.78rem/1.2 var(--ui); text-align: start; cursor: grab; touch-action: pan-y; }
 .curated button:hover { background: rgb(255 255 255 / 55%); color: var(--ink); }
 .curated button[aria-pressed="true"] { background: white; color: var(--ink); }
 .strip { display: flex; block-size: 1.6rem; border-radius: 0.6rem; overflow: clip; }

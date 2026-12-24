@@ -29,7 +29,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'orbital-glass-rings', name: 'Orbital Glass Rings', backdrop: true, angle: -18,
+    id: 'orbital-glass-rings', name: 'Orbital Glass Rings', added: { scale: 1.25, intensity: 1.4 }, backdrop: true, angle: -18,
     words: ['orbital', 'orbit', 'ring', 'rings', 'saturn', 'planetary', 'futuristic'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {
@@ -168,7 +168,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'floating-glass-orbs', name: 'Floating Glass Orbs', backdrop: true,
+    id: 'floating-glass-orbs', name: 'Floating Glass Orbs', added: { scale: 1.35 }, backdrop: true,
     words: ['orb', 'orbs', 'sphere', 'spheres', 'bubble', 'bubbles', 'marbles', 'ball'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {

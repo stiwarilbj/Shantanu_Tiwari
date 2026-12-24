@@ -1,6 +1,6 @@
 export const lightStyles = [
   {
-    id: 'specular-highlights', name: 'Specular Highlights', blend: 'screen',
+    id: 'specular-highlights', name: 'Specular Highlights', added: { intensity: 2, soft: 0.9, scale: 1.2, detail: 0.7 }, blend: 'screen',
     words: ['shiny', 'glossy', 'gloss', 'specular', 'wet', 'polished', 'chrome', 'metal', 'metallic'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {
@@ -138,7 +138,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'kinetic-light-streaks', name: 'Kinetic Light Streaks', blend: 'screen', angle: -16,
+    id: 'kinetic-light-streaks', name: 'Kinetic Light Streaks', added: { intensity: 1.3, scale: 1.4 }, blend: 'screen', angle: -16,
     words: ['streak', 'streaks', 'speed', 'fast', 'motion', 'kinetic', 'racing', 'highway', 'warp', 'dynamic'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {
@@ -172,7 +172,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'refractive-lens-flare-glints', name: 'Refractive Lens Flare Glints', blend: 'screen', light: [0.24, 0.24],
+    id: 'refractive-lens-flare-glints', name: 'Refractive Lens Flare Glints', added: { intensity: 1.8, scale: 1.4 }, blend: 'screen', light: [0.24, 0.24],
     words: ['flare', 'lens', 'glint', 'glints', 'cinema', 'cinematic', 'anamorphic', 'movie'],
     glsl: `
 float polygonEdge(vec2 q, float r) {

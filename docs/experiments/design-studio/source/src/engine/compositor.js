@@ -14,7 +14,7 @@ export function createCanvas(width, height) {
 }
 
 export function usesBackdrop(source) {
-  if (source.type === 'style') return Boolean(styleById.get(source.style)?.backdrop)
+  if (source.type === 'style') return source.tone === 'auto' || Boolean(styleById.get(source.style)?.backdrop)
   if (source.type === 'mix') return usesBackdrop(source.mix.a) || usesBackdrop(source.mix.b)
   return false
 }
@@ -166,7 +166,7 @@ export class Compositor {
       case 'style':
         this.renderer.render(ctx, {
           style: source.style, params: source.params, palette, seed, light: lightWithin(design, source),
-          nodes: design.nodes, width: w, height: h, phase, pointer, backdrop,
+          nodes: design.nodes, width: w, height: h, phase, pointer, backdrop, tone: source.tone,
         })
         break
       case 'pattern':

@@ -1,27 +1,85 @@
 import { cssAlpha } from './color.js'
 import { ellipse, line, n, polar, polygon, rect } from './paths.js'
+import { shapeCells } from './pattern-shapes.js'
 import { createRandom } from './random.js'
 
+const shapeDefaults = { spacing: 120, weight: 7, rotation: 0 }
+
+/*
+ * `defaults` are what wallpapers are made with, so changing them would change every seeded wallpaper.
+ * `bold` replaces them when someone adds a pattern by hand, and `cards` holds clearer names for the library.
+ */
 export const patternKinds = {
-  linework: { name: 'Linework', variants: [['stripes', 'Stripes'], ['grid', 'Grid'], ['chevron', 'Chevrons'], ['triangles', 'Triangles'], ['hex', 'Hexagons']], defaults: { spacing: 48, weight: 1.6, rotation: 0 } },
-  dots: { name: 'Dot matrix', variants: [['square', 'Rows'], ['staggered', 'Staggered'], ['plus', 'Plus signs']], defaults: { spacing: 28, weight: 3, rotation: 0 } },
-  waves: { name: 'Organic waves', variants: [['swell', 'Swell'], ['scallop', 'Scallops'], ['ripple', 'Ripples']], defaults: { spacing: 44, weight: 2, rotation: 0 } },
-  flutes: { name: 'Fluted texture', variants: [['soft', 'Soft'], ['sharp', 'Sharp']], defaults: { spacing: 44, weight: 1, rotation: 0 } },
-  grain: { name: 'Micro-grain', variants: [['fine', 'Fine'], ['coarse', 'Coarse']], defaults: { spacing: 2, weight: 1, rotation: 0 } },
+  linework: {
+    name: 'Linework', group: 'lines', variants: [['stripes', 'Stripes'], ['grid', 'Grid'], ['chevron', 'Chevrons'], ['triangles', 'Triangles'], ['hex', 'Hexagons']],
+    defaults: { spacing: 48, weight: 1.6, rotation: 0 }, bold: { spacing: 60, weight: 7 },
+  },
+  dots: {
+    name: 'Dot matrix', group: 'dots', variants: [['square', 'Rows'], ['staggered', 'Staggered'], ['plus', 'Plus signs']],
+    defaults: { spacing: 28, weight: 3, rotation: 0 }, bold: { spacing: 48, weight: 20 }, boldest: { plus: { spacing: 56, weight: 11 } }, cards: { square: 'Polka dots', staggered: 'Staggered dots' },
+  },
+  waves: {
+    name: 'Organic waves', group: 'flow', variants: [['swell', 'Swell'], ['scallop', 'Scallops'], ['ripple', 'Ripples']],
+    defaults: { spacing: 44, weight: 2, rotation: 0 }, bold: { spacing: 60, weight: 9 }, boldest: { scallop: { spacing: 60, weight: 6 } },
+  },
+  geo: {
+    name: 'Geometric', group: 'geo', variants: [['cubes', 'Cubes'], ['checker', 'Checks'], ['argyle', 'Argyle'], ['stars', 'Stars'], ['quatrefoil', 'Quatrefoil'], ['pinwheel', 'Pinwheels']],
+    defaults: shapeDefaults, cards: { checker: 'Checkerboard', stars: 'Eight-point stars' }, twoTone: true,
+  },
+  weave: {
+    name: 'Woven', group: 'weave', variants: [['herringbone', 'Herringbone'], ['basket', 'Basket weave'], ['houndstooth', 'Houndstooth']],
+    defaults: shapeDefaults, twoTone: true,
+  },
+  retro: {
+    name: 'Retro', group: 'retro', variants: [['fans', 'Fans'], ['starbursts', 'Starbursts'], ['flowers', 'Flowers'], ['arches', 'Arches'], ['confetti', 'Confetti'], ['groovy', 'Groovy']],
+    defaults: shapeDefaults, cards: { fans: 'Deco fans', flowers: 'Retro flowers', arches: 'Rainbow arches', groovy: 'Groovy stripes' }, twoTone: true,
+  },
+  nature: {
+    name: 'Nature', group: 'nature', variants: [['leaves', 'Leaves'], ['leopard', 'Leopard'], ['terrazzo', 'Terrazzo'], ['contours', 'Contours'], ['night', 'Night']],
+    defaults: shapeDefaults, cards: { leopard: 'Leopard spots', contours: 'Map contours', night: 'Moon and stars' }, twoTone: true,
+  },
+  flow: {
+    name: 'Flow', group: 'flow', variants: [['maze', 'Maze'], ['circuit', 'Circuit'], ['squiggles', 'Squiggles'], ['sparkles', 'Sparkles']],
+    defaults: shapeDefaults, cards: { maze: 'Maze curves', circuit: 'Circuit lines' }, twoTone: true,
+  },
+  flutes: { name: 'Fluted texture', group: 'texture', variants: [['soft', 'Soft'], ['sharp', 'Sharp']], defaults: { spacing: 44, weight: 1, rotation: 0 }, bold: { weight: 1.6 }, cards: { soft: 'Soft flutes', sharp: 'Sharp flutes' } },
+  grain: { name: 'Micro-grain', group: 'texture', variants: [['fine', 'Fine'], ['coarse', 'Coarse']], defaults: { spacing: 2, weight: 1, rotation: 0 }, bold: { spacing: 6, weight: 2 }, cards: { fine: 'Fine grain', coarse: 'Coarse grain' } },
 }
+export const patternGroups = [['geo', 'Geometric'], ['retro', 'Retro'], ['nature', 'Nature'], ['flow', 'Flowing'], ['weave', 'Woven'], ['lines', 'Lines'], ['dots', 'Dots'], ['texture', 'Texture']]
+
+/** Every pattern in the library, one for each look. */
+export const patternCards = patternGroups.flatMap(([group]) => Object.entries(patternKinds).filter(([, kind]) => kind.group === group)
+  .flatMap(([kind, { variants, cards = {} }]) => variants.map(([variant, name]) => ({ kind, variant, name: cards[variant] ?? name, group }))))
+export const patternName = ({ kind, variant }) => patternCards.find(card => card.kind === kind && card.variant === variant)?.name ?? patternKinds[kind].name
+/** The heavier look for patterns people add themselves. */
+export const boldPattern = (kind, variant) => ({ ...patternKinds[kind].bold, ...patternKinds[kind].boldest?.[variant] })
+/** Whether changing the second color would change the picture. */
+export const usesAccent = ({ kind, variant }) => Boolean(patternKinds[kind].twoTone) && !['maze', 'houndstooth'].includes(variant)
 
 export function createPattern(kind = 'dots', color = '#ffffff') {
   const { variants, defaults } = patternKinds[kind]
   return { kind, variant: variants[0][0], color, scale: 1, ...defaults }
 }
 
+const shapeCache = new Map()
+/** Some of these take a moment to work out, so the latest ones are remembered. */
+function shapeCell(kind, variant, look) {
+  const key = JSON.stringify([kind, variant, look])
+  if (!shapeCache.has(key)) {
+    if (shapeCache.size > 80) shapeCache.delete(shapeCache.keys().next().value)
+    shapeCache.set(key, shapeCells[kind][variant](look))
+  }
+  return shapeCache.get(key)
+}
+
 /**
  * One repeating cell of the pattern. Shapes may spill past the cell edge, so they are repeated
  * around it when a single seamless tile is cut out.
  */
-export function patternCell({ kind, variant, spacing, weight, scale, color }) {
+export function patternCell({ kind, variant, spacing, weight, scale, color, accent }) {
   const s = Math.max(2, spacing * scale)
   const w = weight * scale
+  if (shapeCells[kind]) return shapeCell(kind, variant, { s, w, color, accent: accent ?? color })
   const stroke = d => ({ d, stroke: color, width: w })
   const fill = d => ({ d, fill: color })
   if (kind === 'linework') {
@@ -62,8 +120,9 @@ export function patternCell({ kind, variant, spacing, weight, scale, color }) {
   return null
 }
 
+const withPaths = shapes => shapes.map(shape => ({ ...shape, path: new Path2D(shape.d) }))
 function paint(ctx, shape) {
-  const path = new Path2D(shape.d)
+  const { path } = shape
   if (shape.gradient) {
     const gradient = ctx.createLinearGradient(0, 0, shape.x2, 0)
     for (const [at, color, alpha] of shape.gradient) gradient.addColorStop(at, cssAlpha(color, alpha))
@@ -100,6 +159,9 @@ export function grainTile(variant) {
   return grainTiles.get(variant)
 }
 
+/** Grain people add themselves gets a second pass above full strength. Older grain keeps the look it was saved with. */
+const grainPasses = ({ weight, auto }) => [Math.min(1, weight), ...(auto && weight > 1 ? [Math.min(1, weight - 1)] : [])]
+
 /** Fill a width by height box (in design units) with the pattern. `drift` from 0 to 1 slides one whole cell. */
 export function drawPattern(ctx, pattern, width, height, drift = 0) {
   ctx.save()
@@ -112,16 +174,22 @@ export function drawPattern(ctx, pattern, width, height, drift = 0) {
   if (pattern.kind === 'grain') {
     const tile = grainTile(pattern.variant)
     const size = 256 * Math.max(0.25, (pattern.spacing / 2) * pattern.scale * (pattern.variant === 'coarse' ? 2 : 1))
-    ctx.globalAlpha *= Math.min(1, pattern.weight)
+    const base = ctx.globalAlpha
     ctx.imageSmoothingEnabled = pattern.variant === 'coarse' || size * ctx.getTransform().a < 250
     ctx.imageSmoothingQuality = 'high'
     for (let x = -Math.ceil(reach / size) * size; x < reach; x += size) {
-      for (let y = -Math.ceil(reach / size) * size; y < reach; y += size) ctx.drawImage(tile, x, y, size, size)
+      for (let y = -Math.ceil(reach / size) * size; y < reach; y += size) {
+        for (const strength of grainPasses(pattern)) {
+          ctx.globalAlpha = base * strength
+          ctx.drawImage(tile, x, y, size, size)
+        }
+      }
     }
     ctx.restore()
     return
   }
   const cell = patternCell(pattern)
+  const shapes = withPaths(cell.shapes)
   const slide = drift * cell.w
   const columns = Math.ceil(reach / cell.w) + 1
   const rows = Math.ceil(reach / cell.h) + 1
@@ -130,7 +198,7 @@ export function drawPattern(ctx, pattern, width, height, drift = 0) {
       ctx.save()
       ctx.translate(col * cell.w + slide, -reach)
       ctx.scale(1, (reach * 2) / cell.h)
-      cell.shapes.forEach(shape => paint(ctx, shape))
+      shapes.forEach(shape => paint(ctx, shape))
       ctx.restore()
     }
     ctx.restore()
@@ -140,7 +208,7 @@ export function drawPattern(ctx, pattern, width, height, drift = 0) {
     for (let col = -columns; col <= columns; col++) {
       ctx.save()
       ctx.translate(col * cell.w + slide, row * cell.h)
-      cell.shapes.forEach(shape => paint(ctx, shape))
+      shapes.forEach(shape => paint(ctx, shape))
       ctx.restore()
     }
   }
@@ -196,17 +264,20 @@ export function patternTileSvg(pattern, size, opacity = 1) {
 export function drawPatternTile(ctx, pattern, width, height) {
   if (pattern.kind === 'grain') {
     ctx.imageSmoothingEnabled = false
-    ctx.globalAlpha = Math.min(1, pattern.weight)
-    ctx.drawImage(grainTile(pattern.variant), 0, 0, width, height)
+    for (const strength of grainPasses(pattern)) {
+      ctx.globalAlpha = strength
+      ctx.drawImage(grainTile(pattern.variant), 0, 0, width, height)
+    }
     return
   }
   const cell = patternCell(pattern)
+  const shapes = withPaths(cell.shapes)
   ctx.scale(width / cell.w, height / cell.h)
   for (const row of [-1, 0, 1]) {
     for (const col of [-1, 0, 1]) {
       ctx.save()
       ctx.translate(col * cell.w, row * cell.h)
-      cell.shapes.forEach(shape => paint(ctx, shape))
+      shapes.forEach(shape => paint(ctx, shape))
       ctx.restore()
     }
   }

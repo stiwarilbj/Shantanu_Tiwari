@@ -1,7 +1,7 @@
 import { hexToOklab, paletteRamp, parseHex, sortByLightness } from './color.js'
 import { hashSeed } from './random.js'
 import { epilogue, prelude, vertexShader } from './styles/common.js'
-import { styleById } from './styles/index.js'
+import { glows, styleById } from './styles/index.js'
 
 const finishingShader = `#version 300 es
 precision highp float;
@@ -27,6 +27,8 @@ void main() {
   rgb = mat3(4.0767416621, -1.2684380046, -0.0041960863, -3.3077115913, 2.6097574011, -0.7034186147, 0.2309699292, -0.3413193965, 1.707614701) * lms;
   outColor = vec4(fromLinear(rgb) * s.a, s.a);
 }`
+
+const tones = { auto: 1, light: 2, dark: 3 }
 
 export const neutralFinishing = { hue: 0, saturation: 0, contrast: 0, temperature: 0 }
 export const isNeutral = finishing => !finishing || Object.values(finishing).every(value => !value)
@@ -89,7 +91,7 @@ export class StyleRenderer {
       gl.compileShader(shader)
       return shader
     }
-    const source = id === 'finishing' ? finishingShader : prelude + styleById.get(id).glsl + epilogue
+    const source = id === 'finishing' ? finishingShader : prelude + (glows(styleById.get(id)) ? '#define GLOWS\n' : '') + styleById.get(id).glsl + epilogue
     const program = gl.createProgram()
     const vertex = compile(gl.VERTEX_SHADER, vertexShader)
     const fragment = compile(gl.FRAGMENT_SHADER, source)
@@ -173,7 +175,7 @@ export class StyleRenderer {
     }
   }
 
-  render(ctx, { style, params, palette, seed, light, nodes = [], width, height, phase = 0, pointer = [0, 0], backdrop }) {
+  render(ctx, { style, params, palette, seed, light, nodes = [], width, height, phase = 0, pointer = [0, 0], backdrop, tone }) {
     if (!this.available || this.gl.isContextLost()) return false
     const { gl } = this
     const { program, uniforms: u } = this.program(style)
@@ -197,6 +199,7 @@ export class StyleRenderer {
     gl.uniform1f(u.uDetail, params.detail)
     gl.uniform1f(u.uAngle, (params.angle * Math.PI) / 180)
     gl.uniform1f(u.uSoft, params.soft)
+    gl.uniform1f(u.uTone, tones[tone] ?? 0)
     if (u.uNodes) {
       const list = nodes.slice(0, 8)
       gl.uniform1i(u.uNodeCount, list.length)

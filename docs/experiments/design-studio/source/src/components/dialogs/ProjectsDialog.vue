@@ -1,6 +1,7 @@
 <script setup>
 import { Copy, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import { nextTick, ref } from 'vue'
+import { startAssetDrag } from '../../drag.js'
 import { useAssets } from '../../stores/assets.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
@@ -24,6 +25,10 @@ async function rename(item) {
   await nextTick()
   inputs.value[0]?.select()
 }
+/** The window covers the canvas, so it steps aside once a card is picked up. */
+function pickUp(event, { id, design }) {
+  startAssetDrag(event, { id, kind: 'project', name: design.name, design }, { onStart() { cancel(); ui.projectsOpen = false } })
+}
 function saveName(item) {
   if (!name.value.trim()) return
   studio.renameProject(item, name.value.trim())
@@ -39,10 +44,10 @@ function saveName(item) {
         <button type="button" class="solid-button" @click="cancel(); studio.openProject()"><Plus :size="16" /> New canvas</button>
         <button type="button" class="icon-button" aria-label="Close projects" @click="cancel(); ui.projectsOpen = false"><X :size="19" /></button>
       </header>
-      <p class="field-hint">{{ assets.saves ? 'Designs save automatically in this browser. Download a recipe to keep a backup.' : 'Storage unavailable. Download a recipe before leaving.' }}</p>
+      <p class="field-hint">{{ assets.saves ? 'Designs save automatically in this browser. Open one, or drag it onto the canvas to use it as a layer. Download a recipe to keep a backup.' : 'Storage unavailable. Download a recipe before leaving.' }}</p>
       <div v-if="assets.projects.length" class="cards scroll">
         <article v-for="item in assets.projects" :key="item.id">
-          <button type="button" class="open" :aria-label="'Open ' + item.design.name" @click="cancel(); studio.openProject(item)">
+          <button type="button" class="open" :aria-label="'Open ' + item.design.name" @pointerdown="pickUp($event, item)" @click="cancel(); studio.openProject(item)">
             <Thumb :design="item.design" :size="400" />
             <strong>{{ item.design.name }}</strong>
           </button>
@@ -77,7 +82,7 @@ header h2 { flex: 1; font-size: 1.3rem; }
 header .solid-button { padding-inline: 0.8rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; padding: 0.3rem; }
 article { padding: 0.55rem; background: rgb(255 255 255 / 78%); border-radius: 1rem; min-inline-size: 0; }
-.open { display: block; inline-size: 100%; padding: 0; border: none; border-radius: 0.7rem; background: none; color: inherit; text-align: start; cursor: pointer; }
+.open { display: block; inline-size: 100%; padding: 0; border: none; border-radius: 0.7rem; background: none; color: inherit; text-align: start; cursor: grab; touch-action: pan-y; }
 .open:hover { color: var(--accent); }
 .open canvas { aspect-ratio: 16 / 10; block-size: auto; border-radius: inherit; object-fit: contain; background: #e5ecf6; }
 strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.65rem 0.35rem 0.2rem; font-size: 0.94rem; }

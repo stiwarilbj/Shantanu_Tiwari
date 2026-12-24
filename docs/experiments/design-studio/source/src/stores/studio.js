@@ -1,14 +1,17 @@
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
-import { curatedPalettes, sortByLightness } from '../engine/color.js'
+import { curatedPalettes, shades } from '../engine/color.js'
 import {
-  clone, createDesign, createLayer, createText, defaultMix, defaultNodes, isBackground, layerLabel, patternLayer, readDesign, reframe, styleLayer,
+  addedStyle, clone, createDesign, createLayer, createText, defaultMix, defaultNodes, isBackground, layerLabel, readDesign, reframe, styleLayer,
 } from '../engine/design.js'
+import { addedPattern, colorsUnder, pickInk, settleInk, showsUp } from '../engine/ink.js'
 import { createMosaic, isConnected, mosaicKeys, mosaicSize, tileAt, tilePosition } from '../engine/mosaic/tiles.js'
 import { composeWallpaper } from '../engine/prompt.js'
 import { newId, newSeed } from '../engine/random.js'
+import { canRecolor, recolor } from '../engine/recolor.js'
 import { workingSize } from '../engine/samples.js'
-import { alignBoxes, cropBox, distributeBoxes, uncropBox } from '../engine/snapping.js'
+import { alignBoxes, cropBox, distributeBoxes, hitLayer, uncropBox } from '../engine/snapping.js'
+import { createCompositor, images } from '../engine/studio-engine.js'
 import { styleById } from '../engine/styles/index.js'
 import { editText } from '../engine/text.js'
 import { useAssets } from './assets.js'
@@ -40,10 +43,20 @@ function starterCanvas() {
 
 /** What a design looks like, without the ids that change with every copy. */
 const contentOf = design => JSON.stringify(readDesign(design), (key, value) => (key === 'id' ? undefined : value))
-const lockTile = (mosaic, key) => {
-  const { seed, palette, weight, motif, opacity } = tileAt(mosaic, key)
-  mosaic.locks[key] = { seed, palette: [...palette], weight, opacity, ...(motif && { motif }) }
+/** Put a tile in a square. A tile that isn't locked stays until the next regenerate. */
+function setTile(mosaic, key, { seed, palette, weight, motif, opacity }, locked = true) {
+  delete mosaic.locks[key]
+  delete mosaic.overrides[key]
+  const look = { seed, opacity, ...(motif && { motif }) }
+  if (locked) mosaic.locks[key] = { ...look, palette: [...palette], weight }
+  else mosaic.overrides[key] = { ...look, ...(palette.join() !== mosaic.palette.join() && { palette: [...palette] }) }
 }
+const lockTile = (mosaic, key) => setTile(mosaic, key, tileAt(mosaic, key))
+
+let sampler
+/** Colors of the artwork behind a layer that sits at position `index` in the design. */
+const under = (design, layer, index) => colorsUnder(sampler ??= createCompositor(), toRaw(design), layer, index)
+const seeThrough = layer => layer.type === 'pattern' || layer.type === 'text' || (layer.type === 'style' && !styleById.get(layer.style).base)
 
 // Move the tile's opacity onto the layer so a faded tile can be made opaque again.
 function tileProps({ opacity = 1, ...tile }) {
@@ -100,6 +113,7 @@ export const useStudio = defineStore('studio', {
     /** Save a step. Repeated changes with the same key, such as a slider drag, share one step. */
     record(label, key = null, mode = this.mode) {
       const last = this.history[this.step]
+      if (last && mode === this.mode) this.settlePatterns()
       const state = snapshotOf(this)
       if (last?.state === state) return
       const now = Date.now()
@@ -278,9 +292,7 @@ export const useStudio = defineStore('studio', {
       this.changeMosaic(locked ? 'Unlock tile' : 'Lock tile', mosaic => {
         if (locked) {
           // Keep the tile on screen the same until the next regenerate.
-          const { seed, palette, motif, opacity } = mosaic.locks[key]
-          mosaic.overrides[key] = { seed, opacity, ...(motif && { motif }), ...(palette.join() !== mosaic.palette.join() && { palette }) }
-          delete mosaic.locks[key]
+          setTile(mosaic, key, mosaic.locks[key], false)
         } else {
           lockTile(mosaic, key)
         }
@@ -305,6 +317,18 @@ export const useStudio = defineStore('studio', {
         Object.assign(mosaic.locks[key], changes)
       }, 'opacity' in changes ? 'tile-opacity-' + key : null)
     },
+    /** Trade two squares. A lock moves with its tile. */
+    swapTiles(from, to) {
+      this.changeMosaic('Swap tiles', mosaic => {
+        const [one, two] = [from, to].map(key => ({ tile: tileAt(mosaic, key), locked: Boolean(mosaic.locks[key]) }))
+        setTile(mosaic, to, one.tile, one.locked)
+        setTile(mosaic, from, two.tile, two.locked)
+      })
+    },
+    /** Put a saved tile in a square and keep it there. */
+    putTile(key, tile) {
+      this.changeMosaic('Place tile', mosaic => setTile(mosaic, key, clone({ weight: mosaic.weight, ...tile })))
+    },
     chooseTile(key) {
       this.chosenTiles = this.chosenTiles.includes(key) ? this.chosenTiles.filter(other => other !== key) : [...this.chosenTiles, key]
     },
@@ -328,6 +352,10 @@ export const useStudio = defineStore('studio', {
     },
 
     // ---- Wallpapers -----------------------------------------------------------------------
+    usePromptColors() {
+      this.draft.palette = null
+      this.record('Use prompt colors')
+    },
     generateWallpapers(count = 4) {
       const { prompt, seed, palette, harmony, pinned, aspect } = this.draft
       const ratio = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1 }[aspect]
@@ -347,8 +375,18 @@ export const useStudio = defineStore('studio', {
       else if (extend) this.selected = this.selected.includes(id) ? this.selected.filter(other => other !== id) : [...this.selected, id]
       else this.selected = [id]
     },
-    addLayer(layer, label = `Add ${layerLabel(layer).toLowerCase()}`) {
-      this.design.layers.push(layer)
+    /**
+     * `at` is where the layer was dropped, if it was. A drop off the canvas slides back onto it, and a drop
+     * in the layer list goes above or below the row it landed on.
+     */
+    addLayer(layer, label = `Add ${layerLabel(layer).toLowerCase()}`, at = null) {
+      const { layers, width, height } = this.design
+      if (at?.outside && !layer.fill) {
+        const keepIn = (value, size, whole) => Math.min(Math.max(value, Math.min(size, whole) / 2), whole - Math.min(size, whole) / 2)
+        Object.assign(layer, { x: keepIn(layer.x, layer.w, width), y: keepIn(layer.y, layer.h, height) })
+      }
+      const row = at?.beside ? layers.findIndex(other => other.id === at.beside) : -1
+      layers.splice(row < 0 ? layers.length : row + (at.above ? 1 : 0), 0, layer)
       this.selected = [layer.id]
       useUi().tab[this.mode] = 'layers'
       this.record(label)
@@ -366,7 +404,7 @@ export const useStudio = defineStore('studio', {
       const { width, height } = mosaicSize(mosaic)
       return this.addLayer(createLayer('mosaic', this.design, {
         name: 'Mosaic', mosaic, sizing: 'fit', ...this.placement(at, width / height, 0.68),
-      }))
+      }), undefined, at)
     },
     setFill(on) {
       const { width, height } = this.design
@@ -390,7 +428,7 @@ export const useStudio = defineStore('studio', {
       }
       if (this.mode === 'wallpaper' && style.base && !style.backdrop) {
         const { design } = this
-        const layer = styleLayer(design, id)
+        const layer = addedStyle(design, id)
         if (design.layers.length && isBackground(design.layers[0])) design.layers.splice(0, 1, layer)
         else design.layers.unshift(layer)
         this.selected = [layer.id]
@@ -400,25 +438,36 @@ export const useStudio = defineStore('studio', {
       }
       const options = this.mode === 'canvas' ? { ...this.placement(at), blend: 'normal' }
         : style.base && !style.backdrop ? { opacity: 0.6, blend: 'soft-light' } : {}
-      this.addLayer(styleLayer(this.design, id, options), `Add ${style.name}`)
+      this.addLayer(addedStyle(this.design, id, options), `Add ${style.name}`, at)
     },
+    /** Patterns have no background of their own, so they go straight onto the open design in colors that suit it. */
     addPattern(kind, variant, at) {
-      if (this.context === 'gallery') return
+      if (this.context === 'gallery') this.setMode('canvas')
       const { design } = this
-      const lightPaper = this.mode === 'mosaic' || (this.mode === 'canvas' && design.background === '#ffffff')
-      const color = kind === 'grain' ? '#ffffff' : sortByLightness(design.palette).at(lightPaper ? 0 : -1)
-      const options = this.mode === 'canvas' ? { ...this.placement(at), blend: 'normal', opacity: 0.85 } : {}
-      this.addLayer(patternLayer(design, kind, color, { ...options, pattern: variant ? { variant } : {} }))
+      const box = this.mode === 'canvas' ? this.placement(at) : { fill: true }
+      this.addLayer(addedPattern(design, kind, variant, under(design, box), box), undefined, at)
     },
-    addText(value) {
+    /** Patterns pick new colors after anything under them changes, but only when the old ones stop showing up. */
+    settlePatterns() {
+      const { design } = this
+      design?.layers.forEach((layer, index) => {
+        if (!layer.pattern?.auto || !layer.visible) return
+        // Without its picture, the artwork below isn't what the person sees.
+        if (design.layers.slice(0, index).some(other => other.type === 'image' && !images.has(other.assetId))) return
+        settleInk(layer.pattern, under(design, layer, index), design.palette)
+      })
+    },
+    addText(value, at) {
+      if (this.context === 'gallery') this.setMode('canvas')
       const { design } = this
       const text = { ...createText(value), size: Math.round(design.width * 0.07) }
-      if (design.background === '#ffffff' && !design.layers.some(layer => layer.visible)) text.color = sortByLightness(design.palette)[0]
-      const layer = createLayer('text', design, { text, x: design.width / 2, y: design.height / 2, w: design.width * 0.7, h: 0 })
+      const layer = createLayer('text', design, { text, x: at?.x ?? design.width / 2, y: at?.y ?? design.height / 2, w: design.width * 0.7, h: 0 })
       editText(layer)
-      this.addLayer(layer)
+      const behind = under(design, layer)
+      if (!showsUp(text.color, behind)) text.color = pickInk(behind, design.palette).color
+      this.addLayer(layer, undefined, at)
     },
-    /** Place a tile, wallpaper, patch, image, or whole canvas, centered on a point in design units. */
+    /** Place a tile, wallpaper, patch, image, or whole design, centered on a point in design units. */
     place(asset, at) {
       this.setMode('canvas')
       const { design } = this
@@ -428,17 +477,17 @@ export const useStudio = defineStore('studio', {
         const w = Math.min(design.width * share, design.height * share * ratio)
         return { x, y, w, h: w / ratio }
       }
-      if (asset.kind === 'tile') return this.addLayer(createLayer('tile', design, { ...tileProps(asset.tile), ...fit(1, 0.38) }))
-      if (asset.kind === 'image') return this.addLayer(createLayer('image', design, { name: asset.name, assetId: asset.id, ...fit(asset.width / asset.height, 0.62) }))
+      if (asset.kind === 'tile') return this.addLayer(createLayer('tile', design, { ...tileProps(asset.tile), ...fit(1, 0.38) }), undefined, at)
+      if (asset.kind === 'image') return this.addLayer(createLayer('image', design, { name: asset.name, assetId: asset.id, ...fit(asset.width / asset.height, 0.62) }), undefined, at)
       if (asset.kind === 'patch') {
         const { w, h } = asset.layer
         const scale = Math.min(1, (design.width * 0.7) / w, (design.height * 0.7) / h)
-        return this.addLayer({ ...clone(asset.layer), id: newId('layer'), x, y, w: w * scale, h: h * scale }, 'Add patch')
+        return this.addLayer({ ...clone(asset.layer), id: newId('layer'), x, y, w: w * scale, h: h * scale }, 'Add patch', at)
       }
       const nested = clone(asset.design)
       return this.addLayer(createLayer('design', design, {
         name: nested.name, design: nested, ...fit(nested.width / nested.height, 0.6),
-      }))
+      }), undefined, at)
     },
     applyPalette(colors, label = 'Change palette', key) {
       if (this.context === 'gallery') {
@@ -449,10 +498,35 @@ export const useStudio = defineStore('studio', {
       } else {
         this.change(label, design => {
           design.palette = [...colors]
-          // Deepened copies made for glow styles would otherwise keep the old colors.
-          for (const layer of design.layers) if (layer.type === 'style' && layer.fill) layer.palette = null
+          // In a wallpaper, the deepened copies made for glow styles would otherwise keep the old colors.
+          if (this.mode === 'wallpaper') for (const layer of design.layers) if (layer.type === 'style' && layer.fill) layer.palette = null
         }, key)
       }
+    },
+    /** The layer that takes a color dropped on this spot. See-through layers that cover everything don't get in the way. */
+    layerAt({ x, y }) {
+      return [...this.design.layers].reverse().find(layer => layer.visible && layer.opacity > 0 && !layer.locked && !(layer.fill && seeThrough(layer)) && hitLayer(layer, x, y))
+    },
+    /** Change one layer's colors and leave the rest of the design alone. Takes one color or a whole palette. */
+    recolorLayer(id, colors, key) {
+      const { design } = this
+      const index = design.layers.findIndex(layer => layer.id === id)
+      const layer = design.layers[index]
+      if (!layer || !canRecolor(layer)) return
+      // The poster keeps its palette in two places, so it has its own way to change.
+      if (this.mode === 'mosaic' && layer.type === 'mosaic') return this.applyPalette(colors.length > 1 ? colors : shades(colors[0]), 'Change palette', key)
+      recolor(layer, colors, under(design, layer, index))
+      this.record(`Recolor ${layerLabel(layer)}`, key && `${id}-${key}`)
+    },
+    /** Let a style follow the design's palette again. */
+    clearColors(id) {
+      this.change('Use the design colors', design => { design.layers.find(layer => layer.id === id).palette = null })
+    },
+    setBackground(color) {
+      this.change('Change background', design => {
+        design.background = color
+        design.backgroundOpacity ||= 1
+      })
     },
     applySeed(seed, key = 'seed') {
       if (this.context === 'gallery') {
@@ -475,11 +549,14 @@ export const useStudio = defineStore('studio', {
       this.selected = copies.map(layer => layer.id)
       this.record('Duplicate')
     },
-    removeSelected() {
-      const gone = this.selectedLayers.filter(layer => !layer.locked && (this.mode !== 'mosaic' || layer.type !== 'mosaic'))
+    /** The poster itself and locked layers can't be deleted. */
+    canRemove(layer) { return !layer.locked && (this.mode !== 'mosaic' || layer.type !== 'mosaic') },
+    removeSelected() { this.removeLayers(this.selected) },
+    removeLayers(ids) {
+      const gone = this.design.layers.filter(layer => ids.includes(layer.id) && this.canRemove(layer))
       if (!gone.length) return
       this.design.layers = this.design.layers.filter(layer => !gone.includes(layer))
-      this.selected = []
+      this.selected = this.selected.filter(id => !gone.some(layer => layer.id === id))
       this.record(gone.length > 1 ? `Delete ${gone.length} layers` : `Delete ${layerLabel(gone[0]).toLowerCase()}`)
     },
     moveLayer(id, by) {
@@ -489,6 +566,31 @@ export const useStudio = defineStore('studio', {
       if (from < 0 || from === to) return
       layers.splice(to, 0, layers.splice(from, 1)[0])
       this.record('Reorder layers')
+    },
+    /** Move a layer right above or below another one. */
+    moveLayerBeside(id, other, above) {
+      const { layers } = this.design
+      const from = layers.findIndex(layer => layer.id === id)
+      const beside = layers.findIndex(layer => layer.id === other)
+      if (from < 0 || beside < 0 || from === beside) return
+      this.moveLayer(id, beside + (above ? 1 : 0) - (beside > from ? 1 : 0) - from)
+    },
+    /** Center a layer on a spot. A layer that filled the canvas shrinks to a size that can be moved. */
+    moveLayerTo(id, at) {
+      const layer = this.design.layers.find(item => item.id === id)
+      Object.assign(layer, layer.fill ? this.placement(at) : { x: at.x, y: at.y })
+      this.selected = [id]
+      this.record('Move layer')
+    },
+    /** A copy of a layer that can leave this design. Without a palette of its own, it would change color. */
+    portable(layer) {
+      const copy = clone(layer)
+      if (['style', 'mix', 'text'].includes(copy.type)) copy.palette ??= [...this.design.palette]
+      return copy
+    },
+    /** Keep a copy of a layer in the tray. */
+    saveLayer(layer) {
+      return useAssets().add('patch', { name: layerLabel(layer), layer: { ...this.portable(layer), blend: 'normal', rotation: 0, fill: false } })
     },
     align(how) {
       const layers = this.selectedLayers.filter(layer => !layer.locked && !layer.fill)

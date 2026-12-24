@@ -5,21 +5,25 @@ import { computed, ref, watch } from 'vue'
 import { motifNames } from '../../engine/mosaic/motifs.js'
 import { TILE, drawTile, mosaicKeys, parseKey, tileAt, tileShapes } from '../../engine/mosaic/tiles.js'
 import { createCanvas } from '../../engine/studio-engine.js'
+import { useTray } from '../../tray.js'
 import { paletteFromCanvas } from '../../palette-image.js'
 import { useAssets } from '../../stores/assets.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
 import SliderField from '../fields/SliderField.vue'
 import ModalShell from '../ModalShell.vue'
+import Thumb from '../Thumb.vue'
 
 const studio = useStudio()
 const assets = useAssets()
 const ui = useUi()
+const tray = useTray()
 const canvas = ref(null)
 const key = computed(() => ui.tileOpen)
 const tile = computed(() => key.value && tileAt(studio.mosaic, key.value))
 const locked = computed(() => Boolean(key.value && studio.mosaic.locks[key.value]))
 const place = computed(() => key.value && parseKey(key.value).map(n => n + 1))
+const saved = computed(() => tray.value.find(section => section.id === 'tiles').items.filter(item => item.lock !== key.value))
 const close = () => { ui.tileOpen = null }
 
 watch([tile, canvas], () => {
@@ -90,6 +94,10 @@ function keys(event) {
           <div class="colors"><label v-for="(color, i) in tile.palette" :key="i" :style="{ background: color }"><input type="color" :value="color" :aria-label="`Tile color ${i + 1}`" @change="setColor(i, $event.target.value)"></label></div>
           <button type="button" class="chip-button" @click="takePalette"><Palette :size="15" aria-hidden="true" /> Make a palette from this tile</button>
         </div>
+        <div v-if="saved.length" class="stack">
+          <span class="field-label">Put a saved tile here</span>
+          <div class="saved"><button v-for="item in saved" :key="item.id" type="button" :aria-label="`Put ${item.name} here`" :title="item.name" @click="studio.putTile(key, item.tile)"><Thumb :tile="item.tile" :size="110" /></button></div>
+        </div>
         <dl><dt>Tile seed</dt><dd>{{ tile.seed }}</dd></dl>
         <div class="row end">
           <button type="button" class="chip-button" @click="toCanvas"><Layers :size="15" aria-hidden="true" /> Add to canvas</button>
@@ -117,6 +125,8 @@ header p { margin-block-start: 0.25rem; }
 .colors label:focus-within { outline: 2.5px solid var(--accent); outline-offset: 2px; }
 .colors input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
 .stack .chip-button { justify-self: start; }
+.saved { display: flex; gap: 0.4rem; margin: -0.3rem; padding: 0.3rem; overflow: auto hidden; scrollbar-width: thin; }
+.saved button { flex: none; inline-size: 3.4rem; block-size: 3.4rem; padding: 0; border: 0; background: none; cursor: pointer; }
 dl { margin: 0; font-size: 0.8125rem; }
 dt { font-weight: 550; }
 dd { margin: 0.15rem 0 0; color: var(--ink-soft); overflow-wrap: anywhere; }

@@ -19,7 +19,11 @@ export function useTray() {
       items: assets.wallpapers.filter(item => item.favorite).map(item => ({ id: item.id, kind: 'wallpaper', name: item.design.name, design: item.design })),
     },
     { id: 'canvases', title: 'Saved designs', empty: 'Save the open design to reuse it later.', items: assets.ofKind('canvas') },
-    { id: 'patches', title: 'Patches', empty: 'Use Cut patch in the Layers panel to keep part of a design.', items: assets.ofKind('patch') },
+    {
+      id: 'projects', title: 'Projects', empty: 'Your other projects show up here, ready to add as a layer.',
+      items: assets.projects.filter(item => item.id !== studio.design?.id).map(item => ({ id: item.id, kind: 'project', name: item.design.name, design: item.design })),
+    },
+    { id: 'patches', title: 'Patches', empty: 'Drop a layer here, or use Cut patch in the Layers panel.', items: assets.ofKind('patch') },
     { id: 'palettes', title: 'Palettes', empty: 'Save a palette from the color panel.', items: assets.ofKind('palette') },
     { id: 'images', title: 'Images', empty: 'Add a picture to use as a layer.', items: assets.ofKind('image') },
   ])

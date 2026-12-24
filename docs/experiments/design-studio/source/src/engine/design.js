@@ -4,7 +4,7 @@ import { createPattern, patternKinds } from './patterns.js'
 import { createRandom, newId, newSeed } from './random.js'
 import { maskShapes } from './shapes.js'
 import { motifs } from './mosaic/motifs.js'
-import { defaultParams, styleById } from './styles/index.js'
+import { adapts, defaultParams, styleById } from './styles/index.js'
 
 export const DESIGN_VERSION = 1
 
@@ -16,6 +16,8 @@ export const blendModes = [
   ['soft-light', 'Soft light'],
   ['difference', 'Difference'],
 ]
+/** What a see-through style should stand out against. */
+export const layerTones = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 export const canvasBlend = Object.fromEntries(blendModes.map(([id]) => [id, id === 'normal' ? 'source-over' : id]))
 
 export const textFonts = [
@@ -96,6 +98,12 @@ export function styleLayer(design, id, props = {}) {
     fill: true,
     ...Object.fromEntries(Object.entries(props).filter(([key]) => key !== 'params')),
   })
+}
+
+/** A style the way people add it by hand. See-through ones follow the artwork below so they always show up. */
+export const addedStyle = (design, id, props = {}) => {
+  const style = styleById.get(id)
+  return styleLayer(design, id, { ...(adapts(style) && { tone: 'auto', blend: 'normal' }), ...(style.added && { params: style.added }), ...props })
 }
 
 export const patternLayer = (design, kind, color, props = {}) => createLayer('pattern', design, {
@@ -244,10 +252,12 @@ function readSource(source, palette, depth) {
   switch (source.type) {
     case 'style': {
       const style = styleById.get(source.style)
-      return style ? { ...base, style: style.id, params: readParams(source.params, style) } : null
+      if (!style) return null
+      const tone = adapts(style) && oneOf(source.tone, layerTones.map(([id]) => id), null)
+      return { ...base, style: style.id, params: readParams(source.params, style), ...(tone && { tone }) }
     }
     case 'pattern': {
-      const kind = patternKinds[source.pattern?.kind] ? source.pattern.kind : null
+      const kind = Object.hasOwn(patternKinds, source.pattern?.kind) ? source.pattern.kind : null
       if (!kind) return null
       const start = createPattern(kind)
       return { ...base, pattern: {
@@ -258,6 +268,9 @@ function readSource(source, palette, depth) {
         spacing: number(source.pattern.spacing, 1, 400, start.spacing),
         weight: number(source.pattern.weight, 0.1, 60, start.weight),
         rotation: number(source.pattern.rotation, -360, 360, 0),
+        ...(normalizeHex(source.pattern.accent) && { accent: normalizeHex(source.pattern.accent) }),
+        // These patterns keep choosing their own colors until someone picks one.
+        ...(source.pattern.auto === true && { auto: true }),
       } }
     }
     case 'mosaic': {
