@@ -257,3 +257,46 @@ test('a see-through export looks the same as the canvas once it is back on that 
   })
   for (const [name, value] of Object.entries(report)) expect(value, name).toBeLessThan(name.startsWith('floating') ? 14 : 5)
 })
+
+test('things that move are drawn smaller, but a sharp picture that still fits is kept', async ({ page }) => {
+  const report = await page.evaluate(() => {
+    const { addedStyle, createCompositor, createDesign, curatedPalettes } = window.lab
+    const design = createDesign({ seed: 'amber-kite-204', palette: curatedPalettes[0].colors })
+    design.layers.push(addedStyle(design, 'mesh-gradients'), addedStyle(design, 'glass-morphism'))
+    const compositor = createCompositor()
+    const size = { width: 480, height: 270, reuse: true }
+    const widths = () => design.layers.map(layer => compositor.cache.get(layer.id).canvas.width)
+    const first = compositor.render(design, size)
+    const sharp = widths()
+    design.layers[1].x += 40
+    const same = compositor.render(design, { ...size, quality: 0.5 }) === first
+    const rushed = widths()
+    compositor.render(design, size)
+    const late = createCompositor().render(design, { width: 480, height: 270 })
+    return { sharp, rushed, again: widths(), same, off: window.difference(first, late) }
+  })
+  expect(report.rushed).toEqual([report.sharp[0], Math.round(report.sharp[1] / 2)])
+  expect(report.again).toEqual(report.sharp)
+  expect(report.same).toBe(true)
+  expect(report.off).toBeLessThan(0.05)
+})
+
+test('the ready-made sample pictures match the samples', async ({ page }) => {
+  const report = await page.evaluate(async () => {
+    const [{ createSamples }, { drawSample }] = await Promise.all([import('/src/engine/samples.js'), import('/src/sample-pictures.js')])
+    const { createCanvas, createCompositor } = window.lab
+    const found = {}
+    for (const design of createSamples()) {
+      const ready = createCanvas(1, 1)
+      if (!await drawSample(ready, design, 200)) throw new Error(`${design.name} has no picture`)
+      const live = createCanvas(ready.width, ready.height)
+      live.getContext('2d').drawImage(createCompositor().render(design, { width: ready.width * 2, height: ready.height * 2 }), 0, 0, live.width, live.height)
+      found[design.name] = window.difference(ready, live)
+    }
+    return { found, other: await drawSample(createCanvas(1, 1), { id: 'design-1' }, 200) }
+  })
+  expect(Object.keys(report.found)).toHaveLength(18)
+  // Run `npm run thumbnails` if a change to a style or a sample makes this fail.
+  for (const [name, value] of Object.entries(report.found)) expect(value, name).toBeLessThan(8)
+  expect(report.other).toBe(false)
+})

@@ -1,4 +1,4 @@
-// Draws the style dock's picture sheet with the real engine. Run it after adding or changing a style.
+// Draws the picture sheets for the style dock and the sample wallpapers with the real engine. Run it after adding or changing a style or a sample.
 import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
@@ -10,10 +10,10 @@ try {
   const page = await browser.newPage()
   await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
   await page.goto('http://localhost:43180/blank')
-  const picture = await page.evaluate(async () => {
+  const pictures = await page.evaluate(async () => {
     const load = path => import(/* @vite-ignore */ `/src/engine/${path}.js`)
-    const [{ StyleRenderer }, { Compositor, createCanvas }, { addedStyle, createDesign }, { styles }, { curatedPalettes }] = await Promise.all(
-      ['gl', 'compositor', 'design', 'styles/index', 'color'].map(load))
+    const [{ StyleRenderer }, { Compositor, createCanvas }, { addedStyle, createDesign }, { styles }, { curatedPalettes }, { createSamples, samplePlace, sampleSheet }] = await Promise.all(
+      ['gl', 'compositor', 'design', 'styles/index', 'color', 'samples'].map(load))
     const [columns, width, height] = [8, 176, 110]
     const sheet = createCanvas(columns * width, Math.ceil(styles.length / columns) * height)
     const ctx = sheet.getContext('2d')
@@ -25,9 +25,16 @@ try {
       design.layers.push(addedStyle(design, style.id, { blend: 'normal' }))
       ctx.drawImage(compositor.render(design, { width: width * 2, height: height * 2 }), (i % columns) * width, Math.floor(i / columns) * height, width, height)
     })
-    return sheet.toDataURL('image/webp', 0.84)
+    const wall = createCanvas(sampleSheet.columns * sampleSheet.cell, sampleSheet.rows * sampleSheet.cell)
+    const on = wall.getContext('2d')
+    on.imageSmoothingQuality = 'high'
+    createSamples().forEach((design, i) => {
+      const { x, y, width: w, height: h } = samplePlace(i, design)
+      on.drawImage(compositor.render(design, { width: w * 2, height: h * 2 }), x, y, w, h)
+    })
+    return { 'style-thumbs': sheet.toDataURL('image/webp', 0.84), 'sample-wallpapers': wall.toDataURL('image/webp', 0.8) }
   })
-  writeFileSync(new URL('src/assets/style-thumbs.webp', import.meta.url), Buffer.from(picture.split(',')[1], 'base64'))
+  for (const [name, picture] of Object.entries(pictures)) writeFileSync(new URL(`src/assets/${name}.webp`, import.meta.url), Buffer.from(picture.split(',')[1], 'base64'))
 } finally {
   await browser.close()
   await server.close()

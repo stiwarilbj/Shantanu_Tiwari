@@ -13,6 +13,13 @@ export function createCanvas(width, height) {
   return canvas
 }
 
+/** The same canvas wiped clean, or a new one if the size changed. */
+function cleared(canvas, width, height) {
+  if (canvas?.width !== Math.max(1, Math.round(width)) || canvas.height !== Math.max(1, Math.round(height))) return createCanvas(width, height)
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
 export function usesBackdrop(source) {
   if (source.type === 'style') return source.tone === 'auto' || Boolean(styleById.get(source.style)?.backdrop)
   if (source.type === 'mix') return usesBackdrop(source.mix.a) || usesBackdrop(source.mix.b)
@@ -57,9 +64,10 @@ export class Compositor {
    * `only` limits drawing to certain layer ids, `background: false` leaves out the back of the design,
    * and `quality` below 1 draws the shader layers smaller while things are moving.
    * `isolate` returns one layer on a clear canvas, with glass still bending the layers under it.
+   * `reuse` draws on the same canvas every time, for a caller that copies the picture before it asks for the next one.
    */
-  render(design, { width, height, phase = 0, pointer = [0, 0], only, isolate, background = true, quality = 1, scope = '' }) {
-    const out = createCanvas(width, height)
+  render(design, { width, height, phase = 0, pointer = [0, 0], only, isolate, background = true, quality = 1, scope = '', reuse = false }) {
+    const out = reuse ? this.sheet = cleared(this.sheet, width, height) : createCanvas(width, height)
     const ctx = out.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     if (background && design.background) {
@@ -112,12 +120,13 @@ export class Compositor {
     const shaded = animated ? quality : 1
     const { id, x, y, rotation, opacity, blend, visible, locked, name, ...picture } = layer
     const key = JSON.stringify([
-      picture, w, h, shaded, design.palette, design.light, design.nodes, design.seed,
+      picture, w, h, design.palette, design.light, design.nodes, design.seed,
       animated ? phase : 0, animated ? pointer : 0, behind ? [below, x, y, rotation, phase] : 0,
       layer.type === 'image' ? this.images.has(layer.assetId) : 0,
     ])
     const cached = this.cache.get(cacheId)
-    if (cached?.key === key) return cached.canvas
+    // A sharper picture than needed is ready already, so there's no reason to draw a rougher one.
+    if (cached?.key === key && cached.shaded >= shaded) return cached.canvas
 
     const crop = layer.crop ?? { x: 0, y: 0, w: 1, h: 1 }
     const canvas = createCanvas(w * shaded, h * shaded)
@@ -133,7 +142,7 @@ export class Compositor {
     const ctx = canvas.getContext('2d')
     if (layer.crop) ctx.drawImage(target, -crop.x * full.w, -crop.y * full.h)
     if (layer.mask !== 'none' || layer.feather > 0) this.applyMask(ctx, layer, canvas.width, canvas.height)
-    this.cache.set(cacheId, { key, canvas })
+    this.cache.set(cacheId, { key, shaded, canvas })
     return canvas
   }
 

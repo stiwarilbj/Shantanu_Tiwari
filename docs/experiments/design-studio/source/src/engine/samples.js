@@ -45,6 +45,14 @@ export function outputSize(design, resolution) {
   return ratio > 1 ? { width: long, height: Math.round(long / ratio) } : { width: Math.round(long * ratio), height: long }
 }
 
+/** Where a sample sits on the sheet of ready-made pictures. Each one has a square cell and starts at its top left corner. */
+export const sampleSheet = { columns: 6, rows: Math.ceil(list.length / 6), cell: 520 }
+export function samplePlace(index, { width, height }) {
+  const { columns, cell } = sampleSheet
+  const scale = cell / Math.max(width, height)
+  return { x: (index % columns) * cell, y: Math.floor(index / columns) * cell, width: Math.round(width * scale), height: Math.round(height * scale) }
+}
+
 export const createSamples = () => list.map(([prompt, seed, ratio], i) => ({
   ...composeWallpaper({ prompt, seed, ...workingSize(ratio) }),
   id: `sample-${i}`,

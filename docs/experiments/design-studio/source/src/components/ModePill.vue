@@ -83,18 +83,18 @@ function compareWith(index) {
 </template>
 
 <style scoped>
-.top-zone { position: absolute; z-index: 8; inset: 1rem calc(var(--right) + var(--right-button) + 1rem) auto calc(var(--left) + var(--left-button) + 1rem); container: top-zone / inline-size; pointer-events: none; transition: inset 300ms; }
-.mode-pill { position: relative; display: flex; align-items: center; gap: 0.75rem; inline-size: fit-content; margin-inline: auto; padding: 0.4rem; border-radius: 2rem; pointer-events: auto; }
+.top-zone { position: absolute; z-index: 8; inset: var(--gap) calc(var(--right) + var(--right-button) + var(--gap)) auto calc(var(--left) + var(--left-button) + var(--gap)); container: top-zone / inline-size; pointer-events: none; transition: inset 300ms; }
+.mode-pill { position: relative; display: flex; align-items: center; gap: 0.75rem; inline-size: fit-content; margin-inline: auto; padding: 0.35rem; pointer-events: auto; }
 .modes { display: flex; gap: 0.1rem; }
 .modes button {
-  position: relative; display: flex; align-items: center; gap: 0.45rem; min-block-size: 2.5rem; padding: 0.4rem 0.95rem; border: 0; border-radius: 1.4rem; background: none;
+  position: relative; display: flex; align-items: center; gap: 0.45rem; min-block-size: 2.5rem; padding: 0.4rem 0.95rem; border: 0; border-radius: var(--round-inside); background: none;
   color: var(--ink-soft); font-size: 0.875rem; font-weight: 600; cursor: pointer;
 }
 .modes button:hover, .modes [aria-current] { color: var(--ink); }
 .mode-marker { position: absolute; inset: 0; border-radius: inherit; background: white; box-shadow: 0 3px 12px rgb(24 52 104 / 16%); }
 .modes button > :not(.mode-marker) { position: relative; pointer-events: none; }
 .tools { display: flex; }
-.export { min-block-size: 2.5rem; }
+.export, .projects { min-block-size: 2.5rem; border-radius: var(--round-inside); }
 .timeline { position: absolute; inset: calc(100% + 0.6rem) 0 auto; inline-size: min(21rem, 92cqw); margin-inline: auto; padding: 1.1rem 0.8rem 0.8rem; background: var(--glass-solid); }
 .timeline h2 { padding-inline: 0.5rem; }
 ol { display: grid; max-block-size: min(22rem, 50cqh); margin: 0.6rem 0 0; padding: 0; list-style: none; }
@@ -107,12 +107,12 @@ li [aria-current] i { background: var(--accent); box-shadow: 0 0 0 4px rgb(35 85
 li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li time { color: var(--ink-soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 li.undone { opacity: 0.55; }
-@container studio (width < 760px) { .top-zone { inset: 0.6rem 0.5rem auto; } }
+@container studio (width < 600px) or ((width < 760px) and (orientation: portrait)) { .top-zone { inset: 0.6rem 0.5rem auto; } }
 @container top-zone (width < 800px) {
   .mode-pill { gap: 0.35rem; }
   .modes button { padding-inline: 0.75rem; }
 }
-@container top-zone (width < 745px) {
+@container top-zone (width < 705px) {
   .mode-pill { gap: 0.15rem; }
   .mode-name { display: none; }
   .modes button { padding-inline: 0.7rem; }

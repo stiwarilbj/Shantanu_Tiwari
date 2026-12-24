@@ -12,7 +12,8 @@ const problemsOn = page => page.evaluate(() => {
   const within = (x, y, box) => x > box.left && x < box.right && y > box.top && y < box.bottom
   const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
   // On a phone an open panel is a sheet, and what it covers is out of reach on purpose.
-  const sheet = innerWidth < 760 ? root.querySelector('.inspector-body, .tray-body')?.getBoundingClientRect() : null
+  const ui = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('ui')
+  const sheet = ui.compact ? root.querySelector('.inspector-body, .tray-body')?.getBoundingClientRect() : null
   for (const element of root.querySelectorAll('*')) {
     const box = element.getBoundingClientRect()
     const style = getComputedStyle(element)
@@ -40,13 +41,22 @@ const problemsOn = page => page.evaluate(() => {
     const top = document.elementFromPoint(x, y)
     if (top && !top.matches('.segment-pill') && !element.contains(top) && !top.contains(element) && (!top.closest('label') || top.closest('label') !== element.closest('label'))) found.add(`"${name(element)}" is under "${name(top)}"`)
   }
-  // The artwork stays clear of everything that floats over the bottom of the stage.
+  // Controls sit beside the artwork, never on it or under it. A phone's open sheet is the one thing that comes up from below.
   const frame = root.querySelector('.frame')?.getBoundingClientRect()
-  for (const pill of root.querySelectorAll('.stage-tools .bar > *')) if (frame && pill.offsetWidth && pill.getBoundingClientRect().top < frame.bottom - 0.5) found.add(`The artwork is under "${pill.className}"`)
+  for (const panel of frame ? root.querySelectorAll('.glass:not(.region-actions)') : []) {
+    const box = panel.getBoundingClientRect()
+    if (!box.width || box.right <= frame.left + 0.5 || box.left >= frame.right - 0.5 || (ui.compact && panel.matches('.inspector-body, .tray-body'))) continue
+    if (box.bottom > frame.bottom + 0.5) found.add(`"${panel.className}" is under the canvas`)
+    else if (box.bottom > frame.top + 0.5) found.add(`"${panel.className}" covers the canvas`)
+  }
+  const [strip, zone] = ['.strip-zone > .glass', '.strip-zone'].map(part => root.querySelector(part)?.getBoundingClientRect())
+  if (strip && (strip.top < zone.top - 0.5 || strip.bottom > zone.bottom + 0.5)) found.add(`The strip is ${Math.round(strip.height - zone.height)}px too tall`)
+  const page = document.scrollingElement
+  if (page.scrollHeight > innerHeight || page.scrollWidth > innerWidth) found.add(`The page scrolls: ${page.scrollWidth} by ${page.scrollHeight}`)
   return [...found]
 })
 
-const sizes = [[1440, 900], [1280, 720], [1024, 768], [900, 700], [768, 1024], [600, 900], [390, 844], [360, 640], [320, 568], [844, 390]]
+const sizes = [[1440, 900], [1280, 720], [1280, 640], [1024, 768], [900, 700], [768, 1024], [600, 900], [390, 844], [360, 640], [320, 568], [844, 390], [720, 450]]
 for (const [width, height] of sizes) {
   test.describe(`${width} by ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: width < 800 || height < 400 })
@@ -71,7 +81,8 @@ for (const [width, height] of sizes) {
       await page.goto('/')
       await expect(page.locator('.frame')).toBeVisible()
       await look('blank canvas')
-      if (width < 760) await page.getByRole('button', { name: 'Open asset tray' }).click()
+      const opener = page.getByRole('button', { name: 'Open asset tray' })
+      if (await opener.count()) await opener.click()
       await look('styles')
       await pick(page.locator('.tray'), 'Patterns')
       await look('patterns')

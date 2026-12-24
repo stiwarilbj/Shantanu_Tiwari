@@ -5,7 +5,6 @@ import { AnimatePresence, MotionConfig, motion } from 'motion-v'
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import AssetTray from './components/AssetTray.vue'
 import DragGhost from './components/DragGhost.vue'
-import DropBar from './components/DropBar.vue'
 import Inspector from './components/Inspector.vue'
 import ModePill from './components/ModePill.vue'
 import MosaicOverlay from './components/MosaicOverlay.vue'
@@ -20,6 +19,7 @@ import { setStage } from './drag.js'
 import { decodeDesign } from './engine/share.js'
 import { renderer } from './engine/studio-engine.js'
 import { openFiles } from './open-files.js'
+import { EDGE, INSPECTOR, isCompact, PHONE_STRIP, STRIP, TRAY } from './room.js'
 import { useAssets } from './stores/assets.js'
 import { useStudio } from './stores/studio.js'
 import { useUi } from './stores/ui.js'
@@ -34,10 +34,10 @@ const exportUsed = ref(false)
 const hiddenNotes = ref([])
 
 const { width, height } = useElementSize(() => document.getElementById('app'))
-watch(width, now => {
+watch([width, height], ([now, tall]) => {
   if (!now) return
   const { compact, narrow } = ui
-  ui.compact = now < 760
+  ui.compact = isCompact(now, tall)
   ui.narrow = now < 1080
   if (ui.compact && !compact) ui.panels.tray = ui.panels.inspector = false
   else if (ui.narrow && !narrow && ui.panels.inspector) ui.panels.tray = false
@@ -45,16 +45,23 @@ watch(width, now => {
 watch([height, () => ui.compact, () => ui.panels.tray, () => ui.panels.inspector], ([h, compact, tray, inspector]) => {
   ui.sheetHeight = compact && (tray || inspector) ? Math.min(h * (tray ? 0.4 : 0.48), tray ? 320 : 400) : 0
 })
-// Leave space beside the mode pill for the round button that opens a closed panel. With room to spare, do it on both sides so the pill stays centered.
-const buttonRoom = (open, otherOpen) => (!ui.compact && (!open || (!ui.narrow && !otherOpen)) ? '3.6rem' : '0rem')
 // Floating zones read these to stay clear of each other.
-const room = computed(() => ({
-  '--left-button': buttonRoom(ui.panels.tray, ui.panels.inspector),
-  '--right-button': buttonRoom(ui.panels.inspector, ui.panels.tray),
-  '--left': ui.panels.tray && !ui.compact ? '19.5rem' : '0rem',
-  '--right': ui.panels.inspector && !ui.compact ? '20rem' : '0rem',
-  '--dock-lift': ui.sheetHeight + 'px',
-}))
+const room = computed(() => {
+  const side = (open, size) => `${open && !ui.compact ? EDGE + size : 0}rem`
+  const strip = ui.compact ? PHONE_STRIP : STRIP
+  return {
+    '--gap': `${EDGE}rem`,
+    '--tray': `${TRAY}rem`,
+    '--inspector': `${INSPECTOR}rem`,
+    '--strip': `${strip}rem`,
+    '--left': side(ui.panels.tray, TRAY),
+    '--right': side(ui.panels.inspector, INSPECTOR),
+    // The round button that opens a closed tray, and the strip of tools
+    '--left-button': side(!ui.panels.tray, STRIP),
+    '--right-button': side(studio.context !== 'gallery' || !ui.panels.inspector, STRIP),
+    '--dock-lift': ui.sheetHeight + 'px',
+  }
+})
 // Poster tiles are buttons, except while the Layers panel is open and the layers above them can be moved.
 const editable = computed(() => !studio.editingTiles && (studio.mode !== 'mosaic' || (ui.panels.inspector && ui.tab.mosaic === 'layers')))
 const modal = computed(() => Boolean(ui.projectsOpen || ui.exporting || ui.tileOpen || ui.wallpaperOpen))
@@ -170,7 +177,6 @@ useEventListener(window, 'keydown', event => {
         <AssetTray />
         <Inspector />
         <StageTools />
-        <DropBar />
         <ProjectsDialog />
         <div v-if="notes.length" class="notes">
           <p v-for="[id, text] in notes" :key="id" class="glass">{{ text }}<button v-if="id === 'storage' && studio.design" type="button" class="chip-button" @click="ui.openExport({ tab: 'pack' })">Style Pack</button><button type="button" class="icon-button small" aria-label="Dismiss" @click="hiddenNotes.push(id)"><X :size="16" /></button></p>
@@ -188,6 +194,6 @@ useEventListener(window, 'keydown', event => {
 <style scoped>
 .studio { position: absolute; inset: 0; overflow: clip; background: radial-gradient(ellipse at 70% 0%, #d9e9ff, transparent 66%), radial-gradient(ellipse at 20% 100%, #e2e3fa, transparent 70%); }
 .view { position: absolute; inset: 0; }
-.notes { position: absolute; z-index: 10; inset: auto 1rem calc(var(--dock-lift) + 3.5rem); display: grid; justify-items: center; gap: 0.5rem; pointer-events: none; }
+.notes { position: absolute; z-index: 10; inset: auto calc(var(--right) + var(--right-button) + 1rem) calc(var(--dock-lift) + 1.5rem) calc(var(--left) + 1rem); display: grid; justify-items: center; gap: 0.5rem; pointer-events: none; }
 .notes p { display: flex; align-items: center; gap: 0.6rem; max-inline-size: 38rem; padding: 0.6rem 0.6rem 0.6rem 1.1rem; background: var(--glass-solid); pointer-events: auto; }
 </style>

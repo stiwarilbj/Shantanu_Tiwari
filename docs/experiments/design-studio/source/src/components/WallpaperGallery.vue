@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { startAssetDrag } from '../drag.js'
 import { promptPalette, readPrompt } from '../engine/prompt.js'
 import { aspects, resolutions } from '../engine/samples.js'
+import { holdThumbnails } from '../engine/studio-engine.js'
 import { styleById } from '../engine/styles/index.js'
 import { useAssets } from '../stores/assets.js'
 import { useStudio } from '../stores/studio.js'
@@ -31,6 +32,9 @@ const roomStyle = computed(() => {
 const filters = computed(() => [['all', 'All'], ['mine', 'Yours'], ['samples', 'Samples'], ['favorites', 'Favorites']].map(([id, name]) => [id, name, assets.wallpapersIn(id).length]))
 const shown = computed(() => assets.wallpapersIn(ui.wallpaperFilter))
 
+// The view fades in first, and then the pictures arrive.
+holdThumbnails(300)
+
 const GAP = 18
 const CAPTION = 34
 /** Masonry: each picture goes to the shortest column, so they stay close to newest first. */
@@ -43,7 +47,9 @@ const layout = computed(() => {
     const picture = w * (item.design.height / item.design.width)
     const spot = { x: column * (w + GAP), y: heights[column], width: w, height: picture + CAPTION }
     heights[column] += picture + CAPTION + GAP
-    return { item, spot }
+    // No sharper than the screen can show, in steps so a small change in width doesn't draw everything again.
+    const size = Math.min(520, Math.ceil((Math.max(w, picture) * Math.min(window.devicePixelRatio || 1, 2)) / 60) * 60)
+    return { item, spot, size }
   })
   return { cards, height: Math.max(0, ...heights) }
 })
@@ -62,7 +68,7 @@ function create() {
 </script>
 
 <template>
-  <div ref="scroller" class="gallery scroll" :style="roomStyle" data-drop="gallery">
+  <div ref="scroller" class="gallery scroll" :style="roomStyle" data-drop="gallery" @scroll.passive="holdThumbnails()">
     <div class="room" aria-hidden="true" />
     <form class="prompt-bar glass" data-drop="prompt" :class="{ landing: ui.drag?.lands && ui.drag.target === 'prompt' }" @submit.prevent="create">
       <div class="prompt">
@@ -95,10 +101,10 @@ function create() {
     <!-- Reserve space for the absolute cards without changing the content box measured by useElementSize. -->
     <ul ref="wall" class="wall" :style="{ paddingBottom: `${layout.height}px` }" aria-label="Wallpapers">
       <motion.li
-        v-for="{ item, spot } in layout.cards" :key="item.id" class="card" :initial="{ ...spot, opacity: 0, scale: 0.92 }" :animate="{ ...spot, opacity: width ? 1 : 0, scale: 1 }"
+        v-for="{ item, spot, size } in layout.cards" :key="item.id" class="card" :initial="{ ...spot, opacity: 0, scale: 0.92 }" :animate="{ ...spot, opacity: width ? 1 : 0, scale: 1 }"
         :transition="{ type: 'spring', stiffness: 260, damping: 32, opacity: { duration: 0.3 } }">
         <button type="button" class="open" :style="{ '--wait': `linear-gradient(160deg, ${item.design.palette.join(', ')})` }" :aria-label="`Open ${item.design.name}`" @pointerdown="startAssetDrag($event, { id: item.id, kind: 'wallpaper', name: item.design.name, design: item.design })" @click="ui.wallpaperOpen = item.id">
-          <Thumb :design="item.design" :size="520" />
+          <Thumb v-if="width" :design="item.design" :size="size" />
         </button>
         <p :title="item.design.name">{{ item.design.name }}</p>
         <button type="button" class="heart" :aria-pressed="item.favorite" :aria-label="`${item.favorite ? 'Remove' : 'Add'} ${item.design.name} ${item.favorite ? 'from' : 'to'} favorites`" @click="assets.toggleFavorite(item.id)"><Heart :size="16" :fill="item.favorite ? 'currentColor' : 'none'" /></button>
@@ -108,14 +114,16 @@ function create() {
 </template>
 
 <style scoped>
-.gallery { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 1.1rem; padding: 5.6rem calc(var(--right) + 1.25rem) calc(var(--dock-lift) + 4.5rem) calc(var(--left) + 1.25rem); transition: padding 300ms; }
+.gallery { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 1.1rem; padding: 5rem calc(var(--right) + 1rem) calc(var(--dock-lift) + 1.5rem) calc(var(--left) + 1rem); transition: padding 300ms; }
 .room {
   position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: background 500ms; opacity: 0.6;
   background:
     radial-gradient(ellipse 60% 55% at 8% 4%, color-mix(in oklab, var(--b) 70%, white), transparent 70%), radial-gradient(ellipse 55% 60% at 96% 12%, color-mix(in oklab, var(--c) 65%, white), transparent 70%),
     radial-gradient(ellipse 65% 60% at 84% 104%, color-mix(in oklab, var(--a) 55%, white), transparent 72%), radial-gradient(ellipse 60% 55% at 10% 100%, color-mix(in oklab, var(--d) 60%, white), transparent 72%);
 }
-.prompt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; inline-size: min(48rem, 100%); padding: 0.7rem; border-radius: 1.75rem; background: rgb(247 250 255 / 78%); }
+.prompt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; inline-size: min(48rem, 100% - var(--left-button) - var(--right-button)); padding: 0.7rem; background: rgb(247 250 255 / 78%); }
+/* Centered under the top bar, which leaves room for the buttons in the corners */
+.prompt-bar, .filters { margin-inline: var(--left-button) var(--right-button); }
 .prompt-bar.landing { box-shadow: 0 0 0 3px var(--accent), var(--float); }
 .pins { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-inline-start: 0.2rem; }
 .pin { cursor: grab; touch-action: none; }
@@ -139,7 +147,7 @@ function create() {
 .heart[aria-pressed="true"] { color: #cf2f56; }
 .empty { padding: 1.1rem 1.5rem; }
 @media (hover: none) { .heart { opacity: 1; } }
-@container studio (width < 760px) {
+@container studio (width < 600px) or ((width < 760px) and (orientation: portrait)) {
   .gallery { padding: 4.5rem 0.75rem calc(var(--dock-lift) + 4rem); }
   .prompt-bar { position: relative; }
   .choices { justify-content: center; }
