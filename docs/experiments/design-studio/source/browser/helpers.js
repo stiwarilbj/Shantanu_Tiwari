@@ -65,16 +65,30 @@ export const middle = async locator => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-/** The drawn artwork, shrunk so small differences between runs don't matter. */
-export const artwork = page => page.evaluate(() => {
-  const small = document.createElement('canvas')
-  small.width = 64
-  small.height = 40
-  const ctx = small.getContext('2d')
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(document.querySelector('canvas.picture'), 0, 0, 64, 40)
-  return [...ctx.getImageData(0, 0, 64, 40).data]
-})
+/** The middle of a card, once it is in view and has stopped moving. */
+export const grab = async locator => {
+  await locator.scrollIntoViewIfNeeded()
+  let [last, now] = [null, await middle(locator)]
+  while (!last || Math.hypot(now.x - last.x, now.y - last.y) > 0.5) {
+    await locator.page().waitForTimeout(120)
+    ;[last, now] = [now, await middle(locator)]
+  }
+  return now
+}
+
+/** The drawn artwork, shrunk so small differences between runs don't matter. Art that isn't in motion is given time to turn sharp first. */
+export async function artwork(page) {
+  if (!await read(page, 'studio', 'store.design.motion.on')) await expect(page.locator('canvas.picture')).toHaveAttribute('data-detail', '1')
+  return page.evaluate(() => {
+    const small = document.createElement('canvas')
+    small.width = 64
+    small.height = 40
+    const ctx = small.getContext('2d')
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(document.querySelector('canvas.picture'), 0, 0, 64, 40)
+    return [...ctx.getImageData(0, 0, 64, 40).data]
+  })
+}
 export const difference = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
 
 export async function openExport(page, tabName) {

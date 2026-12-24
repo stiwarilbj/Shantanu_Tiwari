@@ -137,7 +137,7 @@ test('a change made right before leaving is kept', async ({ page }) => {
 test('removing a tray picture can be undone and never blanks a design that uses it', async ({ page }) => {
   await openStudio(page, 'canvas')
   await page.locator('.inspector input[type="file"]').setInputFiles(await picture(page))
-  await expect.poll(() => read(page, 'studio', 'store.docs.canvas.layers.at(-1).type')).toBe('image')
+  await expect.poll(() => read(page, 'studio', 'store.docs.canvas.layers.at(-1)?.type')).toBe('image')
   await pick(page.locator('.tray'), 'Assets')
   const remove = page.getByRole('button', { name: /^Remove photo/ })
   await remove.click()

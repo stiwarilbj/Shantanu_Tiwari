@@ -1,4 +1,4 @@
-import { drag, expect, middle, openStudio, read, setMode, tab, test } from './helpers.js'
+import { drag, expect, grab, middle, openStudio, read, setMode, tab, test } from './helpers.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const layers = page => read(page, 'studio', 'store.design.layers')
@@ -67,7 +67,8 @@ test('the artwork is in full detail again after a drag', async ({ page }) => {
   const from = await middle(page.locator('.frame'))
   await drag(page, from, { x: from.x + 90, y: from.y + 40 }, { steps: 30 })
   expect((await layers(page))[1].x).not.toBe(960)
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(400)
+  await expect(page.locator('canvas.picture')).toHaveAttribute('data-detail', '1')
   const off = await page.evaluate(async () => {
     const { createCompositor } = await import('/src/engine/studio-engine.js')
     const studio = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('studio')
@@ -97,8 +98,42 @@ test('the cut buttons stay on screen when the box reaches the bottom of the canv
   expect(await layers(page)).toHaveLength(2)
 })
 
+test('a layer can be held over the settings button to reach the mixer', async ({ page }) => {
+  await page.goto('/')
+  await setMode(page, 'canvas')
+  await call(page, "studio.addStyle('mesh-gradients')")
+  await page.waitForTimeout(500)
+  const go = async locator => { const at = await grab(locator); await page.mouse.move(at.x, at.y, { steps: 6 }) }
+  await drag(page, await middle(page.locator('.frame')), await middle(button(page, 'Open inspector')), { release: false })
+  // The rest of the strip is the place to delete it.
+  await expect(page.locator('[data-drop="trash"]')).toBeVisible()
+  await expect(page.locator('.inspector-body')).toBeVisible()
+  await go(page.locator('[data-drop="inspector-mix"]'))
+  await go(page.locator('[data-drop="mix-a"]'))
+  await expect(page.locator('.ghost')).toContainText('Use as the first idea')
+  await page.mouse.up()
+  await expect(button(page, 'First idea: Mesh Gradients')).toBeVisible()
+  expect(await layers(page)).toHaveLength(1)
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
+  const finger = async (page, at) => {
+    const client = await page.context().newCDPSession(page)
+    const touch = (type, point) => client.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ ...point, id: 1 }] : [] })
+    await touch('touchStart', at)
+    return {
+      async move(to) {
+        const from = at
+        for (let k = 1; k <= 10; k++) {
+          await touch('touchMove', { x: from.x + ((to.x - from.x) * k) / 10, y: from.y + ((to.y - from.y) * k) / 10 })
+          await page.waitForTimeout(16)
+        }
+        at = to
+      },
+      lift: () => touch('touchEnd'),
+    }
+  }
   test('every tool is in the strip, and a layer dropped on it is deleted', async ({ page }) => {
     await page.goto('/')
     await setMode(page, 'canvas')
@@ -112,18 +147,61 @@ test.describe('on a phone', () => {
     expect(panel.x).toBeGreaterThan(0)
     await button(page, 'Opacity').tap()
 
-    const client = await page.context().newCDPSession(page)
-    const touch = (type, point) => client.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ ...point, id: 1 }] : [] })
-    const [from, to] = [await middle(page.locator('.frame')), { x: strip.x + strip.width / 2, y: strip.y + strip.height / 2 }]
-    await touch('touchStart', from)
-    for (let k = 1; k <= 10; k++) {
-      await touch('touchMove', { x: from.x + ((to.x - from.x) * k) / 10, y: from.y + ((to.y - from.y) * k) / 10 })
-      await page.waitForTimeout(16)
-    }
-    await expect(page.locator('[data-drop="trash"]')).toHaveClass(/over/)
+    const hand = await finger(page, await middle(page.locator('.frame')))
+    await hand.move({ x: strip.x + strip.width / 2, y: strip.y + strip.height / 2 })
+    const trash = page.locator('[data-drop="trash"]')
+    await hand.move(await middle(trash))
+    await expect(trash).toHaveClass(/over/)
     await page.waitForTimeout(150)
-    await touch('touchEnd')
+    await hand.lift()
     expect(await layers(page)).toHaveLength(0)
     await expect(button(page, 'Open asset tray')).toBeVisible()
+  })
+
+  test('a layer can be held over the panel button and saved to Assets', async ({ page }) => {
+    await page.goto('/')
+    await setMode(page, 'canvas')
+    await call(page, "studio.addStyle('mesh-gradients')")
+    await page.waitForTimeout(500)
+    const saved = () => read(page, 'assets', 'store.items.filter(item => item.kind !== "project").length')
+    const [tray, trash, assets] = [button(page, 'Open asset tray'), page.locator('[data-drop="trash"]'), page.locator('[data-drop="assets"]')]
+
+    // The strip slides up when the panel opens. Letting go without moving must not delete the layer that ends up over the delete spot.
+    let hand = await finger(page, await middle(page.locator('.frame')))
+    await hand.move(await middle(tray))
+    await hand.move(await middle(tray))
+    await expect(page.locator('.tray-body')).toBeVisible()
+    await grab(trash)
+    // Nor may the settings button, which slides there too, open its panel in place of this one.
+    await page.waitForTimeout(700)
+    await expect(page.locator('.tray-body')).toBeVisible()
+    await hand.lift()
+    expect(await layers(page)).toHaveLength(1)
+    await call(page, 'studio.undo()')
+    await button(page, 'Close asset tray').tap()
+    await grab(tray)
+
+    hand = await finger(page, await middle(page.locator('.frame')))
+    await hand.move(await middle(tray))
+    await hand.move(await middle(tray))
+    await hand.move(await grab(page.locator('[data-drop="tray-assets"]')))
+    await hand.move(await grab(assets))
+    await page.waitForTimeout(150)
+    await hand.lift()
+    await expect.poll(saved).toBe(1)
+    expect(await layers(page)).toHaveLength(1)
+
+    // The same works from a row in the layer list, whose own panel closes on the way.
+    await button(page, 'Close asset tray').tap()
+    await button(page, 'Open inspector').tap()
+    await tab(page, 'Layers')
+    hand = await finger(page, await grab(page.locator('.layers .layer .grip')))
+    await hand.move(await middle(tray))
+    await hand.move(await middle(tray))
+    await hand.move(await grab(assets))
+    await page.waitForTimeout(150)
+    await hand.lift()
+    await expect.poll(saved).toBe(2)
+    expect(await layers(page)).toHaveLength(1)
   })
 })

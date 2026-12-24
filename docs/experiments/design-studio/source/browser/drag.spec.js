@@ -1,4 +1,4 @@
-import { drag, expect, middle, openStudio, pick, read, setMode, tab, test } from './helpers.js'
+import { drag, expect, grab, middle, openStudio, pick, read, setMode, tab, test } from './helpers.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const layers = page => read(page, 'studio', 'store.design.layers')
@@ -12,16 +12,6 @@ const spot = async (page, x, y) => {
   return { x: box.x + box.width * x, y: box.y + box.height * y }
 }
 const undo = page => page.getByTitle('Undo (Ctrl+Z)').click()
-/** The middle of a card, once it is in view and has stopped moving. */
-const grab = async locator => {
-  await locator.scrollIntoViewIfNeeded()
-  let [last, now] = [null, await middle(locator)]
-  while (!last || Math.hypot(now.x - last.x, now.y - last.y) > 0.5) {
-    await locator.page().waitForTimeout(120)
-    ;[last, now] = [now, await middle(locator)]
-  }
-  return now
-}
 /** Rows slide into place after the list changes. */
 const settled = page => expect(page.locator('.row-move, .row-enter-active')).toHaveCount(0)
 async function canvas(page, ...styles) {

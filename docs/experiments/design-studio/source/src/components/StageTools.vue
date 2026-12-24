@@ -17,7 +17,7 @@ const opacityButton = ref(null)
 const opacityPanel = ref(null)
 const opacityOpen = ref(false)
 const canFade = computed(() => !ui.compare.on && ui.tool === 'move' && !studio.editingTiles && studio.editableLayers.length > 0)
-// While a layer of the open design is being dragged, the whole strip is the place to delete it.
+// While a layer of the open design is being dragged, the strip is the place to delete it. The panel buttons stay, so the layer can go to a closed panel.
 const deleting = computed(() => ui.drag?.asset.kind === 'layer' && Boolean(studio.design?.layers.some(layer => ui.drag.asset.ids.includes(layer.id))))
 watch([canFade, () => studio.selected.join(',')], () => { opacityOpen.value = false })
 onClickOutside(opacityPanel, () => { opacityOpen.value = false }, { ignore: [opacityButton] })
@@ -33,52 +33,50 @@ async function toggleOpacity() {
 <template>
   <div v-if="ui.compact || !gallery || !ui.panels.inspector" class="strip-zone" :class="{ hug: ui.compact || gallery, gallery, squeezed: ui.sheetHeight > 0 }">
     <div class="strip glass" :class="{ deleting }" role="group" aria-label="Canvas tools" data-panel>
+      <button v-if="ui.compact && !ui.panels.tray" type="button" class="tool" aria-expanded="false" aria-label="Open asset tray" title="Styles, patterns, and assets" data-drop="open-tray" @click="ui.toggle('tray')">
+        <PanelLeftOpen :size="19" aria-hidden="true" /><b v-if="kept">{{ kept }}</b><span class="name">Styles</span>
+      </button>
+      <button v-if="!ui.panels.inspector" type="button" class="tool" aria-expanded="false" :aria-label="studio.editingTiles ? 'Mosaic settings' : 'Open inspector'" :title="studio.editingTiles ? 'Mosaic settings' : gallery ? 'Settings' : 'Layers and settings'" data-drop="open-inspector" @click="ui.toggle('inspector')">
+        <SlidersHorizontal :size="19" aria-hidden="true" /><span class="name">Settings</span>
+      </button>
       <p v-if="deleting" class="delete" :class="{ over: ui.drag.target === 'trash' }" data-drop="trash"><Trash2 :size="20" aria-hidden="true" /><span>Drop to delete</span></p>
-      <template v-else>
-        <button v-if="ui.compact && !ui.panels.tray" type="button" class="tool" aria-expanded="false" aria-label="Open asset tray" title="Styles, patterns, and assets" data-drop="open-tray" @click="ui.toggle('tray')">
-          <PanelLeftOpen :size="19" aria-hidden="true" /><b v-if="kept">{{ kept }}</b><span class="name">Styles</span>
-        </button>
-        <button v-if="!ui.panels.inspector" type="button" class="tool" aria-expanded="false" :aria-label="studio.editingTiles ? 'Mosaic settings' : 'Open inspector'" :title="studio.editingTiles ? 'Mosaic settings' : gallery ? 'Settings' : 'Layers and settings'" data-drop="open-inspector" @click="ui.toggle('inspector')">
-          <SlidersHorizontal :size="19" aria-hidden="true" /><span class="name">Settings</span>
-        </button>
-        <template v-if="!gallery">
-          <button v-if="studio.context === 'wallpaper'" type="button" class="tool" aria-label="All wallpapers" title="All wallpapers" @click="studio.closeWallpaper()"><Images :size="19" aria-hidden="true" /><span class="name">All</span></button>
-          <template v-if="studio.editingTiles">
-            <button type="button" class="tool" aria-label="On canvas" title="Edit tiles on the canvas" :aria-pressed="studio.tileView === 'canvas'" @click="studio.tileView = 'canvas'"><Square :size="19" aria-hidden="true" /><span class="name">Canvas</span></button>
-            <button type="button" class="tool" aria-label="Full grid" title="Edit tiles in the full grid" :aria-pressed="studio.tileView === 'full'" @click="studio.tileView = 'full'"><Grid3x3 :size="19" aria-hidden="true" /><span class="name">Grid</span></button>
-            <button type="button" class="tool done" title="Done" @click="studio.tileView = null"><Check :size="19" aria-hidden="true" /><span class="name">Done</span></button>
-          </template>
-          <template v-else-if="selected">
-            <template v-if="studio.placedMosaic">
-              <button type="button" class="tool" aria-label="Edit tiles" title="Edit tiles" @click="studio.tileView = 'canvas'"><PencilRuler :size="19" aria-hidden="true" /><span class="name">Edit</span></button>
-              <label class="tool" title="How the mosaic fits its box">
-                <Proportions :size="19" aria-hidden="true" /><span class="name">Sizing</span>
-                <select aria-label="Mosaic sizing" :value="studio.layer.sizing" @change="studio.setSizing($event.target.value)">
-                  <option value="fit">Fit</option>
-                  <option value="fill">Fill</option>
-                  <option value="stretch">Stretch</option>
-                </select>
-              </label>
-            </template>
-            <button type="button" class="tool" :aria-label="studio.layer.fill ? 'Unpin' : 'Fill canvas'" :title="studio.layer.fill ? 'Unpin from the canvas edges' : 'Fill canvas'" @click="studio.setFill(!studio.layer.fill)">
-              <component :is="studio.layer.fill ? Shrink : Expand" :size="19" aria-hidden="true" /><span class="name">{{ studio.layer.fill ? 'Unpin' : 'Fill' }}</span>
-            </button>
-          </template>
-          <div v-if="canFade" class="opacity">
-            <button ref="opacityButton" type="button" class="tool" title="Opacity" aria-label="Opacity" :aria-expanded="opacityOpen" @click="toggleOpacity">
-              <Blend :size="19" aria-hidden="true" /><span class="name">Opacity</span>
-              <span class="value">{{ studio.selectionOpacity === null ? 'Mixed' : Math.round(studio.selectionOpacity * 100) + '%' }}</span>
-            </button>
-            <div v-if="opacityOpen" ref="opacityPanel" class="glass opacity-panel" @keydown.esc.stop.prevent="toggleOpacity">
-              <SelectionOpacity />
-            </div>
-          </div>
-          <div v-if="!studio.gridDesign" class="zoom" role="group" aria-label="Zoom">
-            <button type="button" class="tool" aria-label="Zoom in" title="Zoom in" @click="ui.zoom = Math.min(6, ui.zoom * 1.25)"><Plus :size="17" aria-hidden="true" /></button>
-            <button type="button" class="tool value" aria-label="Fit to screen" title="Fit to screen" @click="ui.zoom = 1">{{ Math.round(ui.zoom * 100) }}%</button>
-            <button type="button" class="tool" aria-label="Zoom out" title="Zoom out" @click="ui.zoom = Math.max(0.3, ui.zoom / 1.25)"><Minus :size="17" aria-hidden="true" /></button>
-          </div>
+      <template v-else-if="!gallery">
+        <button v-if="studio.context === 'wallpaper'" type="button" class="tool" aria-label="All wallpapers" title="All wallpapers" @click="studio.closeWallpaper()"><Images :size="19" aria-hidden="true" /><span class="name">All</span></button>
+        <template v-if="studio.editingTiles">
+          <button type="button" class="tool" aria-label="On canvas" title="Edit tiles on the canvas" :aria-pressed="studio.tileView === 'canvas'" @click="studio.tileView = 'canvas'"><Square :size="19" aria-hidden="true" /><span class="name">Canvas</span></button>
+          <button type="button" class="tool" aria-label="Full grid" title="Edit tiles in the full grid" :aria-pressed="studio.tileView === 'full'" @click="studio.tileView = 'full'"><Grid3x3 :size="19" aria-hidden="true" /><span class="name">Grid</span></button>
+          <button type="button" class="tool done" title="Done" @click="studio.tileView = null"><Check :size="19" aria-hidden="true" /><span class="name">Done</span></button>
         </template>
+        <template v-else-if="selected">
+          <template v-if="studio.placedMosaic">
+            <button type="button" class="tool" aria-label="Edit tiles" title="Edit tiles" @click="studio.tileView = 'canvas'"><PencilRuler :size="19" aria-hidden="true" /><span class="name">Edit</span></button>
+            <label class="tool" title="How the mosaic fits its box">
+              <Proportions :size="19" aria-hidden="true" /><span class="name">Sizing</span>
+              <select aria-label="Mosaic sizing" :value="studio.layer.sizing" @change="studio.setSizing($event.target.value)">
+                <option value="fit">Fit</option>
+                <option value="fill">Fill</option>
+                <option value="stretch">Stretch</option>
+              </select>
+            </label>
+          </template>
+          <button type="button" class="tool" :aria-label="studio.layer.fill ? 'Unpin' : 'Fill canvas'" :title="studio.layer.fill ? 'Unpin from the canvas edges' : 'Fill canvas'" @click="studio.setFill(!studio.layer.fill)">
+            <component :is="studio.layer.fill ? Shrink : Expand" :size="19" aria-hidden="true" /><span class="name">{{ studio.layer.fill ? 'Unpin' : 'Fill' }}</span>
+          </button>
+        </template>
+        <div v-if="canFade" class="opacity">
+          <button ref="opacityButton" type="button" class="tool" title="Opacity" aria-label="Opacity" :aria-expanded="opacityOpen" @click="toggleOpacity">
+            <Blend :size="19" aria-hidden="true" /><span class="name">Opacity</span>
+            <span class="value">{{ studio.selectionOpacity === null ? 'Mixed' : Math.round(studio.selectionOpacity * 100) + '%' }}</span>
+          </button>
+          <div v-if="opacityOpen" ref="opacityPanel" class="glass opacity-panel" @keydown.esc.stop.prevent="toggleOpacity">
+            <SelectionOpacity />
+          </div>
+        </div>
+        <div v-if="!studio.gridDesign" class="zoom" role="group" aria-label="Zoom">
+          <button type="button" class="tool" aria-label="Zoom in" title="Zoom in" @click="ui.zoom = Math.min(6, ui.zoom * 1.25)"><Plus :size="17" aria-hidden="true" /></button>
+          <button type="button" class="tool value" aria-label="Fit to screen" title="Fit to screen" @click="ui.zoom = 1">{{ Math.round(ui.zoom * 100) }}%</button>
+          <button type="button" class="tool" aria-label="Zoom out" title="Zoom out" @click="ui.zoom = Math.max(0.3, ui.zoom / 1.25)"><Minus :size="17" aria-hidden="true" /></button>
+        </div>
       </template>
     </div>
   </div>

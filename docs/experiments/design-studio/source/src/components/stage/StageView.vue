@@ -111,6 +111,7 @@ function draw(now) {
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(picture, 0, 0)
+    canvas.dataset.detail = detail
     if (!rushed || now - glowed > 120) {
       glowed = now
       paintGlow(canvas)
