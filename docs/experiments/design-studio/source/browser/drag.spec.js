@@ -335,6 +335,69 @@ test('resting on a closed panel button opens it, so one drag can go from the can
   expect(await names(page)).toEqual(['Clay Morphism', 'Silky Fluid Flow'])
 })
 
+test('resting on another mode on the way never changes what a drop means', async ({ page }) => {
+  const modes = page.locator('.modes button')
+  const go = async point => page.mouse.move(point.x, point.y, { steps: 6 })
+  // A pin only ever comes off, wherever it is let go.
+  await openStudio(page, 'wallpaper')
+  await card(page, 'Mesh Gradients').click()
+  await drag(page, await grab(button(page, 'Unpin Mesh Gradients')), await middle(modes.nth(2)), { hold: 750 })
+  expect(await read(page, 'studio', '[store.mode, store.draft.pinned, store.docs.canvas.layers.length]')).toEqual(['wallpaper', [], 0])
+
+  // A poster tile goes onto the canvas from its button, or anywhere on the canvas once that opens.
+  await setMode(page, 'mosaic')
+  await page.waitForTimeout(400)
+  await drag(page, await middle(page.locator('[data-tile="1,1"]')), await middle(modes.nth(2)), { hold: 750 })
+  await expect.poll(async () => (await layers(page)).map(layer => layer.type)).toEqual(['tile'])
+  await setMode(page, 'mosaic')
+  await page.waitForTimeout(400)
+  await drag(page, await middle(page.locator('[data-tile="1,2"]')), await middle(modes.nth(2)), { hold: 750, release: false })
+  await go(await spot(page, 0.25, 0.3))
+  await page.mouse.up()
+  const placed = (await layers(page)).at(-1)
+  expect(await layers(page)).toHaveLength(2)
+  expect(placed.type).toBe('tile')
+  // Within a screen pixel or two of where it was let go.
+  expect(Math.hypot(placed.x - 480, placed.y - 324)).toBeLessThan(4)
+
+  // A layer row can still be saved after the gallery opens, and there is nothing there to delete.
+  await tab(page, 'Layers')
+  await call(page, 'studio.removeLayers(studio.design.layers.map(layer => layer.id)); studio.addStyle("clay-morphism")')
+  for (const place of ['trash', 'tray-assets']) {
+    await setMode(page, 'canvas')
+    await settled(page)
+    await drag(page, await grab(row(page, 'Clay Morphism')), await middle(modes.nth(1)), { hold: 750, release: false })
+    expect(await read(page, 'studio', 'store.context')).toBe('gallery')
+    const target = page.locator(`[data-drop="${place}"]`)
+    if (place === 'trash') await expect(target).toHaveCount(0)
+    else await go(await middle(target))
+    await page.mouse.up()
+  }
+  expect(await read(page, 'assets', 'store.items.filter(item => item.kind === "patch").map(item => item.name)')).toEqual(['Clay Morphism'])
+  expect(await read(page, 'studio', 'store.docs.canvas.layers.map(layer => layer.name)')).toEqual(['Clay Morphism'])
+})
+
+test('a tile from a mosaic on the canvas is copied into the poster, never swapped inside it', async ({ page }) => {
+  await canvas(page)
+  await page.getByRole('button', { name: 'Add mosaic' }).click()
+  await call(page, 'studio.changeMosaic("New look", mosaic => { mosaic.seed = "other-seed-9" })')
+  await button(page, 'Edit tiles').click()
+  await button(page, 'Full grid').click()
+  await page.waitForTimeout(400)
+  const poster = () => read(page, 'studio', 'store.docs.mosaic.layers.find(layer => layer.type === "mosaic").mosaic')
+  const before = await poster()
+  expect(before.seed).not.toBe('other-seed-9')
+  await drag(page, await middle(page.locator('[data-tile="1,1"]')), await middle(page.locator('.modes button').first()), { hold: 750, release: false })
+  expect(await read(page, 'studio', 'store.mode')).toBe('mosaic')
+  const { x, y } = await grab(page.locator('[data-tile="2,3"]'))
+  await page.mouse.move(x, y, { steps: 6 })
+  await expect(page.locator('.ghost')).toContainText('Put the tile here')
+  await page.mouse.up()
+  const after = await poster()
+  expect(Object.keys(after.locks)).toEqual(['2,3'])
+  expect(after.overrides).toEqual(before.overrides)
+})
+
 test.describe('by touch', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
   const finger = async page => {
@@ -348,7 +411,8 @@ test.describe('by touch', () => {
           await touch('touchMove', { x: from.x + ((to.x - from.x) * k) / 10, y: from.y + ((to.y - from.y) * k) / 10 })
           await page.waitForTimeout(16)
         }
-        await page.waitForTimeout(to.rest ?? 0)
+        // Lifting a moving finger is a flick, and Chrome ignores a tap that comes right after one.
+        await page.waitForTimeout(to.rest ?? 150)
       }
       await touch('touchEnd')
     }

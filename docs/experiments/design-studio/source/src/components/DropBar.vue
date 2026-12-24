@@ -1,11 +1,13 @@
 <script setup>
 import { Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { useStudio } from '../stores/studio.js'
 import { useUi } from '../stores/ui.js'
 
-// Takes the place of the zoom buttons while a layer is being dragged.
+// Takes the place of the zoom buttons while a layer of the open design is being dragged.
+const studio = useStudio()
 const ui = useUi()
-const shown = computed(() => ui.drag?.asset.kind === 'layer')
+const shown = computed(() => ui.drag?.asset.kind === 'layer' && studio.design?.layers.some(layer => ui.drag.asset.ids.includes(layer.id)))
 const over = computed(() => ui.drag?.target === 'trash')
 </script>
 

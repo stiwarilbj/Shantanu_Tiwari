@@ -43,6 +43,12 @@ export const layerAsset = (layer, { ids = [layer.id], held = false } = {}) => ({
  */
 const colorsOf = asset => ({ palette: asset.colors, color: [asset.color] })[asset.kind]
 const stageOnly = new Set(['stage', 'layer', 'layers', 'gallery', 'prompt', 'mode', 'tile'])
+/*
+ * Resting on a button can open another mode mid-drag, so ask what is on screen now, not where the drag began.
+ * A tile only counts as the mosaic's own while that same mosaic is the one being edited.
+ */
+const ownTile = asset => Boolean(asset.tileKey) && asset.from === useStudio().mosaicLayer?.id
+const ownLayers = asset => useStudio().design?.layers.filter(layer => asset.ids?.includes(layer.id)) ?? []
 const pictures = 'Pictures and grain keep their own colors. Try another layer.'
 
 /** Colors change the layer they land on. On the empty canvas, a palette changes the design and one color changes the background. */
@@ -76,8 +82,8 @@ const targets = {
     const studio = useStudio()
     const colors = colorsOf(asset)
     if (colors) return paint(asset, colors, spotAt(point))
-    // The poster's own tiles only trade places with each other.
-    if (asset.tileKey) return null
+    // While a mosaic is being edited, its own tiles only trade places with each other.
+    if (ownTile(asset) && (studio.mode === 'mosaic' || studio.editingTiles)) return null
     const spot = studio.mode === 'canvas' || asset.kind === 'text' ? spotAt(point) : undefined
     if (asset.kind === 'layer') {
       const own = studio.design.layers.find(layer => layer.id === asset.id)
@@ -103,8 +109,8 @@ const targets = {
   mode(asset, id) {
     const studio = useStudio()
     const colors = colorsOf(asset)
-    const own = asset.kind === 'layer' && studio.design?.layers.some(layer => layer.id === asset.id)
-    if (id === studio.mode && (own || asset.tileKey)) return null
+    const own = asset.kind === 'layer' && ownLayers(asset).length > 0
+    if (id === studio.mode && (own || (id !== 'canvas' && asset.tileKey))) return null
     if (id !== 'canvas' && !colors && !['style', 'pattern', 'text'].includes(asset.kind)) return { no: 'That goes on the canvas. Drop it there instead.' }
     return { note: `Add to ${{ mosaic: 'the mosaic', wallpaper: 'the wallpaper', canvas: 'the canvas' }[id]}`, run() {
       studio.setMode(id)
@@ -137,7 +143,7 @@ const targets = {
   },
   /** The rest of the Layers panel. */
   layers(asset) {
-    if (asset.kind === 'layer' || colorsOf(asset) || asset.tileKey) return null
+    if (asset.kind === 'layer' || colorsOf(asset)) return null
     return { note: fillsBack(asset) ? 'Set as the background' : joins(asset) ? 'Add as the top layer' : 'Add to the canvas', run: () => applyAsset(asset) }
   },
   tile(asset, key, point) {
@@ -145,14 +151,14 @@ const targets = {
     const colors = colorsOf(asset)
     if (colors) return { note: 'Recolor this tile', run: () => studio.editTile(key, { palette: colors.length > 1 ? [...colors] : shades(colors[0]) }, 'Recolor tile') }
     if (asset.kind !== 'tile') return targets.stage(asset, '', point)
-    if (asset.tileKey === key) return null
-    if (asset.tileKey) return { note: 'Swap tiles', run: () => studio.swapTiles(asset.tileKey, key) }
+    if (ownTile(asset) && asset.tileKey === key) return null
+    if (ownTile(asset)) return { note: 'Swap tiles', run: () => studio.swapTiles(asset.tileKey, key) }
     return { note: 'Put the tile here', run: () => studio.putTile(key, asset.tile) }
   },
   trash(asset) {
     const studio = useStudio()
     if (asset.kind !== 'layer') return null
-    const layers = studio.design.layers.filter(layer => asset.ids.includes(layer.id))
+    const layers = ownLayers(asset)
     if (!layers.length) return null
     if (!layers.some(layer => studio.canRemove(layer))) return { no: layers[0].locked ? 'Unlock this layer to delete it.' : 'The poster can’t be deleted.' }
     return { note: 'Delete', run() {
@@ -167,14 +173,14 @@ const targets = {
     const assets = useAssets()
     const ui = useUi()
     if (asset.kind === 'layer') {
-      const layers = studio.design.layers.filter(layer => asset.ids.includes(layer.id))
+      const layers = ownLayers(asset)
       if (studio.mode === 'mosaic' && layers.some(layer => layer.type === 'mosaic')) return { no: 'Use Save design to keep the whole poster.' }
       return { note: 'Save to Assets', run() {
         for (const layer of layers.length ? layers : [asset.layer]) studio.saveLayer(layer)
         ui.toast(layers.length > 1 ? `${layers.length} layers saved to Assets` : `${asset.name} saved to Assets`)
       } }
     }
-    if (asset.tileKey) {
+    if (ownTile(asset)) {
       if (studio.mosaic.locks[asset.tileKey]) return { no: 'That tile is already in Assets.' }
       return { note: 'Lock and save', run: () => studio.lockTiles([asset.tileKey]) }
     }
@@ -224,7 +230,8 @@ export function carry(asset, preview) {
       hovered = target
       clearTimeout(timer)
       const [, place, id] = /^([a-z]+)-(.*)$/.exec(target ?? '') ?? []
-      if (opens[place] && !(asset.held && place === 'mode')) {
+      // A pin only comes off, so it has nowhere to go that needs opening.
+      if (opens[place] && asset.kind !== 'pin' && !(asset.held && place === 'mode')) {
         timer = setTimeout(async () => {
           opens[place](id)
           // Something new may be under the pointer now, even if it hasn't moved.

@@ -54,7 +54,7 @@ let painting = null
 function press(event, cell) {
   current.value = cell.key
   if (!ui.choosingTiles) {
-    startAssetDrag(event, { id: `lock:${cell.key}`, kind: 'tile', name: 'Mosaic tile', tile: clone(tileAt(studio.mosaic, cell.key)), tileKey: cell.key }, { axis: null })
+    startAssetDrag(event, { id: `lock:${cell.key}`, kind: 'tile', name: 'Mosaic tile', tile: clone(tileAt(studio.mosaic, cell.key)), tileKey: cell.key, from: studio.mosaicLayer.id }, { axis: null })
     return
   }
   if (event.button !== 0) return
