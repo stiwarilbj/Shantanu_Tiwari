@@ -1,10 +1,9 @@
 import sheet from './assets/style-thumbs.webp'
-import { patternKinds } from './engine/patterns.js'
 import { styles } from './engine/styles/index.js'
 
-// The sheet holds one small picture for each style and pattern, drawn ahead of time by make-thumbnails.mjs.
+// The sheet holds one small picture for each style, drawn ahead of time by make-thumbnails.mjs.
 const COLUMNS = 8
-const ids = [...styles.map(style => style.id), ...Object.keys(patternKinds)]
+const ids = styles.map(style => style.id)
 const rows = Math.ceil(ids.length / COLUMNS)
 
 export const stylePictures = Object.fromEntries(ids.map((id, index) => [id, {

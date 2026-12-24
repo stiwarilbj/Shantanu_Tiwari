@@ -12,7 +12,7 @@ Watch blobs hunt, gather food, and pass on traits like size and speed. Open Fami
 
 ### [Design Studio](https://stiwarilbj.github.io/Shantanu_Tiwari/experiments/design-studio/)
 
-Start with a blank canvas and drag in a style, photo, or mosaic. Adjust the opacity of any layer, edit individual tiles, or describe a wallpaper to get four designs. Open Projects to find work saved in this browser, or download a Style Pack to keep a copy.
+Start with a blank canvas and drag in styles, photos, text, or mosaics. The Patterns tab has 39 patterns with no background, so whatever you put them on shows through. Drag colors onto a layer to repaint it, swap mosaic tiles, or describe a wallpaper, then download your work from Export.
 
 ## [Learning](https://stiwarilbj.github.io/Shantanu_Tiwari/learning/)
 

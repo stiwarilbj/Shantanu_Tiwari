@@ -1,14 +1,16 @@
 <script setup>
 import { useElementSize } from '@vueuse/core'
-import { Heart, Sparkles } from 'lucide-vue-next'
+import { Heart, Sparkles, X } from 'lucide-vue-next'
 import { motion } from 'motion-v'
 import { computed, ref } from 'vue'
 import { startAssetDrag } from '../drag.js'
 import { promptPalette, readPrompt } from '../engine/prompt.js'
 import { aspects, resolutions } from '../engine/samples.js'
+import { styleById } from '../engine/styles/index.js'
 import { useAssets } from '../stores/assets.js'
 import { useStudio } from '../stores/studio.js'
 import { useUi } from '../stores/ui.js'
+import { stylePictures } from '../style-pictures.js'
 import SegmentedField from './fields/SegmentedField.vue'
 import Thumb from './Thumb.vue'
 
@@ -62,7 +64,7 @@ function create() {
 <template>
   <div ref="scroller" class="gallery scroll" :style="roomStyle" data-drop="gallery">
     <div class="room" aria-hidden="true" />
-    <form class="prompt-bar glass" @submit.prevent="create">
+    <form class="prompt-bar glass" data-drop="prompt" :class="{ landing: ui.drag?.lands && ui.drag.target === 'prompt' }" @submit.prevent="create">
       <div class="prompt">
         <label class="sr-only" for="wallpaper-prompt">Describe a wallpaper</label>
         <input id="wallpaper-prompt" v-model="studio.draft.prompt" type="text" maxlength="400" placeholder="Misty teal dawn behind fluted glass" autocomplete="off" @change="studio.saveSoon()">
@@ -76,6 +78,12 @@ function create() {
           <template v-else-if="studio.draft.prompt.trim()">No color, mood, or place words found, so these words set the seed instead.</template>
           <template v-else>Name colors, weather, places, moods, or materials.</template>
         </p>
+      </div>
+      <div v-if="studio.draft.pinned.length || studio.draft.palette" class="pins">
+        <button v-if="studio.draft.palette" type="button" class="chip-button" aria-label="Go back to colors from the prompt" title="Go back to colors from the prompt" @click="studio.usePromptColors()"><span class="strip"><i v-for="(color, i) in studio.draft.palette" :key="i" :style="{ background: color }" /></span><X :size="14" /></button>
+        <button
+          v-for="id in studio.draft.pinned" :key="id" type="button" class="chip-button pin" :aria-label="`Unpin ${styleById.get(id).name}`" title="Drag this off the bar to unpin it, or select it"
+          @pointerdown="startAssetDrag($event, { kind: 'pin', id, name: styleById.get(id).name }, { axis: null, preview: stylePictures[id] })" @click="studio.addStyle(id)">{{ styleById.get(id).name }} <X :size="14" /></button>
       </div>
     </form>
 
@@ -108,6 +116,11 @@ function create() {
     radial-gradient(ellipse 65% 60% at 84% 104%, color-mix(in oklab, var(--a) 55%, white), transparent 72%), radial-gradient(ellipse 60% 55% at 10% 100%, color-mix(in oklab, var(--d) 60%, white), transparent 72%);
 }
 .prompt-bar { position: sticky; inset-block-start: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; inline-size: min(48rem, 100%); padding: 0.7rem; border-radius: 1.75rem; background: rgb(247 250 255 / 78%); }
+.prompt-bar.landing { box-shadow: 0 0 0 3px var(--accent), var(--float); }
+.pins { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-inline-start: 0.2rem; }
+.pin { cursor: grab; touch-action: none; }
+.strip { display: flex; inline-size: 4.5rem; block-size: 1.1rem; border-radius: 0.5rem; overflow: clip; }
+.strip i { flex: 1; }
 .prompt { display: flex; gap: 0.5rem; }
 .prompt input { flex: 1; padding: 0.65rem 1.1rem; border-radius: 1.25rem; font-size: 1rem; }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; padding-inline-start: 0.2rem; }

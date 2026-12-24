@@ -28,6 +28,7 @@ uniform int uNodeCount;
 uniform sampler2D uBackdrop;
 uniform mat3 uBackdropMatrix;
 uniform float uHasBackdrop;
+uniform float uTone; // 0 draws the style as is, 1 reads the artwork below, 2 expects light artwork, 3 expects dark
 out vec4 outColor;
 
 const float TAU = 6.28318530718;
@@ -122,13 +123,45 @@ vec4 backdropBlur(vec2 uv, float radius) {
   sum /= 20.0;
   return vec4(sum.rgb / max(sum.a, 1e-4), sum.a);
 }
+// How light the artwork under a see-through layer is. Light needs ink to show up, and dark needs glow.
+float paper(vec4 under) {
+  if (uTone < 0.5 || uTone > 2.5) return 0.0;
+  if (uTone > 1.5) return 1.0;
+  return mix(1.0, smoothstep(0.44, 0.54, luma(under.rgb)), under.a);
+}
+vec3 deepen(vec3 c, float most) { return c * min(1.0, most / max(luma(c), 1e-3)); }
+vec3 inkColor() { return deepen(pal(0), 0.26); }
+// Turn a glow into ink where the artwork below is light. Colored parts keep their hue and white parts take the palette's.
+vec4 inked(vec4 c, float light) {
+  float white = min(c.r, min(c.g, c.b));
+  vec3 ink = deepen(mix(c.rgb, inkColor(), smoothstep(0.3, 0.8, white)), 0.32);
+  return vec4(mix(c.rgb, ink, light), 1.0 - pow(1.0 - c.a, mix(1.7, 2.4, light)));
+}
 vec2 toUv(vec2 offset) { return offset * min(uFull.x, uFull.y) / uFull; }
 
 // Glass keeps the refracted backdrop where there is one, and only its tint and shine where there is not.
 vec4 glass(vec4 back, vec3 tint, float amount, vec3 glow) {
   // Give glass a visible tint even over plain white paper.
-  float paper = smoothstep(0.92, 1.0, min(back.r, min(back.g, back.b))) * back.a;
-  tint = mix(tint, pal(0), 0.62 * paper);
+  float blank = smoothstep(0.92, 1.0, min(back.r, min(back.g, back.b))) * back.a;
+  if (uTone < 0.5) tint = mix(tint, pal(0), 0.62 * blank);
+  float light = paper(back);
+  if (light > 0.0) {
+    // White shine disappears on light artwork, so the shine becomes a deep edge and the tint gets stronger.
+    float white = smoothstep(0.55, 0.95, min(tint.r, min(tint.g, tint.b)));
+    // Mid tones leave less room to darken, so aim further below them and cover a little more.
+    float ground = mix(1.0, luma(back.rgb), back.a);
+    float mid = smoothstep(0.85, 0.55, ground);
+    tint = mix(tint, deepen(mix(tint, pal(2), white), min(0.5, ground - mix(0.3, 0.42, mid))), light);
+    amount = mix(amount, min(0.78, 0.2 + amount * 1.4 + 0.2 * mid), light);
+    float edge = sat(max(glow.r, max(glow.g, glow.b)) * 1.1);
+    vec3 body = back.rgb * back.a * (1.0 - amount) + tint * amount;
+    float cover = back.a * (1.0 - amount) + amount;
+    vec4 pane = over(vec4(inkColor(), edge), vec4(body / max(cover, 1e-4), cover));
+    if (light > 0.999) return pane;
+    vec3 lit = body + glow;
+    float shown = cover + edge * (1.0 - cover);
+    return mix(vec4(clamp(lit / max(shown, 1e-4), 0.0, 1.0), shown), pane, light);
+  }
   vec3 c = back.rgb * back.a * (1.0 - amount) + tint * amount;
   float a = back.a * (1.0 - amount) + amount;
   float g = sat(max(glow.r, max(glow.g, glow.b)));
@@ -145,6 +178,10 @@ void main() {
   vec2 p = (frag - 0.5 * uFull) * px();
   vec4 c = style(uv, p);
   c = clamp(c, 0.0, 1.0);
+#ifdef GLOWS
+  // Judge a wide area, so a busy pattern below doesn't flip the layer between glow and ink spot by spot.
+  if (uTone > 0.5) c = inked(c, paper(backdropBlur(uv, 0.09)));
+#endif
   // A half-step of noise hides banding in slow gradients.
   float dither = (float(pcg3(uvec3(uvec2(frag), 7u)).x >> 8u) / 16777216.0 - 0.5) / 255.0;
   c.rgb = clamp(c.rgb + dither, 0.0, 1.0);

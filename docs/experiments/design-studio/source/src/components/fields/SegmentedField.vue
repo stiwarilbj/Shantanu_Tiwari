@@ -8,6 +8,8 @@ defineProps({
   // [value, name] pairs, with an optional icon component third
   options: { type: Array, required: true },
   hideLabel: Boolean,
+  // A dragged item can rest on a segment to open it. This names the segments for drag.js.
+  drops: { type: String, default: '' },
 })
 defineEmits(['update:modelValue'])
 const id = useId()
@@ -17,7 +19,7 @@ const id = useId()
   <div class="segmented-field" role="radiogroup" :aria-labelledby="`${id}-label`">
     <span :id="`${id}-label`" :class="hideLabel ? 'sr-only' : 'field-label'">{{ label }}</span>
     <div class="segments">
-      <label v-for="[value, name, icon] in options" :key="value" :class="{ on: value === modelValue }" :title="icon ? name : undefined">
+      <label v-for="[value, name, icon] in options" :key="value" :class="{ on: value === modelValue }" :title="icon ? name : undefined" :data-drop="drops ? `${drops}-${value}` : undefined">
         <motion.span v-if="value === modelValue" class="segment-pill" :layout-id="`${id}-pill`" :transition="{ type: 'spring', stiffness: 520, damping: 40 }" />
         <input type="radio" :name="id" :checked="value === modelValue" :aria-label="name" @change="$emit('update:modelValue', value)">
         <component :is="icon" v-if="icon" :size="17" aria-hidden="true" />

@@ -21,7 +21,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'volumetric-altocumulus', name: 'Volumetric Altocumulus',
+    id: 'volumetric-altocumulus', name: 'Volumetric Altocumulus', mist: true,
     words: ['altocumulus', 'cumulus', 'puffy', 'fluffy', 'sky', 'heaven', 'summer'],
     glsl: `
 float puffs(vec2 q) {
@@ -83,7 +83,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'ephemeral-cloud-formations', name: 'Ephemeral Cloud Formations', angle: -14,
+    id: 'ephemeral-cloud-formations', name: 'Ephemeral Cloud Formations', mist: true, angle: -14,
     words: ['cloud', 'clouds', 'cloudy', 'cirrus', 'wispy', 'airy', 'breeze', 'windy', 'feather'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {
@@ -126,7 +126,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'ambient-particle-dust', name: 'Ambient Particle Dust', blend: 'screen',
+    id: 'ambient-particle-dust', name: 'Ambient Particle Dust', added: { intensity: 2, detail: 1 }, blend: 'screen',
     words: ['particle', 'particles', 'dust', 'sparkle', 'sparkles', 'bokeh', 'firefly', 'fireflies', 'snow', 'snowy', 'stars', 'starry'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {

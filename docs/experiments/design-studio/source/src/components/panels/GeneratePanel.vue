@@ -1,9 +1,7 @@
 <script setup>
-import { X } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { harmonies } from '../../engine/color.js'
 import { promptPalette, readPrompt } from '../../engine/prompt.js'
-import { styleById } from '../../engine/styles/index.js'
 import { useStudio } from '../../stores/studio.js'
 import PaletteEditor from '../fields/PaletteEditor.vue'
 import SeedField from '../fields/SeedField.vue'
@@ -13,8 +11,8 @@ const studio = useStudio()
 const draft = computed(() => studio.draft)
 const suggested = computed(() => promptPalette(readPrompt(draft.value.prompt), `${draft.value.prompt.trim().toLowerCase()}/${draft.value.seed}`, draft.value.harmony))
 function setOwn(on) {
-  draft.value.palette = on ? [...suggested.value] : null
-  studio.record(on ? 'Use my palette' : 'Use prompt colors')
+  if (on) studio.applyPalette(suggested.value, 'Use my palette')
+  else studio.usePromptColors()
 }
 function setHarmony(event) {
   draft.value.harmony = event.target.value
@@ -28,10 +26,7 @@ function setHarmony(event) {
   </div>
   <div class="section">
     <h3>Pinned styles</h3>
-    <p v-if="!draft.pinned.length" class="field-hint">Select styles in the sidebar to use them in every new wallpaper.</p>
-    <ul v-else class="pins">
-      <li v-for="id in draft.pinned" :key="id"><button type="button" class="chip-button" :aria-label="`Unpin ${styleById.get(id).name}`" @click="studio.addStyle(id)">{{ styleById.get(id).name }} <X :size="14" /></button></li>
-    </ul>
+    <p class="field-hint">{{ draft.pinned.length ? 'New wallpapers will use the styles under your prompt. Drag one away to unpin it.' : 'Drag up to four styles onto the prompt, or select them in the sidebar, to use them in every new wallpaper.' }}</p>
   </div>
   <div class="section">
     <h3>Colors</h3>
@@ -48,7 +43,6 @@ function setHarmony(event) {
 </template>
 
 <style scoped>
-.pins { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .preview { display: flex; block-size: 2.6rem; border-radius: 0.95rem; overflow: clip; box-shadow: 0 5px 14px rgb(24 52 104 / 14%); }
 .preview i { flex: 1; }
 </style>

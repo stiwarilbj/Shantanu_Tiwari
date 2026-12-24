@@ -13,6 +13,7 @@ export const useUi = defineStore('ui', {
     sheetHeight: 0,
     tab: { mosaic: 'mosaic', gallery: 'generate', wallpaper: 'layers', canvas: 'layers' },
     dockGroup: 'all',
+    patternGroup: 'all',
     compare: { on: false, at: 0.5, step: 0 },
     snapping: true,
     showLight: true,
@@ -26,6 +27,7 @@ export const useUi = defineStore('ui', {
     wallpaperOpen: null,
     wallpaperFilter: 'all',
     choosingTiles: false,
+    // The item being dragged, where it is, and what letting go would do. See drag.js.
     drag: null,
     toasts: [],
   }),

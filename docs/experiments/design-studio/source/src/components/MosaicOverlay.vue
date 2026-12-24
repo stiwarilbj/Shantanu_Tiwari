@@ -54,8 +54,7 @@ let painting = null
 function press(event, cell) {
   current.value = cell.key
   if (!ui.choosingTiles) {
-    if (studio.editingTiles) return
-    startAssetDrag(event, { id: `lock:${cell.key}`, kind: 'tile', name: 'Mosaic tile', tile: clone(tileAt(studio.mosaic, cell.key)) }, { axis: null })
+    startAssetDrag(event, { id: `lock:${cell.key}`, kind: 'tile', name: 'Mosaic tile', tile: clone(tileAt(studio.mosaic, cell.key)), tileKey: cell.key, from: studio.mosaicLayer.id }, { axis: null })
     return
   }
   if (event.button !== 0) return
@@ -85,14 +84,15 @@ function keys(event, cell) {
   const next = `${cell.row + by[0]},${cell.col + by[1]}`
   const target = root.value.querySelector(`[data-tile="${next}"]`)
   if (!target) return
+  if (event.shiftKey) studio.swapTiles(cell.key, next)
   current.value = next
   target.focus()
 }
 </script>
 
 <template>
-  <div ref="root" class="tiles" :style="frameStyle" :class="{ choosing: ui.choosingTiles, placed: frame }" role="group" aria-label="Mosaic tiles. Arrow keys move between tiles, Enter opens one, and L locks it.">
-    <div v-for="cell in cells" :key="cell.key" class="cell" :class="{ locked: cell.locked, chosen: cell.chosen }" :style="cell.style">
+  <div ref="root" class="tiles" :style="frameStyle" :class="{ choosing: ui.choosingTiles, placed: frame }" role="group" aria-label="Mosaic tiles. Arrow keys move between tiles, Shift with an arrow key swaps two, Enter opens one, and L locks it.">
+    <div v-for="cell in cells" :key="cell.key" class="cell" :class="{ locked: cell.locked, chosen: cell.chosen, landing: ui.drag?.lands && ui.drag.target === `tile-${cell.key}`, lifted: ui.drag?.asset.tileKey === cell.key }" :style="cell.style" :data-drop="`tile-${cell.key}`">
       <button
         type="button" class="tile" :data-tile="cell.key" :tabindex="cell.key === focusable ? 0 : -1" :aria-pressed="ui.choosingTiles ? cell.chosen : undefined"
         :aria-label="`Tile in row ${cell.row + 1}, column ${cell.col + 1}${cell.locked ? ', locked' : ''}`" @focus="current = cell.key"
@@ -111,6 +111,8 @@ function keys(event, cell) {
 .cell { position: absolute; container-type: inline-size; }
 .tile { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer; transition: box-shadow 140ms; touch-action: none; }
 .cell:hover .tile { box-shadow: 0 0 0 2.5px white, 0 8px 22px rgb(14 28 60 / 34%); }
+.landing .tile { box-shadow: 0 0 0 3.5px var(--accent), 0 8px 22px rgb(14 28 60 / 34%); }
+.lifted .tile { background: rgb(233 240 250 / 55%); }
 .choosing .cell:not(.chosen) .tile { background: rgb(233 240 250 / 42%); }
 .choosing .chosen .tile { box-shadow: 0 0 0 3px var(--accent); }
 .badge {

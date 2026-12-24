@@ -25,7 +25,7 @@ async function toggleOpacity() {
 </script>
 
 <template>
-  <div v-if="studio.context !== 'gallery'" class="stage-tools" data-panel>
+  <div v-if="studio.context !== 'gallery' && ui.drag?.asset.kind !== 'layer'" class="stage-tools" data-panel>
     <div class="bar">
       <button v-if="studio.context === 'wallpaper'" type="button" class="glass" @click="studio.closeWallpaper()"><Images :size="15" aria-hidden="true" /> All wallpapers</button>
       <div v-if="studio.editingTiles" class="glass group">

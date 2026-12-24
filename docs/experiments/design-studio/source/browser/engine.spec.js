@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
   await page.goto('/blank')
   await page.evaluate(async () => {
-    const names = { design: 'design', styles: 'styles/index', colors: 'color', tiles: 'mosaic/tiles', patterns: 'patterns', share: 'share', prompt: 'prompt', engine: 'studio-engine' }
+    const names = { design: 'design', styles: 'styles/index', colors: 'color', tiles: 'mosaic/tiles', patterns: 'patterns', share: 'share', prompt: 'prompt', engine: 'studio-engine', ink: 'ink' }
     window.lab = Object.assign({}, ...await Promise.all(Object.values(names).map(name => import(`/src/engine/${name}.js`))))
     window.pixels = canvas => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     // Average difference for each channel, from 0 to 255.
@@ -171,4 +171,89 @@ test('clear backgrounds and single layers are really transparent', async ({ page
   }
   expect(report.tile).toBeGreaterThan(0.005)
   expect(report.tile).toBeLessThan(0.1)
+})
+
+/** The share of a box in the middle of the canvas that clearly changes when an item lands there. */
+const reach = (page, kind, grounds) => page.evaluate(([kind, grounds]) => {
+  const { addedPattern, addedStyle, createCanvas, createCompositor, createDesign, curatedPalettes, patternCards, styles } = window.lab
+  const compositor = createCompositor()
+  const [width, height] = [480, 270]
+  const box = { fill: false, x: 960, y: 540, w: 1152, h: 648 }
+  const flat = design => {
+    const page = createCanvas(width, height)
+    const ctx = page.getContext('2d')
+    ctx.fillStyle = '#f0f2f6'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(compositor.render(design, { width, height }), 0, 0)
+    return page
+  }
+  const inside = canvas => canvas.getContext('2d').getImageData(96, 54, 288, 162).data
+  const items = kind === 'styles' ? styles.map(({ id, name }) => [name, design => addedStyle(design, id, box)])
+    : patternCards.map(card => [card.name, (design, under) => addedPattern(design, card.kind, card.variant, under, box)])
+  return items.flatMap(([name, make]) => grounds.map(background => {
+    const design = createDesign({ seed: 'amber-kite-204', palette: curatedPalettes[1].colors, background })
+    const before = flat(design)
+    design.layers.push(make(design, before))
+    const [a, b] = [before, flat(design)].map(inside)
+    let changed = 0
+    for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].some(k => Math.abs(a[i + k] - b[i + k]) > 40)) changed++
+    return { name, background, share: changed / (a.length / 4) }
+  }))
+}, [kind, grounds])
+
+for (const kind of ['styles', 'patterns']) {
+  test(`all ${kind} are easy to see on white, cream, gray, dark, and clear canvases`, async ({ page }) => {
+    const found = await reach(page, kind, ['#ffffff', '#fdf8f1', '#8d96a6', '#101c33', null])
+    expect(found.length).toBe((kind === 'styles' ? 40 : 39) * 5)
+    expect(found.filter(({ share }) => share < 0.08)).toEqual([])
+  })
+}
+
+test('every pattern has clear gaps and repeats without a seam', async ({ page }) => {
+  const report = await page.evaluate(() => {
+    const { boldPattern, createCanvas, createPattern, drawPatternTile, patternCards, patternTileRatio } = window.lab
+    return patternCards.map(({ kind, variant, name }) => {
+      const pattern = { ...createPattern(kind, '#1d3461'), ...boldPattern(kind, variant), variant, accent: '#c8553d' }
+      const canvas = createCanvas(320, 320 * patternTileRatio(pattern))
+      const ctx = canvas.getContext('2d')
+      ctx.save()
+      drawPatternTile(ctx, pattern, canvas.width, canvas.height)
+      ctx.restore()
+      const { width, height } = canvas
+      const data = window.pixels(canvas)
+      const step = (a, b) => [0, 1, 2, 3].reduce((sum, k) => sum + Math.abs(data[a * 4 + k] * (k < 3 ? data[a * 4 + 3] / 255 : 1) - data[b * 4 + k] * (k < 3 ? data[b * 4 + 3] / 255 : 1)), 0)
+      const across = (x, by = 1) => { let sum = 0; for (let y = 0; y < height; y++) sum += step(y * width + x, y * width + ((x + by) % width)); return sum / height }
+      const down = (y, by = 1) => { let sum = 0; for (let x = 0; x < width; x++) sum += step(y * width + x, ((y + by) % height) * width + x); return sum / width }
+      // Edges inside the tile are smoothed over a few pixels, so measure them over a few pixels.
+      const most = (count, get) => Math.max(...Array.from({ length: count - 3 }, (_, i) => get(i, 3)))
+      let clear = 0
+      for (let i = 3; i < data.length; i += 4) if (data[i] < 128) clear++
+      // Sharp flutes have a hard ridge on the tile's own edge by design.
+      return { name, faint: kind === 'grain', clear: clear / (width * height), seam: variant === 'sharp' || across(width - 1) <= most(width, across) * 1.15 + 1 && down(height - 1) <= most(height, down) * 1.15 + 1 }
+    })
+  })
+  expect(report).toHaveLength(39)
+  expect(report.filter(({ faint, clear, seam }) => clear < 0.15 || (clear > 0.97 && !faint) || !seam)).toEqual([])
+})
+
+test('a see-through export looks the same as the canvas once it is back on that background', async ({ page }) => {
+  const report = await page.evaluate(async () => {
+    const { designSubject } = await import('/src/export/subjects.js')
+    const { addedStyle, createCanvas, createDesign, curatedPalettes } = window.lab
+    const size = { width: 480, height: 270 }
+    const found = {}
+    for (const background of ['#101c33', '#ffffff']) for (const id of ['aurora-glow', 'neon-circuit-glow', 'floating-glass-orbs', 'ephemeral-cloud-formations']) {
+      const design = createDesign({ seed: 'amber-kite-204', palette: curatedPalettes[1].colors, background })
+      design.layers.push(addedStyle(design, id))
+      const subject = designSubject(design)
+      const again = createCanvas(size.width, size.height)
+      const ctx = again.getContext('2d')
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, size.width, size.height)
+      ctx.drawImage(subject.draw({ ...size, transparent: true }), 0, 0)
+      found[`${id} on ${background}`] = window.difference(subject.draw(size), again)
+    }
+    return found
+  })
+  for (const [name, value] of Object.entries(report)) expect(value, name).toBeLessThan(name.startsWith('floating') ? 14 : 5)
 })

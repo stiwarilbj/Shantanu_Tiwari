@@ -71,6 +71,7 @@ function rotate(event) {
 
 <style scoped>
 .selection { position: absolute; z-index: 3; border-radius: 2px; box-shadow: 0 0 0 1.5px white, 0 0 0 3px var(--accent); pointer-events: none; }
+.selection.aimed { background: rgb(35 85 212 / 18%); }
 .selection.fill { box-shadow: inset 0 0 0 1.5px white, inset 0 0 0 3px rgb(35 85 212 / 70%); }
 button { position: absolute; padding: 0; border: 0; background: white; box-shadow: 0 0 0 1.5px var(--accent), 0 2px 6px rgb(14 28 60 / 30%); pointer-events: auto; touch-action: none; }
 button::before { position: absolute; inset: -0.55rem; content: ""; }

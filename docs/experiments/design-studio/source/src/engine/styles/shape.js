@@ -121,7 +121,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'floating-paper-flutter', name: 'Floating Paper Flutter',
+    id: 'floating-paper-flutter', name: 'Floating Paper Flutter', added: { scale: 1.6 },
     words: ['paper', 'confetti', 'origami', 'flutter', 'party', 'celebration', 'birthday', 'letters'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {

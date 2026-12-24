@@ -3,24 +3,24 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical,
   AlignVerticalSpaceAround, Download, FoldHorizontal, FoldVertical, Save, TextAlignCenter, TextAlignEnd, TextAlignStart,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { sortByLightness } from '../../engine/color.js'
-import { blendModes, clone, textFonts } from '../../engine/design.js'
-import { patternKinds } from '../../engine/patterns.js'
+import { blendModes, layerTones, textFonts } from '../../engine/design.js'
+import { patternKinds, patternName, usesAccent } from '../../engine/patterns.js'
+import { layerPalette } from '../../engine/recolor.js'
 import { maskShapes } from '../../engine/shapes.js'
-import { styleById, styles } from '../../engine/styles/index.js'
+import { adapts, styleById, styles } from '../../engine/styles/index.js'
 import { editText, textHeight } from '../../engine/text.js'
-import { useAssets } from '../../stores/assets.js'
 import { useStudio } from '../../stores/studio.js'
 import { useUi } from '../../stores/ui.js'
 import ColorField from '../fields/ColorField.vue'
+import PaletteEditor from '../fields/PaletteEditor.vue'
 import SegmentedField from '../fields/SegmentedField.vue'
 import SliderField from '../fields/SliderField.vue'
 import SwitchField from '../fields/SwitchField.vue'
 import MixSettings from './MixSettings.vue'
 
 const studio = useStudio()
-const assets = useAssets()
 const ui = useUi()
 const layer = computed(() => studio.layer)
 const set = (field, value, label = 'Edit layer') => {
@@ -35,6 +35,24 @@ const setText = (field, value) => {
   editText(layer.value, ({ text }) => { text[field] = value })
   studio.record('Edit text', `${layer.value.id}-text-${field}`)
 }
+/** A picked color stays, so the pattern stops choosing its own. */
+const setInk = (field, value) => {
+  delete layer.value.pattern.auto
+  setIn('pattern', field, value)
+}
+function setVariant(variant) {
+  const { pattern, name } = layer.value
+  if (name === patternName(pattern)) layer.value.name = patternName({ ...pattern, variant })
+  setIn('pattern', 'variant', variant)
+}
+function setTone(tone) {
+  // Screen can only brighten, so on a pale canvas it would hide the darker look.
+  if (layer.value.blend === 'screen') layer.value.blend = 'normal'
+  set('tone', tone, 'Change what it shows up on')
+}
+const showColors = ref(false)
+const colors = computed(() => (studio.mode === 'mosaic' && layer.value.type === 'mosaic' ? null : layerPalette(layer.value, studio.design.palette)))
+const recolor = (next, _, key) => studio.recolorLayer(layer.value.id, next, key)
 const placed = computed(() => studio.selectedLayers.filter(item => !item.fill && !item.locked))
 const aligns = [
   ['left', 'Align left', AlignStartVertical], ['center', 'Center horizontally', AlignCenterVertical], ['right', 'Align right', AlignEndVertical],
@@ -51,8 +69,8 @@ function setSize(field, event) {
   event.target.value = Math.round(layer.value[field])
   studio.record('Resize layer', `${layer.value.id}-${field}`)
 }
-function savePatch() {
-  assets.add('patch', { name: layer.value.name || 'Layer', layer: clone({ ...layer.value, blend: 'normal', rotation: 0, fill: false }) })
+function saveLayer() {
+  studio.saveLayer(layer.value)
   ui.toast('Layer saved to your tray')
 }
 </script>
@@ -74,6 +92,7 @@ function savePatch() {
     </div>
     <div v-else-if="layer.type === 'style'" class="section">
       <h3>{{ styleById.get(layer.style).name }}</h3>
+      <SegmentedField v-if="adapts(styleById.get(layer.style)) && !styleById.get(layer.style).base" label="Show up on" :model-value="layer.tone" :options="layerTones" @update:model-value="setTone" />
       <SliderField label="Scale" :model-value="layer.params.scale" :min="0.3" :max="3" :factor="100" unit="%" :reset="1" @update:model-value="setIn('params', 'scale', $event)" />
       <SliderField label="Strength" :model-value="layer.params.intensity" :max="2" :factor="100" unit="%" :reset="1" @update:model-value="setIn('params', 'intensity', $event)" />
       <SliderField label="Softness" :model-value="layer.params.soft" :factor="100" unit="%" :reset="0.5" @update:model-value="setIn('params', 'soft', $event)" />
@@ -83,12 +102,16 @@ function savePatch() {
 
     <div v-else-if="layer.type === 'pattern'" class="section">
       <h3>{{ patternKinds[layer.pattern.kind].name }}</h3>
-      <SegmentedField label="Pattern" hide-label :model-value="layer.pattern.variant" :options="patternKinds[layer.pattern.kind].variants" @update:model-value="setIn('pattern', 'variant', $event)" />
+      <SegmentedField label="Pattern" hide-label :model-value="layer.pattern.variant" :options="patternKinds[layer.pattern.kind].variants" @update:model-value="setVariant" />
       <SliderField label="Scale" :model-value="layer.pattern.scale" :min="0.25" :max="5" :factor="100" unit="%" :reset="1" @update:model-value="setIn('pattern', 'scale', $event)" />
       <SliderField label="Spacing" :model-value="layer.pattern.spacing" :min="layer.pattern.kind === 'grain' ? 1 : 6" :max="layer.pattern.kind === 'grain' ? 8 : 240" :step="1" @update:model-value="setIn('pattern', 'spacing', $event)" />
       <SliderField :label="layer.pattern.kind === 'grain' || layer.pattern.kind === 'flutes' ? 'Strength' : 'Thickness'" :model-value="layer.pattern.weight" :min="0.2" :max="layer.pattern.kind === 'grain' || layer.pattern.kind === 'flutes' ? 2 : 24" :step="0.1" @update:model-value="setIn('pattern', 'weight', $event)" />
       <SliderField label="Rotation" :model-value="layer.pattern.rotation" :min="-180" :max="180" :step="1" unit="°" :reset="0" @update:model-value="setIn('pattern', 'rotation', $event)" />
-      <ColorField v-if="layer.pattern.kind !== 'grain'" label="Color" :model-value="layer.pattern.color" @update:model-value="setIn('pattern', 'color', $event)" />
+      <template v-if="layer.pattern.kind !== 'grain'">
+        <SwitchField label="Match what is under it" :hint="layer.pattern.auto ? 'Picks colors from your palette that show up.' : ''" :model-value="Boolean(layer.pattern.auto)" @update:model-value="setIn('pattern', 'auto', $event)" />
+        <ColorField label="Color" :model-value="layer.pattern.color" @update:model-value="setInk('color', $event)" />
+        <ColorField v-if="usesAccent(layer.pattern)" label="Second color" :model-value="layer.pattern.accent ?? layer.pattern.color" @update:model-value="setInk('accent', $event)" />
+      </template>
       <button type="button" class="chip-button" @click="ui.openExport({ target: `pattern:${layer.id}` })"><Download :size="15" aria-hidden="true" /> Export seamless tile</button>
     </div>
 
@@ -114,6 +137,16 @@ function savePatch() {
 
     <MixSettings v-else-if="layer.type === 'mix'" :mix="layer.mix" @change="(field, value) => setIn('mix', field, value)" />
 
+    <div v-if="colors && layer.type === 'style'" class="section">
+      <h3>Colors</h3>
+      <SwitchField label="Own colors" :hint="layer.palette ? '' : 'This layer follows the colors of the design.'" :model-value="Boolean(layer.palette)" @update:model-value="$event ? recolor(studio.design.palette) : studio.clearColors(layer.id)" />
+      <PaletteEditor v-if="layer.palette" :colors="layer.palette" @change="recolor" />
+    </div>
+    <details v-else-if="colors" class="section" :open="showColors" @toggle="showColors = $event.target.open">
+      <summary>Colors</summary>
+      <PaletteEditor v-if="showColors" :colors="colors" @change="recolor" />
+    </details>
+
     <div class="section">
       <h3>Blending</h3>
       <SegmentedField label="Blend mode" :model-value="layer.blend" :options="blendModes" @update:model-value="set('blend', $event, 'Change blend mode')" />
@@ -136,7 +169,7 @@ function savePatch() {
           <button type="button" class="chip-button" @click="studio.slice('horizontal')"><FoldVertical :size="15" aria-hidden="true" /> Slice down</button>
         </template>
         <button v-if="layer.crop && layer.type !== 'design'" type="button" class="chip-button" @click="studio.uncropLayer()">Remove crop</button>
-        <button v-if="layer.type !== 'mosaic'" type="button" class="chip-button" @click="savePatch"><Save :size="15" aria-hidden="true" /> Save to tray</button>
+        <button v-if="studio.mode !== 'mosaic' || layer.type !== 'mosaic'" type="button" class="chip-button" @click="saveLayer"><Save :size="15" aria-hidden="true" /> Save to tray</button>
         <button type="button" class="chip-button" @click="ui.openExport({ target: `layer:${layer.id}` })"><Download :size="15" aria-hidden="true" /> Export layer</button>
       </div>
     </div>
@@ -144,6 +177,7 @@ function savePatch() {
 </template>
 
 <style scoped>
+summary { font-weight: 600; cursor: pointer; }
 .aligns { display: flex; flex-wrap: wrap; gap: 0.1rem; }
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .actions, .swatches { display: flex; flex-wrap: wrap; gap: 0.4rem; }

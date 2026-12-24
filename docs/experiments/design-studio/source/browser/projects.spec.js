@@ -19,7 +19,7 @@ test('the first visit is blank, and every style and pattern can stand alone', as
   await gallery(page)
   await expect(cards(page)).toHaveCount(0)
   await button(page, 'Close projects').click()
-  const report = await page.evaluate(async () => {
+  const tryAll = () => page.evaluate(async () => {
     const { createCompositor } = await import('/src/engine/studio-engine.js')
     const compositor = createCompositor()
     const studio = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('studio')
@@ -37,8 +37,10 @@ test('the first visit is blank, and every style and pattern can stand alone', as
     }
     return { count: styles.length, problems }
   })
-  expect(report.count).toBeGreaterThanOrEqual(45)
-  expect(report.problems).toEqual([])
+  expect(await tryAll()).toEqual({ count: 40, problems: [] })
+  await pick(page.locator('.tray'), 'Patterns')
+  await expect(page.locator('.dock .style')).toHaveCount(39)
+  expect(await tryAll()).toEqual({ count: 39, problems: [] })
   await expect(page.locator('.inspector-body')).toHaveCount(0)
 })
 

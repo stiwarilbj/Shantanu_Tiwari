@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion-v'
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import AssetTray from './components/AssetTray.vue'
 import DragGhost from './components/DragGhost.vue'
+import DropBar from './components/DropBar.vue'
 import Inspector from './components/Inspector.vue'
 import ModePill from './components/ModePill.vue'
 import MosaicOverlay from './components/MosaicOverlay.vue'
@@ -89,9 +90,6 @@ watch(() => studio.editingTiles, editing => {
   ui.choosingTiles = false
   if (editing) { ui.compare.on = false; ui.tool = 'move' }
 })
-watch(() => studio.context, context => {
-  if (context === 'gallery' && ui.dockGroup === 'pattern') ui.dockGroup = 'all'
-})
 
 /** A shared link carries the whole design in its hash. */
 function openLink() {
@@ -172,6 +170,7 @@ useEventListener(window, 'keydown', event => {
         <AssetTray />
         <Inspector />
         <StageTools />
+        <DropBar />
         <ProjectsDialog />
         <div v-if="notes.length" class="notes">
           <p v-for="[id, text] in notes" :key="id" class="glass">{{ text }}<button v-if="id === 'storage' && studio.design" type="button" class="chip-button" @click="ui.openExport({ tab: 'pack' })">Style Pack</button><button type="button" class="icon-button small" aria-label="Dismiss" @click="hiddenNotes.push(id)"><X :size="16" /></button></p>

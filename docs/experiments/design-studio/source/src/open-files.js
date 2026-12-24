@@ -27,3 +27,13 @@ export async function openFiles(files, { place = false, at } = {}) {
     }
   }
 }
+
+/** Ask for a picture and place it. A long drag can outlast the browser's permission to open its picker, so a button asks again. */
+export function pickImage(at) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true })
+  input.addEventListener('change', () => { openFiles([...input.files], { place: true, at }); input.remove() })
+  input.addEventListener('cancel', () => input.remove())
+  document.body.append(input)
+  if (navigator.userActivation && !navigator.userActivation.isActive) useUi().toast('Choose a picture for that spot', 'good', { label: 'Choose', run: () => input.click() })
+  else input.click()
+}

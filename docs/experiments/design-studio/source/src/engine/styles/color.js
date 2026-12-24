@@ -155,7 +155,17 @@ vec4 style(vec2 uv, vec2 p) {
   vec4 back = backdrop(uv, 0.0);
   vec2 q = rot(uAngle) * p / uScale;
   float own = 0.5 + 0.62 * fbm(q * 1.5 + 0.8 * vec2(noise(q * 1.2, 1), noise(q * 1.2 + 4.0, 2)), 4, 3) + 0.22 * q.y;
-  float t = mix(own, luma(back.rgb), back.a);
+  float seen = back.a;
+  if (uTone > 0.5) {
+    // A blank canvas has nothing to recolor, so draw the wash's own shapes there.
+    vec2 range = vec2(1.0, 0.0);
+    for (int i = 0; i < 9; i++) {
+      float l = luma(backdrop(vec2(0.1 + 0.4 * float(i % 3), 0.1 + 0.4 * float(i / 3)), 2.0).rgb);
+      range = vec2(min(range.x, l), max(range.y, l));
+    }
+    seen *= smoothstep(0.01, 0.05, range.y - range.x);
+  }
+  float t = mix(own, luma(back.rgb), seen);
   t = sat((t - 0.5) * mix(1.0, 1.7, uIntensity * 0.5) + 0.5);
   t = mix(smoothstep(0.25, 0.75, t), t, uSoft);
   vec3 dark = pal(0), light = mix(VIVID, pal(4), 0.45);
