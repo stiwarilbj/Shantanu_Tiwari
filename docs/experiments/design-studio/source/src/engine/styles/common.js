@@ -148,8 +148,11 @@ vec4 glass(vec4 back, vec3 tint, float amount, vec3 glow) {
   if (light > 0.0) {
     // White shine disappears on light artwork, so the shine becomes a deep edge and the tint gets stronger.
     float white = smoothstep(0.55, 0.95, min(tint.r, min(tint.g, tint.b)));
-    tint = mix(tint, deepen(mix(tint, pal(2), white), 0.5), light);
-    amount = mix(amount, min(0.78, 0.2 + amount * 1.4), light);
+    // Mid tones leave less room to darken, so aim further below them and cover a little more.
+    float ground = mix(1.0, luma(back.rgb), back.a);
+    float mid = smoothstep(0.85, 0.55, ground);
+    tint = mix(tint, deepen(mix(tint, pal(2), white), min(0.5, ground - mix(0.3, 0.42, mid))), light);
+    amount = mix(amount, min(0.78, 0.2 + amount * 1.4 + 0.2 * mid), light);
     float edge = sat(max(glow.r, max(glow.g, glow.b)) * 1.1);
     vec3 body = back.rgb * back.a * (1.0 - amount) + tint * amount;
     float cover = back.a * (1.0 - amount) + amount;
@@ -176,7 +179,8 @@ void main() {
   vec4 c = style(uv, p);
   c = clamp(c, 0.0, 1.0);
 #ifdef GLOWS
-  if (uTone > 0.5) c = inked(c, paper(backdrop(uv, 3.0)));
+  // Judge a wide area, so a busy pattern below doesn't flip the layer between glow and ink spot by spot.
+  if (uTone > 0.5) c = inked(c, paper(backdropBlur(uv, 0.09)));
 #endif
   // A half-step of noise hides banding in slow gradients.
   float dither = (float(pcg3(uvec3(uvec2(frag), 7u)).x >> 8u) / 16777216.0 - 0.5) / 255.0;

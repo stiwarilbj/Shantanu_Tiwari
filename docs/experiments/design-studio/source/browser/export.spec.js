@@ -72,7 +72,7 @@ test('one tile, one layer, a pattern tile, and a cluster export alone', async ({
 
   await setMode(page, 'canvas')
   await page.getByTitle('Floating Glass Orbs').click()
-  await page.getByLabel('Style category').selectOption({ label: 'Patterns' })
+  await pick(page.locator('.tray'), 'Patterns')
   await page.locator('.dock .style').nth(1).click()
   await page.getByRole('button', { name: 'Export seamless tile' }).click()
   await pick(dialog, 'SVG')

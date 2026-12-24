@@ -3,7 +3,7 @@ import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical,
   AlignVerticalSpaceAround, Download, FoldHorizontal, FoldVertical, Save, TextAlignCenter, TextAlignEnd, TextAlignStart,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { sortByLightness } from '../../engine/color.js'
 import { blendModes, layerTones, textFonts } from '../../engine/design.js'
 import { patternKinds, patternName, usesAccent } from '../../engine/patterns.js'
@@ -50,6 +50,7 @@ function setTone(tone) {
   if (layer.value.blend === 'screen') layer.value.blend = 'normal'
   set('tone', tone, 'Change what it shows up on')
 }
+const showColors = ref(false)
 const colors = computed(() => (studio.mode === 'mosaic' && layer.value.type === 'mosaic' ? null : layerPalette(layer.value, studio.design.palette)))
 const recolor = (next, _, key) => studio.recolorLayer(layer.value.id, next, key)
 const placed = computed(() => studio.selectedLayers.filter(item => !item.fill && !item.locked))
@@ -141,9 +142,9 @@ function saveLayer() {
       <SwitchField label="Own colors" :hint="layer.palette ? '' : 'This layer follows the colors of the design.'" :model-value="Boolean(layer.palette)" @update:model-value="$event ? recolor(studio.design.palette) : studio.clearColors(layer.id)" />
       <PaletteEditor v-if="layer.palette" :colors="layer.palette" @change="recolor" />
     </div>
-    <details v-else-if="colors" class="section">
+    <details v-else-if="colors" class="section" :open="showColors" @toggle="showColors = $event.target.open">
       <summary>Colors</summary>
-      <PaletteEditor :colors="colors" @change="recolor" />
+      <PaletteEditor v-if="showColors" :colors="colors" @change="recolor" />
     </details>
 
     <div class="section">

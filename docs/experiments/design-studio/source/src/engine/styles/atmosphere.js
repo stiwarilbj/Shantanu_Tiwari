@@ -126,7 +126,7 @@ vec4 style(vec2 uv, vec2 p) {
 }`,
   },
   {
-    id: 'ambient-particle-dust', name: 'Ambient Particle Dust', added: { intensity: 1.7, detail: 0.9 }, blend: 'screen',
+    id: 'ambient-particle-dust', name: 'Ambient Particle Dust', added: { intensity: 2, detail: 1 }, blend: 'screen',
     words: ['particle', 'particles', 'dust', 'sparkle', 'sparkles', 'bokeh', 'firefly', 'fireflies', 'snow', 'snowy', 'stars', 'starry'],
     glsl: `
 vec4 style(vec2 uv, vec2 p) {

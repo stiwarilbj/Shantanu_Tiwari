@@ -157,7 +157,7 @@ vec4 style(vec2 uv, vec2 p) {
   veil = veil * veil * (3.0 - 2.0 * veil);
   float grain = 0.05 * noise(p * 3.0, 2);
   vec3 shade = mix(pal(0) * 0.55, pal(0), 0.4);
-  if (uTone > 0.5) shade = mix(mix(pal(2), pal(3), 0.4), shade, paper(backdrop(uv, 5.0)));
+  if (uTone > 0.5) shade = mix(mix(pal(2), pal(3), 0.4), shade, paper(backdropBlur(uv, 0.09)));
   vec4 c = vec4(shade, sat((veil * 0.86 + grain * veil) * uIntensity));
   float glow = 0.22 * sat(-t) * exp(-1.8 * length(p - lightPoint())) * uLight.z;
   return over(vec4(mix(VIVID, vec3(1), 0.3), glow * uIntensity), c);

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { colorNames, contrast, curatedPalettes, extractPalette, finishColor, hexToOklch, makePalette, normalizeHex } from '../src/engine/color.js'
-import { createDesign, createLayer, patchDesign, readDesign, reframe, styleLayer } from '../src/engine/design.js'
+import { addedStyle, createDesign, createLayer, patchDesign, readDesign, reframe, styleLayer } from '../src/engine/design.js'
 import { adaptMosaic, clusterBounds, createMosaic, isConnected, mosaicKeys, mosaicLayout, mosaicSize, mosaicSvg, parseKey, tileAt, tileShapes, tileSvg } from '../src/engine/mosaic/tiles.js'
-import { patternKinds, patternTileSvg, createPattern } from '../src/engine/patterns.js'
+import { addedPattern, pickInk, settleInk } from '../src/engine/ink.js'
+import { boldPattern, createPattern, patternCards, patternGroups, patternKinds, patternTileSvg } from '../src/engine/patterns.js'
+import { canRecolor, recolor } from '../src/engine/recolor.js'
 import { composeWallpaper, readPrompt } from '../src/engine/prompt.js'
 import { createSamples, outputSize } from '../src/engine/samples.js'
 import { layOutText, textHeight } from '../src/engine/text.js'
@@ -233,6 +235,10 @@ test('patterns save as shapes and code needs no script', () => {
     const svg = patternTileSvg(createPattern(kind), 200)
     assert.ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('<image'), kind)
   }
+  for (const { kind, variant, name } of patternCards) {
+    const svg = patternTileSvg({ ...createPattern(kind, colors[0]), ...boldPattern(kind, variant), variant, accent: colors[1] }, 200)
+    assert.ok(!/NaN|undefined|<image/.test(svg), name)
+  }
   const code = webBackground(createDesign({ palette: colors, seed: 'web' }), 12)
   assert.ok(code.includes('@keyframes') && code.includes('prefers-reduced-motion') && !code.includes('<script'))
   assert.equal(normalizeHex('ABC'), '#aabbcc')
@@ -332,4 +338,61 @@ test('opacity survives shared designs and is bounded on import, including zero',
   assert.equal(readDesign(design).layers[0].mosaic.locks['0,0'].opacity, 1)
   assert.equal(readDesign({ layers: [], backgroundOpacity: -0.5 }).backgroundOpacity, 0)
   assert.equal(readDesign({ layers: [] }).backgroundOpacity, 1)
+})
+
+test('every pattern has its own name and a place in the menu', () => {
+  assert.equal(patternCards.length, 39)
+  assert.equal(new Set(patternCards.map(card => card.name)).size, 39)
+  const groups = patternGroups.map(([id]) => id)
+  assert.ok(patternCards.every(card => groups.includes(card.group)))
+})
+
+test('second colors, automatic colors, and tones survive sharing, and bad ones are dropped', async () => {
+  const design = createDesign({ palette: colors, seed: 'look', background: '#101c33' })
+  design.layers.push(addedStyle(design, 'aurora-glow'), addedPattern(design, 'retro', 'flowers', ['#101c33']))
+  const [glow, flowers] = design.layers
+  assert.equal(glow.tone, 'auto')
+  assert.equal(flowers.pattern.auto, true)
+  assert.notEqual(flowers.pattern.accent, undefined)
+  const shared = await decodeDesign(await encodeDesign(design))
+  assert.equal(shared.layers[0].tone, 'auto')
+  assert.deepEqual(shared.layers[1].pattern, flowers.pattern)
+  glow.tone = 'purple'
+  Object.assign(flowers.pattern, { accent: 'red;}', auto: 'yes' })
+  const [safeGlow, safeFlowers] = readDesign(JSON.parse(JSON.stringify(design))).layers
+  assert.equal(safeGlow.tone, undefined)
+  assert.equal(safeFlowers.pattern.accent, undefined)
+  assert.equal(safeFlowers.pattern.auto, undefined)
+  // Designs made before these settings existed stay free of them.
+  const old = createDesign({ palette: colors, seed: 'old' })
+  old.layers.push(styleLayer(old, 'aurora-glow'))
+  assert.ok(!('tone' in readDesign(JSON.parse(JSON.stringify(old))).layers[0]))
+})
+
+test('patterns pick a color that stands out, and only change it when they must', () => {
+  for (const { colors: palette } of curatedPalettes) {
+    for (const ground of ['#ffffff', '#fdf8f1', '#101c33', palette[2]]) {
+      assert.ok(contrast(pickInk([ground], palette).color, ground) >= 2.6, `${palette} on ${ground}`)
+    }
+  }
+  const pattern = { ...createPattern('linework'), auto: true, ...pickInk(['#ffffff'], colors) }
+  const before = { ...pattern }
+  assert.equal(settleInk(pattern, ['#fdfdfd'], colors), false)
+  assert.deepEqual(pattern, before)
+  assert.equal(settleInk(pattern, [pattern.color], colors), true)
+  const chosen = { ...createPattern('linework', '#ffffff') }
+  assert.equal(settleInk(chosen, ['#ffffff'], colors), false)
+})
+
+test('one color or a palette recolors a layer without touching anything else', () => {
+  const design = createDesign({ palette: colors, seed: 'paint' })
+  const style = styleLayer(design, 'gradients')
+  recolor(style, ['#c0392b'], ['#ffffff'])
+  assert.equal(style.palette.length, 5)
+  const pattern = addedPattern(design, 'geo', 'argyle', ['#ffffff'])
+  recolor(pattern, ['#c0392b'], ['#ffffff'])
+  assert.equal(pattern.pattern.color, '#c0392b')
+  assert.equal(pattern.pattern.auto, undefined)
+  assert.equal(canRecolor(addedPattern(design, 'grain', 'fine', ['#ffffff'])), false)
+  assert.deepEqual(design.palette, createDesign({ palette: colors, seed: 'paint' }).palette)
 })

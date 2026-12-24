@@ -73,6 +73,9 @@ for (const [width, height] of sizes) {
       await look('blank canvas')
       if (width < 760) await page.getByRole('button', { name: 'Open asset tray' }).click()
       await look('styles')
+      await pick(page.locator('.tray'), 'Patterns')
+      await look('patterns')
+      await pick(page.locator('.tray'), 'Styles')
       await page.getByRole('button', { name: 'Add mosaic' }).click()
       await look('placed mosaic')
       await page.getByRole('button', { name: 'Close asset tray' }).click()
@@ -92,6 +95,15 @@ for (const [width, height] of sizes) {
         for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
           if (await tabs.count()) await tabs.nth(i).click()
           await look(`${mode} ${await tabs.count() ? await tabs.nth(i).textContent() : 'colors'}`)
+        }
+        if (mode === 'canvas') {
+          for (const [name, add] of [['pattern', "addPattern('retro', 'flowers')"], ['glass', "addStyle('glass-morphism')"]]) {
+            await page.evaluate(add => new Function('studio', `studio.${add}`)(document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('studio')), add)
+            await pick(page.locator('.inspector'), 'Layers')
+            await look(`${name} settings`)
+            await page.locator('.inspector-scroll').evaluate(scroll => { scroll.scrollTop = 420 })
+            await look(`more ${name} settings`)
+          }
         }
         await inspector(false)
         await look(`${mode} with panels closed`)

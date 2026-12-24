@@ -109,7 +109,7 @@ test('background and layer transparency match in the scene, PNG and SVG', async 
 test('seamless pattern exports use the layer opacity, even with overlapping strokes', async ({ page }) => {
   await openStudio(page, 'canvas')
   await tab(page, 'Layers')
-  await page.getByLabel('Add a pattern layer').selectOption('dots')
+  await page.getByLabel('Add a pattern layer').selectOption({ label: 'Polka dots' })
   await percent(page, 'Opacity', 30)
   const result = await page.evaluate(async () => {
     const { findSubject } = await import('/src/export/subjects.js')

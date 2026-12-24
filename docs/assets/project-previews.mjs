@@ -14,7 +14,7 @@ const projectPreviews = new Map([
     description: "Make mosaics, wallpapers, and layered art you can download",
     details: [
       "Lock your favorite mosaic tiles while the rest change, or describe a wallpaper in a few words.",
-      "Layer 40 styles such as glass, clouds, and neon on a canvas, then drag the light to see them react.",
+      "Drag 40 styles and 39 see-through patterns onto a canvas, and each one adjusts to show up on what is under it.",
       "Save images, looping videos, colors, or a full style pack.",
     ].join(" "),
   }],

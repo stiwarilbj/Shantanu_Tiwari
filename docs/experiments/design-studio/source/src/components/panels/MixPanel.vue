@@ -1,6 +1,6 @@
 <script setup>
 import { useEventListener } from '@vueuse/core'
-import { ArrowLeftRight, Blend, Sparkles } from 'lucide-vue-next'
+import { ArrowLeftRight, Blend, Sparkles, Type } from 'lucide-vue-next'
 import { computed, reactive, ref } from 'vue'
 import { layerAsset } from '../../drag.js'
 import { addedStyle, clone, createText, defaultMix, patchDesign } from '../../engine/design.js'
@@ -30,19 +30,13 @@ const ready = computed(() => slots.a.source && slots.b.source)
 const ratio = computed(() => studio.design.width / studio.design.height)
 const preview = computed(() => ready.value && { type: 'mix', seed: studio.design.seed, mix: { ...settings, a: slots.a.source, b: slots.b.source } })
 
-/** Inside a mix, a pattern keeps the colors it has now. */
-function plain(layer) {
-  const source = clone(layer)
-  if (source.pattern) delete source.pattern.auto
-  return source
-}
 /** Anything from the library or the canvas can be one side of a mix. */
 function toSource(asset) {
   if (asset.kind === 'style') return addedStyle(studio.design, asset.id)
-  if (asset.kind === 'pattern') return plain(addedPattern(studio.design, asset.pattern, asset.variant, [studio.design.background ?? '#ffffff']))
+  if (asset.kind === 'pattern') return addedPattern(studio.design, asset.pattern, asset.variant, [studio.design.background ?? '#ffffff'])
   if (asset.kind === 'text') return { type: 'text', name: 'Text', text: { ...createText(), color: studio.design.palette[0], size: Math.round(studio.design.width * 0.12) } }
   // A simple layer mixes as itself. Anything cropped, shaped, or placed goes in as a small picture of its own.
-  if (asset.kind === 'layer' && ['style', 'pattern'].includes(asset.layer.type) && !asset.layer.crop && asset.layer.mask === 'none') return plain(asset.layer)
+  if (asset.kind === 'layer' && ['style', 'pattern'].includes(asset.layer.type) && !asset.layer.crop && asset.layer.mask === 'none') return clone(asset.layer)
   if (asset.kind === 'layer') return { type: 'design', design: patchDesign(asset.layer, asset.name, studio.design), name: asset.name }
   if (asset.kind === 'tile') return { type: 'tile', tile: clone(asset.tile), name: asset.name }
   if (asset.kind === 'image') return { type: 'image', assetId: asset.id, name: asset.name }
@@ -105,6 +99,7 @@ useEventListener(window, 'mix-drop', event => put(event.detail.slot, event.detai
           <Thumb v-if="item.kind === 'tile'" :tile="item.tile" :size="96" />
           <Thumb v-else-if="item.kind === 'image'" :source="{ type: 'image', assetId: item.id }" :size="96" />
           <PatternSwatch v-else-if="item.layer?.type === 'pattern'" class="checker" :pattern="item.layer.pattern" :view="[250, 250]" :size="110" />
+          <span v-else-if="item.layer?.type === 'text'" class="words"><Type :size="20" aria-hidden="true" /></span>
           <Thumb v-else-if="item.layer" :palette="studio.design.palette" :source="item.layer" :ratio="item.layer.w / item.layer.h" :size="140" />
           <Thumb v-else :design="item.design" :size="140" />
         </button>
@@ -129,6 +124,7 @@ useEventListener(window, 'mix-drop', event => put(event.detail.slot, event.detai
 .prompt button { position: absolute; inset: 0 0.1rem 0 auto; margin-block: auto; }
 .choices { display: flex; gap: 0.4rem; margin-inline: -0.3rem; padding: 0.3rem; overflow: auto hidden; scrollbar-width: thin; }
 .choices button { flex: none; inline-size: 3.4rem; block-size: 3.4rem; padding: 0; border: 0; border-radius: 0.8rem; background: none; overflow: clip; cursor: pointer; }
+.words { display: grid; place-items: center; block-size: 100%; background: rgb(255 255 255 / 70%); color: var(--ink); }
 .choices :deep(canvas) { object-fit: cover; }
 .result { border-radius: 1.2rem; overflow: clip; box-shadow: 0 8px 24px rgb(24 52 104 / 18%); }
 .result :deep(canvas) { block-size: auto; }

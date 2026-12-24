@@ -1,5 +1,7 @@
+import { parseHex } from '../engine/color.js'
 import { createCanvas, isAnimated, usesBackdrop } from '../engine/compositor.js'
 import { isBackground, layerLabel, patchDesign, reframe } from '../engine/design.js'
+import { colorsUnder } from '../engine/ink.js'
 import { TILE, artClip, clusterBacking, clusterBounds, drawMosaic, drawTile, mosaicSvg, parseKey, tileAt, tileSvg, mosaicBase, mosaicKeys } from '../engine/mosaic/tiles.js'
 import { n } from '../engine/paths.js'
 import { drawPatternTile, patternTileRatio, patternTileSvg } from '../engine/patterns.js'
@@ -14,9 +16,21 @@ import { designSvg, isVector, pictureSvg, vectorKind } from './vector.js'
  * `clear` says whether a transparent background would change anything.
  */
 
-/** Remove whatever fills the back of a design, so only the objects on it remain. */
-function withoutBack(design) {
+const follows = source => (source.type === 'mix' ? follows(source.mix.a) || follows(source.mix.b) : source.tone === 'auto')
+const withTone = (source, tone) => {
+  if (source.type === 'mix') return { ...source, mix: { ...source.mix, a: withTone(source.mix.a, tone), b: withTone(source.mix.b, tone) } }
+  return source.tone === 'auto' ? { ...source, tone } : source
+}
+/** Whether the artwork under a layer is mostly light, matching how the shaders judge it. */
+function overLight(compositor, design, index) {
+  const spots = colorsUnder(compositor, design, design.layers[index], index).map(parseHex)
+  return spots.reduce((sum, [r, g, b]) => sum + 0.2126 * r + 0.7152 * g + 0.0722 * b, 0) / spots.length > 0.49
+}
+
+/** Remove whatever fills the back of a design, so only the objects on it remain, looking the way they did. */
+function withoutBack(design, compositor) {
   const layers = design.layers
+    .map((layer, i) => (follows(layer) ? withTone(layer, overLight(compositor, design, i) ? 'light' : 'dark') : layer))
     .filter(layer => !isBackground(layer))
     .map(layer => (layer.type === 'mosaic' ? { ...layer, clearBase: true } : layer))
   return { ...design, background: null, layers }
@@ -24,7 +38,7 @@ function withoutBack(design) {
 
 export function designSubject(design, name = design.name) {
   const compositor = createCompositor()
-  const cleared = withoutBack(design)
+  const cleared = withoutBack(design, compositor)
   const mosaicOnly = design.layers.length === 1 && design.layers[0].type === 'mosaic'
   const shape = (transparent, width, height) => reframe(transparent ? cleared : design, (design.height * width) / height, design.height)
   return {
