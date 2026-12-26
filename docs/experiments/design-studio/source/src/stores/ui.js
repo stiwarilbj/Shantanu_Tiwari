@@ -11,6 +11,8 @@ export const useUi = defineStore('ui', {
     trayTab: 'styles',
     projectsOpen: false,
     sheetHeight: 0,
+    // True while only the soft glow is behind the panels, which looks the same with or without a blur.
+    plainRoom: false,
     tab: { mosaic: 'mosaic', gallery: 'generate', wallpaper: 'layers', canvas: 'layers' },
     dockGroup: 'all',
     patternGroup: 'all',

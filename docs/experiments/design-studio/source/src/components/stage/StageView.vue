@@ -4,7 +4,7 @@ import { Crop, Scissors, SquareDashed } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { carry, layerAsset } from '../../drag.js'
 import { LOOP_SECONDS } from '../../engine/motion.js'
-import { hitLayer, snapMove } from '../../engine/snapping.js'
+import { hitLayer, rotatedBounds, snapMove } from '../../engine/snapping.js'
 import { createCanvas, createCompositor, holdThumbnails, renderer } from '../../engine/studio-engine.js'
 import { editText, textHeight } from '../../engine/text.js'
 import { followPointer } from '../../pointer.js'
@@ -40,6 +40,8 @@ const area = computed(() => {
   const gap = ui.compact ? 0.6 : 1
   const side = (open, size) => (open && !ui.compact ? size + EDGE : 0)
   return {
+    unit,
+    gap: gap * unit,
     left: (side(ui.panels.tray, TRAY) + gap) * unit,
     right: ((ui.compact ? 0.5 + PHONE_STRIP : side(ui.panels.inspector, INSPECTOR) + EDGE + STRIP) + gap) * unit,
     top: (ui.compact ? PHONE_TOP : TOP) * unit,
@@ -72,6 +74,36 @@ const selection = computed(() => (props.editable ? studio.selectedLayers : []))
 // The layer a dragged color would change
 const aimed = computed(() => ui.drag?.layer && !studio.gridDesign && props.design.layers.find(layer => layer.id === ui.drag.layer))
 
+// ---- The room behind the panels --------------------------------------------------------------
+/** Whether anything on or around the canvas reaches under a panel. Otherwise there is only the soft glow back there. */
+const underPanels = computed(() => {
+  if (settling.value || failed.value || ui.compare.on || ui.tool === 'cut') return true
+  const { unit, gap } = area.value
+  const { left, top, width, height, scale } = box.value
+  const inside = {
+    left: area.value.left - gap, right: rootWidth.value - area.value.right + gap,
+    top: area.value.top - gap / 2, bottom: rootHeight.value - ui.sheetHeight,
+  }
+  const out = (x, y, w, h = w) => x - w < inside.left || x + w > inside.right || y - h < inside.top || y + h > inside.bottom
+  if (out(left + width / 2, top + height / 2, width / 2, height / 2)) return true
+  const at = (x, y) => [left + x * width, top + y * height]
+  if (ui.panels.inspector && ui.showLight && lit.value && out(...at(props.design.light.x, props.design.light.y), 2.2 * unit)) return true
+  if (ui.panels.inspector && ui.showNodes && hasMesh.value && props.design.nodes.some(node => out(...at(node.x, node.y), unit))) return true
+  if (ui.guides.length && out(left + width / 2, top + height / 2, width / 2 + 1.5 * unit, height / 2 + 1.5 * unit)) return true
+  return [...selection.value, aimed.value].some(layer => {
+    if (!layer || layer.fill) return false
+    const { x, y, w, h } = rotatedBounds(layer)
+    // Small layers have their handles further out, and the handle that turns a layer sits above it.
+    const handles = 0.6 * unit + Math.max(0, (44 - Math.min(layer.w, layer.h) * scale) / 2)
+    if (out(left + x * scale, top + y * scale, (w * scale) / 2 + handles, (h * scale) / 2 + handles)) return true
+    const angle = (layer.rotation * Math.PI) / 180
+    const reach = (layer.h * scale) / 2 + handles + 1.6 * unit
+    return selection.value.length === 1 && out(left + x * scale + Math.sin(angle) * reach, top + y * scale - Math.cos(angle) * reach, 0.8 * unit)
+  })
+})
+watch(underPanels, under => { ui.plainRoom = !under }, { immediate: true })
+onBeforeUnmount(() => { ui.plainRoom = false })
+
 // ---- Drawing -----------------------------------------------------------------------------
 let request = 0
 let phase = 0
@@ -79,8 +111,21 @@ let last = 0
 let finished = -Infinity
 let sharpen
 let settled = false
+// A picture that is being drawn a part at a time
+let unfinished = false
+// How many pixels of each style this device can draw in one frame, and how long the slow frames of a full picture have taken so far
+const room = new Map()
+const roomFor = kind => room.get(kind) ?? 1.5e5
+let slow = 0
 // The share of full detail this device can draw while things move
 let quality = 1
+// Set while it can't keep up, so the moving picture gets one pixel for each point on screen instead of up to four
+let behind = false
+// How many pixels wide each point on screen is
+let density = 1
+// The size the picture is drawn at, and the design it was drawn for
+let size = null
+let shape = ''
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
 
 function draw(now) {
@@ -95,23 +140,41 @@ function draw(now) {
   }
   // One change is drawn in full detail. A run of them, such as a drag, only gets the detail this device can keep up with.
   const rushed = moving.value || (!settled && now - finished < REST)
-  settled = false
-  const detail = rushed ? Math.max(0.25, Math.round(quality * 8) / 8) : 1
+  const { id, width, height } = props.design
+  // Another design changes the shape of the frame too, so its picture has to arrive with it, all at once.
+  const swapped = shape !== `${id} ${width} ${height}`
+  if (swapped) {
+    shape = `${id} ${width} ${height}`
+    size = pixels.value
+  }
+  density = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, size.width / box.value.width))
+  behind = rushed && quality < (behind ? 0.9 : 0.5)
+  const detail = rushed ? Math.max(LOWEST / density, Math.round(quality * 8) / 8) : 1
   last = now
+  const canvas = main.value
   try {
     const picture = compositor.render(toRaw(props.design), {
-      ...pixels.value,
+      ...size,
       phase: moving.value ? phase : 0,
       pointer: moving.value ? [pointer.x, pointer.y] : [0, 0],
       quality: detail,
+      share: behind ? 1 / density : 1,
       reuse: true,
+      budget: rushed || swapped ? undefined : roomFor,
     })
-    const canvas = main.value
+    unfinished = !picture
+    if (unfinished) {
+      // The last picture stays up until this one is whole.
+      settled = true
+      holdThumbnails(40)
+      requestAnimationFrame(next => count(next - now))
+      return schedule()
+    }
     if (canvas.width !== picture.width || canvas.height !== picture.height) Object.assign(canvas, { width: picture.width, height: picture.height })
     const ctx = canvas.getContext('2d')
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(picture, 0, 0)
-    canvas.dataset.detail = detail
+    canvas.dataset.detail = size.width === pixels.value.width && size.height === pixels.value.height ? detail : 'stretched'
     if (!rushed || now - glowed > 120) {
       glowed = now
       paintGlow(canvas)
@@ -119,9 +182,19 @@ function draw(now) {
     failed.value = ''
   } catch (error) {
     failed.value = error.message
+    unfinished = false
   }
+  settled = false
   finished = performance.now()
-  requestAnimationFrame(next => { finished = Math.max(finished, next); pace(next - now) })
+  requestAnimationFrame(next => {
+    finished = Math.max(finished, next)
+    if (rushed) pace(next - now)
+    else {
+      count(next - now)
+      if (slow) quality = Math.min(quality, Math.max(0.4, Math.sqrt(28 / slow)))
+    }
+    slow = 0
+  })
   if (moving.value) schedule()
   else if (rushed) {
     sharpen = setTimeout(() => { settled = true; schedule() }, REST)
@@ -130,10 +203,25 @@ function draw(now) {
 }
 // How long things have to hold still before they are drawn in full detail again
 const REST = 160
+// The least detail to draw with, as a share of the points on screen. A sharp screen has more pixels, not more room to fall behind.
+const LOWEST = 0.25
 /** Drawing time follows the number of pixels, so aim straight for the detail that fits, then creep back up. */
 function pace(gap) {
-  if (gap > 40 && gap < 1000) quality = Math.max(0.25, quality * Math.max(0.4, Math.sqrt(28 / gap)))
+  if (gap > 40 && gap < 4000) quality = Math.max(LOWEST / density, quality * Math.max(0.4, Math.sqrt(28 / gap)))
   else if (gap < 21) quality = Math.min(1, quality * 1.03)
+}
+/**
+ * A full picture is spread over as many frames as this device needs, so the page never stops answering.
+ * Nothing is moving by then, so each frame can take a little longer, which gets the sharp picture done sooner.
+ */
+function count(gap) {
+  if (gap > 4000) return
+  if (gap > 40) slow += gap
+  const { used, kinds } = compositor.turn
+  // When little was drawn, the time went to something else.
+  if (used < 0.25) return
+  const change = gap > 60 ? Math.max(0.1, 45 / gap) * Math.min(1, used) : gap < 35 ? 2 : 1
+  for (const kind of kinds) room.set(kind, Math.min(1e7, Math.max(4e4, roomFor(kind) * change)))
 }
 
 // The room picks up the artwork's colors. Shrinking the picture and growing it in steps blurs it once, for almost nothing.
@@ -157,7 +245,32 @@ function paintGlow(picture) {
 function schedule() {
   if (!request) request = requestAnimationFrame(draw)
 }
-watch([() => props.design, pixels, moving, () => studio.revision], schedule, { deep: true })
+function changed() {
+  // A change that lands on a half-drawn picture is one of a run, so it gets drawn in one go.
+  if (unfinished) finished = performance.now()
+  settled = false
+  if (main.value) main.value.dataset.detail = 'waiting'
+  schedule()
+}
+watch([() => props.design, moving, () => studio.revision], changed, { deep: true })
+// While the canvas grows, shrinks, or slides, the page stretches the picture it has. It's drawn at its new size once that stops.
+let resize
+function fit() {
+  // A drag that is under way comes first.
+  if (settling.value || (!moving.value && performance.now() - finished < REST)) return waitToFit()
+  size = pixels.value
+  settled = true
+  schedule()
+}
+function waitToFit() {
+  clearTimeout(resize)
+  resize = setTimeout(fit, REST)
+}
+watch(() => `${pixels.value.width} ${pixels.value.height}`, () => {
+  if (!shape) return changed()
+  main.value.dataset.detail = 'stretched'
+  waitToFit()
+})
 onMounted(() => {
   schedule()
   document.fonts.addEventListener('loadingdone', fontsReady)
@@ -166,15 +279,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(request)
   clearTimeout(sharpen)
+  clearTimeout(resize)
   document.fonts.removeEventListener('loadingdone', fontsReady)
 })
 function fontsReady() {
   // A new font can wrap words differently from the one that stood in for it.
   for (const layer of props.design.layers) if (layer.type === 'text' && layer.h < textHeight(layer.text, layer.w)) editText(layer)
   compositor.clear()
-  schedule()
+  changed()
 }
-renderer.onRestored = () => { compositor.clear(); schedule() }
+renderer.onRestored = () => { compositor.clear(); changed() }
 
 // ---- Before and after ----------------------------------------------------------------------
 const earlier = computed(() => {
