@@ -2,6 +2,7 @@
 import { GripVertical, Plus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { applyAsset, startAssetDrag } from '../drag.js'
+import { prepareStyle } from '../engine/studio-engine.js'
 import { styleGroups, styles } from '../engine/styles/index.js'
 import { useStudio } from '../stores/studio.js'
 import { useUi } from '../stores/ui.js'
@@ -22,7 +23,7 @@ function add(item) {
 </script>
 
 <template>
-  <CardLibrary v-model:group="ui.dockGroup" label="Styles and effects" group-label="Style category" :groups="[['all', 'All styles'], ...styleGroups]" :items="shown" :pressed="pinned" @use="add">
+  <CardLibrary v-model:group="ui.dockGroup" label="Styles and effects" group-label="Style category" :groups="[['all', 'All styles'], ...styleGroups]" :items="shown" :pressed="pinned" @use="add" @aim="prepareStyle($event.id)">
     <template #head>
       <button v-if="studio.mode === 'canvas'" class="mosaic" type="button" @pointerdown="startAssetDrag($event, mosaic)" @click="add(mosaic)">
         <Thumb :design="mosaic.design" :size="160" />

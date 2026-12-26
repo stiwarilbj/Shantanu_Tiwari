@@ -20,6 +20,14 @@ function cleared(canvas, width, height) {
   return canvas
 }
 
+/** Where to stop when there's only time for `count` more rows of a picture `height` rows tall. */
+function lastRow(row, count, height) {
+  if (row + count >= height) return height
+  // Shaders compare pixels in pairs of rows, so stopping on the same side of a pair as the whole picture keeps every pixel the same.
+  const stop = row + Math.max(16, Math.floor(count))
+  return Math.min(height, stop + ((height - stop) & 1))
+}
+
 export function usesBackdrop(source) {
   if (source.type === 'style') return source.tone === 'auto' || Boolean(styleById.get(source.style)?.backdrop)
   if (source.type === 'mix') return usesBackdrop(source.mix.a) || usesBackdrop(source.mix.b)
@@ -57,6 +65,7 @@ export class Compositor {
 
   clear() {
     this.cache.clear()
+    this.part = null
   }
 
   /**
@@ -65,9 +74,15 @@ export class Compositor {
    * and `quality` below 1 draws the shader layers smaller while things are moving.
    * `isolate` returns one layer on a clear canvas, with glass still bending the layers under it.
    * `reuse` draws on the same canvas every time, for a caller that copies the picture before it asks for the next one.
+   * `share` below 1 puts the layers together on a smaller canvas, which is lighter work while things are moving.
+   * `budget` says about how many pixels of a kind of layer there is time for, before the rest is left for later. Then the
+   * result is null, and what has been drawn is kept, so asking again carries on from there. `turn` says what was drawn.
    */
-  render(design, { width, height, phase = 0, pointer = [0, 0], only, isolate, background = true, quality = 1, scope = '', reuse = false }) {
-    const out = reuse ? this.sheet = cleared(this.sheet, width, height) : createCanvas(width, height)
+  render(design, { width, height, phase = 0, pointer = [0, 0], only, isolate, background = true, quality = 1, scope = '', reuse = false, share = 1, budget = () => Infinity }) {
+    // `used` is the share of the time that is gone.
+    const turn = { budget, used: 0, kinds: new Set() }
+    if (!scope) this.turn = turn
+    const out = reuse ? this.sheet = cleared(this.sheet, width * share, height * share) : createCanvas(width * share, height * share)
     const ctx = out.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
     if (background && design.background) {
@@ -77,42 +92,46 @@ export class Compositor {
       ctx.fillRect(0, 0, out.width, out.height)
       ctx.restore()
     }
-    const kx = out.width / design.width
-    const ky = out.height / design.height
+    // Layers are drawn for the full size, so the ones that hold still can be used again when the share changes.
+    const [fullWidth, fullHeight] = share === 1 ? [out.width, out.height] : [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))]
+    const kx = fullWidth / design.width
+    const ky = fullHeight / design.height
     const used = new Set()
     let below = background && design.background ? design.background + (design.backgroundOpacity ?? 1) : ''
     let alone = null
-    design.layers.forEach((stored, index) => {
-      if (alone || !stored.visible || stored.opacity <= 0 || (only && !only.includes(stored.id))) return
+    for (const [index, stored] of design.layers.entries()) {
+      if (alone || !stored.visible || stored.opacity <= 0 || (only && !only.includes(stored.id))) continue
       const layer = withTextRoom(stored)
       const cacheId = `${scope}${layer.id}`
       used.add(cacheId)
-      const content = this.layerContent(design, layer, { kx, ky, phase, pointer, quality, out, below, cacheId })
+      const content = this.layerContent(design, layer, { kx, ky, phase, pointer, quality, share, out, below, cacheId, turn })
+      if (!content) return null
       const depth = layer.fill ? 0 : design.motion.parallax * (0.25 + (0.75 * (index + 1)) / design.layers.length)
-      if (layer.id === isolate) alone = createCanvas(width, height)
+      if (layer.id === isolate) alone = createCanvas(out.width, out.height)
       const onto = alone?.getContext('2d') ?? ctx
       onto.imageSmoothingQuality = 'high'
       onto.save()
       onto.globalAlpha = layer.opacity
       onto.globalCompositeOperation = alone ? 'source-over' : canvasBlend[layer.blend] ?? 'source-over'
+      if (share !== 1) onto.scale(out.width / fullWidth, out.height / fullHeight)
       onto.translate((layer.x + pointer[0] * depth * design.width * 0.02) * kx, (layer.y + pointer[1] * depth * design.width * 0.02) * ky)
       onto.rotate((layer.rotation * Math.PI) / 180)
       onto.drawImage(content, (-layer.w * kx) / 2, (-layer.h * ky) / 2, layer.w * kx, layer.h * ky)
       onto.restore()
       below += JSON.stringify(layer)
-    })
+    }
     if (!scope) {
       for (const key of this.cache.keys()) if (!used.has(key.split('/')[0]) && !used.has(key)) this.cache.delete(key)
     }
-    const picture = isolate ? alone ?? createCanvas(width, height) : out
+    const picture = isolate ? alone ?? createCanvas(out.width, out.height) : out
     if (isNeutral(design.finishing)) return picture
-    const finished = createCanvas(width, height)
+    const finished = createCanvas(out.width, out.height)
     return this.renderer.finish(picture, finished.getContext('2d'), design.finishing) ? finished : picture
   }
 
-  /** The layer's own picture with its crop and mask applied, before opacity, blending, and rotation. */
+  /** The layer's own picture with its crop and mask applied, before opacity, blending, and rotation. Null means it has to wait its turn. */
   layerContent(design, layer, env) {
-    const { kx, ky, phase, pointer, quality, below, cacheId } = env
+    const { kx, ky, phase, pointer, quality, share, below, cacheId, turn } = env
     const animated = isAnimated(layer)
     const behind = usesBackdrop(layer)
     const w = Math.max(1, Math.round(layer.w * kx))
@@ -127,18 +146,35 @@ export class Compositor {
     const cached = this.cache.get(cacheId)
     // A sharper picture than needed is ready already, so there's no reason to draw a rougher one.
     if (cached?.key === key && cached.shaded >= shaded) return cached.canvas
+    // Something gets drawn every time, so the picture always gets finished.
+    if (turn.used >= 1) return null
 
     const crop = layer.crop ?? { x: 0, y: 0, w: 1, h: 1 }
-    const canvas = createCanvas(w * shaded, h * shaded)
+    const begun = this.part?.cacheId === cacheId && this.part.key === key && this.part.shaded === shaded ? this.part : null
+    this.part = null
+    const canvas = begun?.canvas ?? createCanvas(w * shaded, h * shaded)
     const full = { w: canvas.width / crop.w, h: canvas.height / crop.h }
-    const target = layer.crop ? createCanvas(full.w, full.h) : canvas
+    const target = begun?.target ?? (layer.crop ? createCanvas(full.w, full.h) : canvas)
+    const part = begun ?? { cacheId, key, shaded, canvas, target, row: 0 }
+    const kind = layer.style ?? layer.type
+    const room = turn.budget(kind)
+    const rows = [part.row, layer.type === 'style' ? lastRow(part.row, ((1 - turn.used) * room) / target.width, target.height) : target.height]
+    turn.used += (target.width * (rows[1] - rows[0])) / room
+    turn.kinds.add(kind)
     this.drawSource(target.getContext('2d'), layer, target.width, target.height, {
       ...env,
       design,
+      layer,
+      rows,
       phase: animated ? phase : 0,
       unit: kx * shaded,
-      backdrop: behind ? { canvas: env.out, matrix: backdropMatrix(design, layer, crop) } : null,
+      // A layer drawn small only needs a small copy of what is under it.
+      backdrop: behind ? { canvas: env.out, matrix: backdropMatrix(design, layer, crop), share: Math.min(1, shaded / share), part } : null,
     })
+    if (rows[1] < target.height) {
+      this.part = Object.assign(part, { row: rows[1] })
+      return null
+    }
     const ctx = canvas.getContext('2d')
     if (layer.crop) ctx.drawImage(target, -crop.x * full.w, -crop.y * full.h)
     if (layer.mask !== 'none' || layer.feather > 0) this.applyMask(ctx, layer, canvas.width, canvas.height)
@@ -175,7 +211,7 @@ export class Compositor {
       case 'style':
         this.renderer.render(ctx, {
           style: source.style, params: source.params, palette, seed, light: lightWithin(design, source),
-          nodes: design.nodes, width: w, height: h, phase, pointer, backdrop, tone: source.tone,
+          nodes: design.nodes, width: w, height: h, phase, pointer, backdrop, tone: source.tone, rows: source === env.layer ? env.rows : undefined,
         })
         break
       case 'pattern':

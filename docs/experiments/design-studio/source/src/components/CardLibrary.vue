@@ -1,6 +1,6 @@
 <script setup>
 import { GripVertical } from 'lucide-vue-next'
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { startAssetDrag } from '../drag.js'
 
 // A scrolling wall of cards to click or drag. The styles and the patterns both use it.
@@ -13,7 +13,16 @@ const props = defineProps({
   items: { type: Array, required: true },
   pressed: { type: Function, default: () => undefined },
 })
-defineEmits(['use', 'update:group'])
+// `aim` comes just before a card is likely to be used.
+const emit = defineEmits(['use', 'aim', 'update:group'])
+let resting
+/** Passing over a card on the way to another one doesn't count. */
+function point(item) {
+  clearTimeout(resting)
+  resting = setTimeout(emit, 80, 'aim', item)
+}
+const pass = () => clearTimeout(resting)
+onBeforeUnmount(pass)
 const strip = ref(null)
 watch(() => props.group, () => strip.value?.scrollTo({ top: 0 }))
 </script>
@@ -29,7 +38,8 @@ watch(() => props.group, () => strip.value?.scrollTo({ top: 0 }))
     <div ref="strip" class="strip scroll fades">
       <button
         v-for="item in items" :key="item.id" type="button" class="style" :aria-pressed="pressed(item)" :title="item.name"
-        @pointerdown="startAssetDrag($event, item, { preview: item.picture })" @click="$emit('use', item)">
+        @pointerenter="point(item)" @pointerleave="pass" @focus="point(item)" @blur="pass"
+        @pointerdown="$emit('aim', item), startAssetDrag($event, item, { preview: item.picture })" @click="$emit('use', item)">
         <slot name="picture" :item="item" />
         <span>{{ item.name }}</span>
         <span class="grip" @pointerdown.stop="startAssetDrag($event, item, { axis: null, preview: item.picture })"><GripVertical :size="17" /></span>

@@ -3,6 +3,9 @@ import { hashSeed } from './random.js'
 import { epilogue, prelude, vertexShader } from './styles/common.js'
 import { glows, styleById } from './styles/index.js'
 
+/** A one-color picture to practice on */
+const speck = () => Object.assign(document.createElement('canvas'), { width: 8, height: 8 })
+
 const finishingShader = `#version 300 es
 precision highp float;
 uniform sampler2D uBackdrop;
@@ -47,6 +50,8 @@ export function shaderPalette(palette) {
 
 export class StyleRenderer {
   piece = 2048
+  // Holds the small copy of the picture under a layer while things are moving
+  shrunk = document.createElement('canvas')
 
   constructor() {
     this.canvas = document.createElement('canvas')
@@ -68,6 +73,9 @@ export class StyleRenderer {
   setUp() {
     const { gl } = this
     this.programs = new Map()
+    // Styles that have been drawn, so the graphics card has them ready
+    this.warm = new Set()
+    this.patient = gl.getExtension('KHR_parallel_shader_compile')
     this.ramps = new Map()
     this.available = true
     this.limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS))
@@ -79,11 +87,13 @@ export class StyleRenderer {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
     this.backdropTexture = gl.createTexture()
+    this.sent = null
   }
 
-  program(id) {
-    const ready = this.programs.get(id)
-    if (ready) return ready
+  /** Hand a style to the graphics driver without waiting for it. */
+  link(id) {
+    const started = this.programs.get(id)
+    if (started) return started
     const { gl } = this
     const compile = (type, source) => {
       const shader = gl.createShader(type)
@@ -99,7 +109,18 @@ export class StyleRenderer {
     gl.attachShader(program, fragment)
     gl.bindAttribLocation(program, 0, 'aPosition')
     gl.linkProgram(program)
+    const entry = { program, fragment, uniforms: null }
+    this.programs.set(id, entry)
+    return entry
+  }
+
+  program(id) {
+    const entry = this.link(id)
+    if (entry.uniforms) return entry
+    const { gl } = this
+    const { program, fragment } = entry
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      this.programs.delete(id)
       throw new Error(`The ${id} style could not start: ${gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(program)}`)
     }
     const uniforms = {}
@@ -107,9 +128,23 @@ export class StyleRenderer {
       const { name } = gl.getActiveUniform(program, i)
       uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name)
     }
-    const entry = { program, uniforms }
-    this.programs.set(id, entry)
+    entry.uniforms = uniforms
     return entry
+  }
+
+  /** Draw a style once at a tiny size, because the first time is slow. Returns false while the driver is still working on it. */
+  prepare(id) {
+    if (this.warm.has(id) || !this.available || this.gl.isContextLost()) return true
+    const { program } = this.link(id)
+    if (this.patient && !this.gl.getProgramParameter(program, this.patient.COMPLETION_STATUS_KHR)) return false
+    const style = styleById.get(id)
+    this.render(null, {
+      style: id, params: { scale: 1, intensity: 1, detail: 0.5, angle: 0, soft: 0.5 }, palette: ['#000000', '#444444', '#888888', '#cccccc', '#ffffff'], seed: id,
+      light: { x: 0.5, y: 0.5, intensity: 1 }, nodes: [{ x: 0.5, y: 0.5, index: 0 }], width: 8, height: 8, tone: 'auto',
+      backdrop: style.base && !style.backdrop ? null : { canvas: speck(), matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1] },
+    })
+    this.gl.flush()
+    return true
   }
 
   rampTexture(palette) {
@@ -132,15 +167,19 @@ export class StyleRenderer {
     return texture
   }
 
-  uploadBackdrop(canvas, mipmaps) {
+  uploadBackdrop(canvas, mipmaps, share = 1) {
     const { gl } = this
+    this.sent = null
     let source = canvas
-    if (Math.max(canvas.width, canvas.height) > this.limit) {
-      const scale = this.limit / Math.max(canvas.width, canvas.height)
-      source = document.createElement('canvas')
-      source.width = Math.floor(canvas.width * scale)
-      source.height = Math.floor(canvas.height * scale)
-      source.getContext('2d').drawImage(canvas, 0, 0, source.width, source.height)
+    const scale = Math.min(share, this.limit / Math.max(canvas.width, canvas.height))
+    if (scale < 1) {
+      // An export can be huge, so its copy isn't kept.
+      source = share < 1 ? this.shrunk : document.createElement('canvas')
+      source.width = Math.max(1, Math.floor(canvas.width * scale))
+      source.height = Math.max(1, Math.floor(canvas.height * scale))
+      const ctx = source.getContext('2d')
+      if (share < 1) ctx.imageSmoothingQuality = 'medium'
+      ctx.drawImage(canvas, 0, 0, source.width, source.height)
     }
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTexture)
@@ -152,12 +191,12 @@ export class StyleRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
 
-  /** Draw in pieces so a large export never asks the graphics card for one huge frame. */
-  drawPieces(ctx, uniforms, width, height) {
+  /** Draw in pieces so a large export never asks the graphics card for one huge frame. `rows` limits it to part of the picture. */
+  drawPieces(ctx, uniforms, width, height, [from, to] = [0, height]) {
     const { gl, canvas } = this
     const step = Math.min(this.piece, this.limit)
     const w = Math.min(width, step)
-    const h = Math.min(height, step)
+    const h = Math.min(to - from, step)
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w
       canvas.height = h
@@ -165,17 +204,19 @@ export class StyleRenderer {
     gl.viewport(0, 0, w, h)
     gl.uniform2f(uniforms.uFull, width, height)
     gl.uniform1f(uniforms.uTileHeight, h)
-    for (let y = 0; y < height; y += h) {
+    for (let y = from; y < to; y += h) {
       for (let x = 0; x < width; x += w) {
         gl.uniform2f(uniforms.uOffset, x, y)
         gl.clear(gl.COLOR_BUFFER_BIT)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
-        ctx.drawImage(canvas, x, y)
+        // Rows past the end belong to the next part. Drawing them twice would make see-through colors too strong.
+        const rows = Math.min(h, to - y)
+        ctx?.drawImage(canvas, 0, 0, w, rows, x, y, w, rows)
       }
     }
   }
 
-  render(ctx, { style, params, palette, seed, light, nodes = [], width, height, phase = 0, pointer = [0, 0], backdrop, tone }) {
+  render(ctx, { style, params, palette, seed, light, nodes = [], width, height, phase = 0, pointer = [0, 0], backdrop, tone, rows }) {
     if (!this.available || this.gl.isContextLost()) return false
     const { gl } = this
     const { program, uniforms: u } = this.program(style)
@@ -185,7 +226,9 @@ export class StyleRenderer {
     gl.uniform1i(u.uRamp, 0)
     gl.uniform1i(u.uBackdrop, 1)
     if (backdrop && u.uBackdrop) {
-      this.uploadBackdrop(backdrop.canvas, true)
+      // The picture below is the same for every part of a layer, so it's only sent once.
+      if (!backdrop.part || this.sent !== backdrop.part) this.uploadBackdrop(backdrop.canvas, true, backdrop.share)
+      this.sent = backdrop.part
       gl.uniformMatrix3fv(u.uBackdropMatrix, false, backdrop.matrix)
     }
     gl.uniform1f(u.uHasBackdrop, backdrop ? 1 : 0)
@@ -206,7 +249,8 @@ export class StyleRenderer {
       gl.uniform4fv(u.uNodes, list.flatMap(node => [node.x, node.y, 0, 0]))
       gl.uniform3fv(u.uNodeColors, list.flatMap(node => parseHex(node.color) ?? parseHex(palette[node.index % palette.length])))
     }
-    this.drawPieces(ctx, u, width, height)
+    this.drawPieces(ctx, u, width, height, rows)
+    this.warm.add(style)
     return true
   }
 

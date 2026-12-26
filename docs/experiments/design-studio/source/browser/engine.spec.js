@@ -281,6 +281,46 @@ test('things that move are drawn smaller, but a sharp picture that still fits is
   expect(report.off).toBeLessThan(0.05)
 })
 
+test('a layer drawn over several frames matches one drawn at once', async ({ page }) => {
+  const report = await page.evaluate(() => {
+    const { createCompositor, createDesign, styleLayer, styles } = window.lab
+    // The most any pixel differs
+    const most = (a, b) => {
+      const [x, y] = [window.pixels(a), window.pixels(b)]
+      return x.reduce((most, value, i) => Math.max(most, Math.abs(value - y[i])), 0)
+    }
+    const size = { width: 400, height: 227 }
+    const inParts = (compositor, design) => {
+      let [picture, frames] = [null, 0]
+      while (!picture && frames < 200) [picture, frames] = [compositor.render(design, { ...size, reuse: true, budget: () => 9000 }), frames + 1]
+      return { picture, frames }
+    }
+    return styles.map((style, i) => {
+      const design = createDesign({ palette: ['#1f3b4d', '#d9573f', '#f0a04b', '#7fb7a6', '#f6ead2'], width: 640, height: 361, seed: 'amber' })
+      design.layers.push(styleLayer(design, 'mesh-gradients'), styleLayer(design, style.id))
+      Object.assign(design.layers[1], { fill: false, w: 420, h: 243, x: 300, y: 170, rotation: 12, opacity: 0.9, ...(!style.base && { tone: 'auto' }) })
+      if (i % 3 === 1) Object.assign(design.layers[1], { mask: 'circle', feather: 0.2 })
+      if (i % 3 === 2) design.layers[1].crop = { x: 0.1, y: 0.2, w: 0.7, h: 0.6 }
+      const compositor = createCompositor()
+      const { picture, frames } = inParts(compositor, design)
+      const first = most(picture, createCompositor().render(design, size))
+      // Something changes while the picture is half drawn.
+      design.layers[1].w = 380
+      const early = compositor.render(design, { ...size, reuse: true, budget: () => 9000 })
+      design.layers[0].seed = 'other'
+      design.layers[1].x = 340
+      const second = most(inParts(compositor, design).picture, createCompositor().render(design, size))
+      return { id: style.id, first, second, frames, early: early === null }
+    })
+  })
+  expect(report).toHaveLength(40)
+  for (const { id, first, second, frames, early } of report) {
+    expect.soft([first, second], id).toEqual([0, 0])
+    expect.soft(frames, id).toBeGreaterThan(5)
+    expect.soft(early, id).toBe(true)
+  }
+})
+
 test('the ready-made sample pictures match the samples', async ({ page }) => {
   const report = await page.evaluate(async () => {
     const [{ createSamples }, { drawSample }] = await Promise.all([import('/src/engine/samples.js'), import('/src/sample-pictures.js')])

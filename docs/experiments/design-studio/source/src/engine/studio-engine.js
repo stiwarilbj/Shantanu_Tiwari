@@ -33,6 +33,15 @@ export function whenIdle(run) {
   return () => { job.cancelled = true }
 }
 
+/** Get a style ready when someone points at it, so adding it doesn't make the page stop. */
+export function prepareStyle(id, tries = 60) {
+  whenIdle(() => {
+    try {
+      if (!renderer.prepare(id) && tries) setTimeout(prepareStyle, 50, id, tries - 1)
+    } catch { /* The canvas reports a style that can't be drawn. */ }
+  })
+}
+
 const thumbs = new Map()
 /** A small picture of a design, remembered until 160 newer ones push it out. */
 export function thumbnail(design, longest) {

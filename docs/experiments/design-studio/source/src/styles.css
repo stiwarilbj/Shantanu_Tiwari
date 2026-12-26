@@ -53,6 +53,11 @@
   -webkit-backdrop-filter: blur(26px) saturate(165%);
   backdrop-filter: blur(26px) saturate(165%);
 }
+/* Blurring the glow again on every frame is slow and changes nothing you can see, so these panels only blur when something is under them. */
+.plain-room :is(.tray-body, .inspector-body, .strip, .mode-pill, .opener).glass {
+  -webkit-backdrop-filter: saturate(165%);
+  backdrop-filter: saturate(165%);
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-solid); } }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--glass-solid); } }
 

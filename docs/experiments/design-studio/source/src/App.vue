@@ -162,7 +162,7 @@ useEventListener(window, 'keydown', event => {
 
 <template>
   <MotionConfig reduced-motion="user">
-    <div class="studio" :style="room">
+    <div class="studio" :class="{ 'plain-room': ui.plainRoom && studio.context !== 'gallery' }" :style="room">
       <h1 class="sr-only">Design Studio</h1>
       <template v-if="ready">
         <AnimatePresence>

@@ -71,4 +71,6 @@ npm run dev
 - `npm run thumbnails` redraws the previews in the Styles sidebar and the sample wallpapers. Run it after adding or changing a style or a sample.
 - `npm run build:pages` builds the Project Lab page, copies it into the parent folder, and refreshes the shared navbar.
 
+The canvas lives in `src/components/stage/StageView.vue`, and `src/engine/compositor.js` puts the layers together. While things move, it draws with only as much detail as the device can keep up with. Once they stop, the sharp picture is spread over as many frames as it needs, so the page keeps answering. The canvas has `data-detail="1"` when it's fully sharp, which the tests wait for.
+
 Each style is a short shader in `src/engine/styles`. Patterns are repeating shapes in `src/engine/patterns.js` and `src/engine/pattern-shapes.js`. What each drop does is listed in `src/drag.js`. A design is plain JSON, described in `src/engine/design.js`, so undo, share links, recipes, and saved work all use the same format.
